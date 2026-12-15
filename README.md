@@ -58,7 +58,7 @@ coonglab/
 1. Ở tài khoản Claude mới, mở https://claude.ai/connect-github và đăng nhập GitHub `minhcongpod`.
 2. Cài **Claude GitHub App** cho repo này: https://github.com/apps/claude/installations/select_target (chọn repo `coonglab`, hoặc All repositories).
 3. Nếu bạn dùng **tài khoản GitHub khác**: vào repo → **Settings → Collaborators** để mời tài khoản đó, hoặc **Settings → Transfer ownership** để chuyển hẳn repo.
-4. Repo đang để **private**. Đổi sang public ở **Settings → General → Danger Zone** nếu muốn.
+4. Repo đang để **public** (ai có link cũng xem được). Muốn ẩn đi thì vào **Settings → General → Danger Zone → Change visibility → Private**.
 
 ## 6. Kiểm tra sau khi chuyển
 
