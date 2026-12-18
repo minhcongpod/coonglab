@@ -759,4 +759,4 @@ ensureSlots();
 render();
 ensureFonts().then(() => { thumbCache.clear(); if (S.view === 'home') renderHome(); });
 // dùng cho camera.js
-export { makePhoto, scaleTo, newSlot, hasPhotos, renderEditor };
+export { makePhoto, scaleTo, newSlot, hasPhotos, renderEditor, openExport };

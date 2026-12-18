@@ -182,9 +182,9 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:99px;ba
 .cx-logo span{font:700 21.36px/28px var(--font);letter-spacing:-.43px;color:var(--yellow)}
 .cx-acts{display:flex;align-items:center;gap:8px}
 .cx-ib{width:32px;height:32px;border-radius:100px;background:rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;flex:none}
-.cx-ib img{display:block;width:20px;height:20px}
-.cx-ib.on{background:var(--yellow)}
-.cx-ib.on img{filter:brightness(0)}
+.cx-ib{color:#fff}
+.cx-ib.on{color:var(--yellow)}
+.mico{display:block;background:currentColor;-webkit-mask-size:contain;mask-size:contain;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-position:center;mask-position:center}
 .cx-export{height:32px;padding:0 16px;border-radius:100px;background:var(--yellow);color:#000;font:700 16px/20px var(--font)}
 .cx-vf{position:relative;flex:1;min-height:0;overflow:hidden;background:rgba(255,255,255,.1)}
 .cx-vf video,.cx-vf canvas.beauty{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
@@ -225,7 +225,6 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:99px;ba
 .cx-adj.on{color:var(--yellow)}
 .cx-ring{position:relative;width:40px;height:40px;display:flex;align-items:center;justify-content:center}
 .cx-ring .ring{position:absolute;inset:0;width:40px;height:40px}
-.cx-adj.auto-on .cx-ring .ring{color:#fff}
 .adj-ic{width:24px;height:24px;position:relative}
 .cx-row2{display:flex;align-items:center;gap:8px;padding:16px 24px 24px}
 .cx-side{flex:1;display:flex;align-items:center;min-width:0}

@@ -1,12 +1,14 @@
 // Màn chụp ảnh (theo thiết kế Figma "Home" 621:1365 / 621:1887):
 // thanh trên (logo, hẹn giờ, lật camera, flash, Xuất), khung ngắm tràn màn hình kèm sơ đồ ô,
 // thanh dưới 2 trạng thái: dải ô ảnh + nút chụp, hoặc dải chỉnh (làm đẹp + màu) + nút chụp.
-import { S, go, tplNow, toast, getCamSlot, camTarget, firstEmpty, pickPhotos, makePhoto, newSlot, hasPhotos } from './main.js';
+import { S, go, tplNow, toast, getCamSlot, camTarget, firstEmpty, pickPhotos, makePhoto, newSlot, hasPhotos, openExport } from './main.js';
 
 const app = document.getElementById('app');
 // Chữ "coong" của logo (cùng đường nét với symbol i-logo)
 const COONG_SVG = `<path d="M83.1309 26.4354C80.9229 26.4354 79.0669 26.0301 77.5629 25.2194C76.0589 24.4194 74.9656 23.2354 74.2829 21.6674L78.2829 19.7154C78.7309 20.4728 79.3922 21.0754 80.2669 21.5234C81.1416 21.9714 82.0909 22.1954 83.1149 22.1954C84.0429 22.1954 84.8589 22.0088 85.5629 21.6354C86.2669 21.2728 86.8162 20.7554 87.2109 20.0834C87.6056 19.4221 87.8029 18.6541 87.8029 17.7794V15.4754C87.0776 16.3181 86.2189 16.9741 85.2269 17.4434C84.2349 17.9128 83.1682 18.1474 82.0269 18.1474C80.5442 18.1474 79.1896 17.7794 77.9629 17.0434C76.7469 16.2968 75.7762 15.2674 75.0509 13.9554C74.3256 12.6434 73.9629 11.1394 73.9629 9.44343C73.9629 7.77943 74.3149 6.29677 75.0189 4.99543C75.7336 3.68343 76.7042 2.64877 77.9309 1.89143C79.1682 1.12344 80.5762 0.739435 82.1549 0.739435C83.3069 0.739435 84.3736 0.963435 85.3549 1.41143C86.3362 1.84877 87.1522 2.4621 87.8029 3.25143V0.735174H92.7149V18.0834C92.7149 19.6941 92.3629 21.1288 91.6589 22.3874C90.9656 23.6461 89.9096 24.6328 88.4909 25.3474C87.0722 26.0728 85.2856 26.4354 83.1309 26.4354ZM83.4989 13.9714C84.3629 13.9714 85.1256 13.7794 85.7869 13.3954C86.4589 13.0008 86.9816 12.4674 87.3549 11.7954C87.7282 11.1128 87.9149 10.3394 87.9149 9.47544C87.9149 8.5901 87.7229 7.8061 87.3389 7.12343C86.9656 6.44077 86.4482 5.9021 85.7869 5.50743C85.1256 5.11277 84.3736 4.91543 83.5309 4.91543C82.6882 4.91543 81.9362 5.11277 81.2749 5.50743C80.6136 5.9021 80.0909 6.4461 79.7069 7.13943C79.3229 7.8221 79.1309 8.60077 79.1309 9.47544C79.1309 10.3394 79.3176 11.1128 79.6909 11.7954C80.0642 12.4674 80.5816 13.0008 81.2429 13.3954C81.9042 13.7794 82.6562 13.9714 83.4989 13.9714Z"/> <path d="M54.5977 18.1173L54.5987 0.775472H59.5107V3.0755C60.1401 2.3715 60.9241 1.80617 61.8627 1.3795C62.8121 0.952835 63.8574 0.739502 64.9987 0.739502C66.2574 0.739502 67.3614 1.01683 68.3107 1.5715C69.2707 2.1155 70.0227 2.87817 70.5667 3.8595C71.1107 4.83017 71.3827 5.96617 71.3827 7.2675L71.3817 18.1173H66.4697L66.4707 8.3075C66.4707 7.13417 66.1614 6.22217 65.5427 5.5715C64.9347 4.91017 64.0974 4.5795 63.0307 4.5795C62.3054 4.5795 61.6761 4.72883 61.1427 5.0275C60.6201 5.3155 60.2147 5.7155 59.9267 6.2275C59.6494 6.72883 59.5107 7.2995 59.5107 7.9395L59.5097 18.1173H54.5977Z"/> <path d="M9.40591 18.1475C8.15791 18.1475 6.97924 17.9235 5.86991 17.4755C4.77124 17.0275 3.80057 16.4088 2.95791 15.6195C2.11524 14.8195 1.45391 13.8968 0.973906 12.8515C0.493906 11.7955 0.253906 10.6648 0.253906 9.4595C0.253906 8.29683 0.477906 7.19283 0.925906 6.1475C1.38457 5.10217 2.02457 4.17417 2.84591 3.3635C3.67791 2.55283 4.64857 1.91283 5.75791 1.4435C6.87791 0.974168 8.08857 0.739502 9.38991 0.739502C10.4459 0.739502 11.4592 0.888835 12.4299 1.1875C13.4112 1.48617 14.2006 1.87017 14.7979 2.3395L13.1179 5.6515C12.3179 5.06483 11.3259 4.7715 10.1419 4.7715C9.12857 4.7715 8.26991 4.9955 7.56591 5.4435C6.86191 5.8915 6.32324 6.47283 5.94991 7.1875C5.58724 7.90217 5.40591 8.65417 5.40591 9.4435C5.40591 10.3075 5.60324 11.0968 5.99791 11.8115C6.39257 12.5155 6.94724 13.0755 7.66191 13.4915C8.38724 13.9075 9.22457 14.1155 10.1739 14.1155C10.7606 14.1155 11.3099 14.0355 11.8219 13.8755C12.3339 13.7155 12.7659 13.5022 13.1179 13.2355L14.7979 16.5475C14.1899 17.0062 13.4059 17.3848 12.4459 17.6835C11.4859 17.9928 10.4726 18.1475 9.40591 18.1475Z"/> <path d="M51.8395 9.42834C51.8395 4.63727 47.9418 0.739502 43.1507 0.739502C40.8298 0.739502 38.6479 1.64328 37.0068 3.28445L28.1664 12.1248C27.4462 12.845 26.4886 13.2416 25.47 13.2416C23.3673 13.2416 21.6567 11.531 21.6567 9.42834C21.6567 7.32567 23.3673 5.61507 25.47 5.61507C26.4886 5.61507 27.4462 6.01173 28.1664 6.73201L29.4103 7.97582L32.8579 4.52833L31.6139 3.28445C29.9728 1.64328 27.7909 0.739502 25.47 0.739502C20.679 0.739502 16.7812 4.63727 16.7812 9.42834C16.7812 14.2194 20.679 18.1172 25.4701 18.1172C27.791 18.1172 29.9729 17.2134 31.614 15.5722L40.4544 6.73187C41.1746 6.01167 42.1322 5.615 43.1508 5.615C45.2534 5.615 46.964 7.3256 46.964 9.42828C46.964 11.531 45.2534 13.2416 43.1508 13.2416C42.1321 13.2416 41.1745 12.8449 40.4544 12.1245L39.2105 10.8807L35.7629 14.3282L37.0068 15.5721C38.648 17.2132 40.8299 18.1171 43.1508 18.1171C47.9418 18.1172 51.8395 14.2194 51.8395 9.42834Z"/>`;
 const img = (name, w, h, cls = '') => `<img class="${cls}" src="/img/cam/${name}.svg" width="${w}" height="${h}" alt="">`;
+// Icon tô theo màu chữ (currentColor) để trạng thái bật chỉ đổi icon sang vàng
+const mico = (name, s = 20) => `<span class="mico" style="width:${s}px;height:${s}px;-webkit-mask-image:url(/img/cam/${name}.svg);mask-image:url(/img/cam/${name}.svg)"></span>`;
 
 let stream = null;
 let facing = 'user';
@@ -113,8 +115,8 @@ export function openCamera() {
       <button class="cx-logo" data-a="home" aria-label="Trang chủ"><svg viewBox="0 0.7 93 25.75" width="75.5" height="22" fill="#fff">${COONG_SVG}</svg><span>lab</span></button>
       <div class="cx-acts">
         <button class="cx-ib" data-a="timer" aria-label="Hẹn giờ"></button>
-        <button class="cx-ib" data-a="switch" aria-label="Lật camera">${img('flip', 20, 21)}</button>
-        <button class="cx-ib ${flash ? 'on' : ''}" data-a="flash" aria-label="Flash">${img('bolt', 20, 20)}</button>
+        <button class="cx-ib ${facing === 'environment' ? 'on' : ''}" data-a="switch" aria-label="Đổi camera trước/sau">${mico('flip')}</button>
+        <button class="cx-ib ${flash ? 'on' : ''}" data-a="flash" aria-label="Flash">${mico('bolt')}</button>
         <button class="cx-export" data-a="export">Xuất</button>
       </div>
     </div>
@@ -198,12 +200,12 @@ export function openCamera() {
     const items = [{ key: 'auto', label: 'Tự động' }].concat(PARAMS().map((p) => ({ key: p.key, label: p.label })));
     row1.innerHTML = items.map((it) => {
       const v = it.key === 'auto' ? (autoOn ? 1 : 0) : (beauty ? beauty.params[it.key] || 0 : 0);
-      const on = it.key === curKey;
-      return `<button class="cx-adj ${on ? 'on' : ''} ${it.key === 'auto' && autoOn ? 'auto-on' : ''}" data-k="${it.key}"><span class="cx-ring">${ringSvg(it.key === 'auto' ? (autoOn ? 0.25 : 0) : v)}${adjSvg(it.key)}</span><b>${it.label}</b></button>`;
+      const on = it.key === 'auto' ? autoOn : it.key === curKey;
+      return `<button class="cx-adj ${on ? 'on' : ''}" data-k="${it.key}"><span class="cx-ring">${ringSvg(it.key === 'auto' ? 0 : v)}${adjSvg(it.key)}</span><b>${it.label}</b></button>`;
     }).join('');
     row1.querySelectorAll('[data-k]').forEach((b) => (b.onclick = () => {
       const k = b.dataset.k;
-      if (k === 'auto') { toggleAuto(); return; }
+      if (k === 'auto') { toggleAuto(); if (autoOn) curKey = null; else if (!curKey) curKey = 'smooth'; drawAdjust(); drawSlider(); return; }
       curKey = k;
       drawAdjust(); drawSlider();
     }));
@@ -291,7 +293,6 @@ export function openCamera() {
       beauty.reset();
       beauty.setParams(AUTO);
       autoOn = true;
-      toast('Tự động: làm đẹp và cân màu nhẹ');
     } else {
       beauty.reset();
       beauty.setParams(autoPrev || { smooth: 0.3 });
@@ -343,16 +344,16 @@ export function openCamera() {
   }
 
   // ---- nút trên ----
-  const drawTimer = () => { q('timer').innerHTML = img(timer === 3 ? 'timer3' : timer === 5 ? 'timer5' : 'timerOff', 20, 20); q('timer').classList.toggle('on', timer > 0); };
+  const drawTimer = () => { q('timer').innerHTML = mico(timer === 3 ? 'timer3' : timer === 5 ? 'timer5' : 'timerOff'); q('timer').classList.toggle('on', timer > 0); };
   drawTimer();
   q('timer').onclick = () => {
     timer = timer === 0 ? 3 : timer === 3 ? 5 : 0;
     drawTimer();
-    toast(timer ? `Hẹn giờ ${timer} giây` : 'Tắt hẹn giờ');
   };
   q('flash').onclick = () => { flash = !flash; q('flash').classList.toggle('on', flash); };
   q('switch').onclick = () => {
     facing = facing === 'user' ? 'environment' : 'user';
+    q('switch').classList.toggle('on', facing === 'environment');
     applyMirror();
     startStream(video, errBox).then(applyMirror);
   };
@@ -363,7 +364,7 @@ export function openCamera() {
   };
   q('export').onclick = () => {
     if (!hasPhotos()) { toast('Chụp ít nhất 1 ảnh trước đã'); return; }
-    go('editor');
+    openExport();
   };
   q('pick2').onclick = () => pickPhotos(idx, 'camera');
 
@@ -411,7 +412,7 @@ export function openCamera() {
       idx = nx;
       camTarget(idx);
       if (n > 1) toast(`Xong ảnh ${S.slots.slice(0, n).filter((s) => s.photo).length}/${n}`);
-    } else toast(n > 1 ? 'Đủ ảnh rồi. Bấm Xuất để chỉnh và lưu' : 'Đã chụp. Bấm Xuất để chỉnh và lưu');
+    } else toast(n > 1 ? 'Đủ ảnh rồi. Bấm Xuất để lưu hoặc chia sẻ' : 'Đã chụp. Bấm Xuất để lưu hoặc chia sẻ');
     refreshLast();
     if (mode === 'slots') drawSlots();
     drawMap(); layoutGuide();
