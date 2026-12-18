@@ -238,3 +238,28 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:99px;ba
 .cx-shutter img{display:block}
 .cx-shutter:active img{transform:scale(.94)}
 .cx-shutter.run img{opacity:.55}
+/* Clip hậu trường trong bảng Xuất */
+.sheet{max-height:92%;overflow-y:auto;overscroll-behavior:contain}
+.clipbox{margin-top:8px;padding:14px;border-radius:var(--r16);background:var(--surface-2)}
+.clip-hd b{font-size:15px;display:block}
+.clip-hd small{font-size:12px;color:var(--text-2);display:block;margin-top:2px}
+.clip-pv{margin:12px 0;border-radius:12px;overflow:hidden;background:#000;display:flex;justify-content:center;max-height:44vh}
+.clip-pv canvas{display:block;max-width:100%;max-height:44vh;width:auto;height:auto}
+.clip-act{display:flex;gap:8px}
+.clip-act .btn{flex:1}
+/* Trang chủ gọn: logo, Chụp ảnh, Ghép ảnh, danh sách khung */
+.home2 .hd{margin-top:8px}
+.home2 .src{margin-top:8px}
+.home2 .src button{height:144px}
+.home2 .cats{position:sticky;top:0;z-index:2;background:var(--bg);margin:16px calc(-1 * var(--pad)) 0;padding:12px var(--pad)}
+.home2 .tgrid{overflow:visible;padding:4px 0 24px;flex:none}
+/* Trang Xuất */
+.xp .xp-body{flex:1;overflow-y:auto;padding:4px 16px calc(24px + var(--sab));overscroll-behavior:contain}
+.xp-pv{display:flex;justify-content:center;padding:8px 0}
+.xp-pv canvas{display:block;border-radius:4px;box-shadow:0 8px 30px rgba(0,0,0,.6);cursor:pointer}
+.xp-hint{text-align:center;color:var(--text-2);font-size:13px;margin:8px 0 14px}
+.xp-row{display:flex;gap:8px;margin-bottom:8px}
+.xp-row .btn{flex:1}
+.xp .clipbox{margin:8px 0}
+.xp .opt{margin-top:8px}
+.xp-new{width:100%;margin-top:8px;background:transparent;border:1.5px solid var(--surface-4)}

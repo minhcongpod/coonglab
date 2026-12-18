@@ -41,11 +41,20 @@ npx firebase-tools deploy --only hosting
 
 Thêm khung mới: thêm một phần tử vào `TEMPLATES` trong `templates.js` (`w`, `h` theo pixel 300dpi, `slots`, hàm `bg`, `fg`). Thêm preset: thêm vào `PRESETS` trong `imageproc.js`.
 
+## 4a. Luồng 3 trang (từ 18/12/2026, bỏ màn chỉnh sửa)
+
+1. **Trang chủ** (`renderHome` trong `main.js`): logo, nút **Chụp ảnh** (dùng khung đang chọn), nút **Ghép ảnh** (chọn ảnh có sẵn; đủ ô thì sang trang Xuất, thiếu ô thì sang màn chụp để chụp/chọn tiếp), chip lọc theo loại khung và lưới khung (chạm để chọn).
+2. **Chụp ảnh** (`camera.js`): xem mục 4b. Nút khung (Polaroid trắng) và logo đưa về trang chủ, giữ ảnh đã chụp.
+3. **Xuất** (`renderExport` trong `main.js`): ảnh ghép (chạm vào ô để quay lại chụp ô đó), Lưu ảnh / Chia sẻ, **Clip hậu trường** (xem trước, Lưu clip / Chia sẻ clip), In lấy liền (sắp có), Chụp bộ mới (xoá ảnh, mở camera).
+- Ảnh ghép không áp thêm preset màu (`S.preset = 'none'`); màu và làm đẹp đã chỉnh trên camera.
+- **Clip hậu trường** (`clip.js`): khi camera mở, cứ 1/12 giây giữ một khung hình 640px của khung ngắm (đã làm đẹp, đúng vùng cắt) trong bộ nhớ, chỉ giữ ~2 giây gần nhất. Mỗi lần chụp, 2 giây đó được nén JPEG và gắn vào ô (`S.slots[i].clip`). Ở trang Xuất, các đoạn ghép theo thứ tự ô; Lưu/Chia sẻ thì quay lại thành video bằng MediaRecorder (MP4 H.264 trên Safari/Chrome mới, WebM nếu không có MP4), mất đúng bằng độ dài clip (4 ảnh ≈ 8 giây). Ảnh chọn từ máy không có clip.
+- `tools/smoke.py` và phần editor cũ (`renderEditor`, các panel) đã bỏ khỏi `main.js`; `imageproc.js`/`render.js` vẫn dùng để ghép ảnh và xuất.
+
 ## 4b. Màn chụp ảnh (thiết kế Figma, section node `627:2392`)
 
-- `camera.js` dựng theo thiết kế: thanh trên (logo về trang chủ, hẹn giờ tắt → 3s → 5s, đổi camera trước/sau, flash, **Xuất** mở thẳng bảng Xuất thành phẩm (Lưu / Chia sẻ / In) không qua editor; nút đang bật chỉ đổi icon sang vàng), khung ngắm tràn màn hình (phần ngoài tỉ lệ ô được tối đi, ảnh chụp cắt đúng vùng sáng), sơ đồ ô của khung ở góc trên trái.
+- `camera.js` dựng theo thiết kế: thanh trên (logo về trang chủ, hẹn giờ tắt → 3s → 5s, đổi camera trước/sau, flash, **Xuất** sang trang Xuất; nút đang bật chỉ đổi icon sang vàng), khung ngắm tràn màn hình (phần ngoài tỉ lệ ô được tối đi, ảnh chụp cắt đúng vùng sáng), sơ đồ ô của khung ở góc trên trái.
 - Thanh dưới 2 trạng thái:
-  - **Ô ảnh**: nút đổi khung (Polaroid trắng) → trang Chọn khung rồi quay lại camera; dải ô (ô đang chụp viền vàng, chạm ô để chụp lại ô đó); ảnh tròn bên trái = chọn ảnh từ máy cho ô đang chọn (ở lại camera); nút chụp; nút chỉnh (sliders).
+  - **Ô ảnh**: nút đổi khung (Polaroid trắng) → trang chủ để chọn khung; dải ô (ô đang chụp viền vàng, chạm ô để chụp lại ô đó); ảnh tròn bên trái = chọn ảnh từ máy cho ô đang chọn (ở lại camera); nút chụp; nút chỉnh (sliders).
   - **Chỉnh**: dải Tự động, Mịn da, Sáng da, Son, Mắt, Phơi sáng, Tương phản, Bão hòa, Sắc nét, Hạt phim; vòng tròn quanh icon thể hiện mức chỉnh (âm thì ngược chiều); thanh trượt nằm trên khung ngắm (hai chiều có vạch giữa với các mục âm/dương). Nút trái = Đặt lại (Mịn da 30%), nút phải = thu gọn.
 - Chụp xong ảnh vào ô luôn (không có bước xem lại), tự nhảy sang ô trống kế tiếp.
 - Hẹn giờ: **Tắt** = chụp thủ công (bấm là chụp 1 ảnh). **3s / 5s** = chụp tự động: bấm nút 1 lần, mỗi ảnh đếm ngược 3s (5s) giữa màn hình rồi chụp, chuyển sang ô kế tiếp và đếm tiếp cho đến khi kín các ô. Bấm nút chụp lần nữa để dừng.
