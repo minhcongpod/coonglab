@@ -44,11 +44,13 @@ Thêm khung mới: thêm một phần tử vào `TEMPLATES` trong `templates.js`
 ## 4a. Luồng 3 trang (từ 18/12/2026, bỏ màn chỉnh sửa)
 
 1. **Trang chủ** (`renderHome` trong `main.js`): logo, nút **Chụp ảnh** (dùng khung đang chọn), nút **Ghép ảnh** (chọn ảnh có sẵn; đủ ô thì sang trang Xuất, thiếu ô thì sang màn chụp để chụp/chọn tiếp), chip lọc theo loại khung và lưới khung (chạm để chọn).
-2. **Chụp ảnh** (`camera.js`): xem mục 4b. Nút khung (Polaroid trắng) và logo đưa về trang chủ, giữ ảnh đã chụp.
+2. **Chụp ảnh** (`camera.js`): xem mục 4b. Nút Back (bên trái logo), logo và nút khung (Polaroid trắng) đều đưa về trang chủ, giữ ảnh đã chụp.
 3. **Xuất** (`renderExport` trong `main.js`): ảnh ghép (chạm vào ô để quay lại chụp ô đó), Lưu ảnh / Chia sẻ, **Clip hậu trường** (xem trước, Lưu clip / Chia sẻ clip), In lấy liền (sắp có), Chụp bộ mới (xoá ảnh, mở camera).
 - Ảnh ghép không áp thêm preset màu (`S.preset = 'none'`); màu và làm đẹp đã chỉnh trên camera.
 - **Clip hậu trường** (`clip.js`): khi camera mở, cứ 1/12 giây giữ một khung hình 640px của khung ngắm (đã làm đẹp, đúng vùng cắt) trong bộ nhớ, chỉ giữ ~2 giây gần nhất. Mỗi lần chụp, 2 giây đó được nén JPEG và gắn vào ô (`S.slots[i].clip`). Ở trang Xuất, các đoạn ghép theo thứ tự ô; Lưu/Chia sẻ thì quay lại thành video bằng MediaRecorder (MP4 H.264 trên Safari/Chrome mới, WebM nếu không có MP4), mất đúng bằng độ dài clip (4 ảnh ≈ 8 giây). Ảnh chọn từ máy không có clip.
 - `tools/smoke.py` và phần editor cũ (`renderEditor`, các panel) đã bỏ khỏi `main.js`; `imageproc.js`/`render.js` vẫn dùng để ghép ảnh và xuất.
+
+- **Khung tối giản** (`minimalFrame` trong `templates.js`, mục lọc "Tối giản"): nền trắng hoặc đen, không chữ; 2 / 4 / 6 / 8 ảnh xếp 2 cột (khổ 4x6 dọc; riêng 2 ảnh là 6x4 ngang). Lề trái = trên = phải = 48px, lề dưới 192px, khe giữa các ảnh 24px cùng màu nền; khe trục giữa 96px để cắt đôi chia 2 người (mỗi nửa còn lề 48px hai bên). Thứ tự ô: trái → phải, trên → dưới.
 
 ## 4b. Màn chụp ảnh (thiết kế Figma, section node `627:2392`)
 

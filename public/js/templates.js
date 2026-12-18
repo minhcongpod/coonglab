@@ -74,6 +74,7 @@ export const RATIOS = [
 
 export const CATEGORIES = [
   { id: 'all', label: 'Tất cả' },
+  { id: 'minimal', label: 'Tối giản' },
   { id: 'signature', label: 'Coong Signature' },
   { id: 'booth', label: 'Photobooth' },
   { id: 'film', label: 'Polaroid & Film' },
@@ -81,7 +82,42 @@ export const CATEGORIES = [
   { id: 'free', label: 'Ảnh đơn' },
 ];
 
+// Khung tối giản: nền trắng/đen, không chữ. Hai cột, trục giữa rộng gấp đôi lề để cắt đôi chia 2 người
+// (mỗi nửa sau khi cắt có lề trái/phải bằng nhau). Lề trái = trên = phải, lề dưới lớn hơn.
+function minimalFrame(n, dark) {
+  const land = n === 2; // 2 ảnh: khổ ngang 6x4 để ảnh không quá dài
+  const W = land ? 1800 : 1200;
+  const H = land ? 1200 : 1800;
+  const P = 48; // lề trái, trên, phải
+  const PB = 192; // lề dưới
+  const G = 24; // khe giữa các ảnh
+  const MID = 2 * P; // khe trục giữa (đường cắt)
+  const rows = n / 2;
+  const cw = (W - 2 * P - MID) / 2;
+  const ch = Math.floor((H - P - PB - (rows - 1) * G) / rows);
+  const slots = [];
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < 2; c++) slots.push({ x: P + c * (cw + MID), y: P + r * (ch + G), w: cw, h: ch });
+  }
+  return {
+    id: `min-${dark ? 'b' : 'w'}-${n}`,
+    name: `Tối giản ${dark ? 'đen' : 'trắng'} · ${n} ảnh`,
+    cat: 'minimal',
+    size: land ? '6 × 4 in' : '4 × 6 in',
+    w: W,
+    h: H,
+    slots,
+    bg(ctx, w, h) {
+      ctx.fillStyle = dark ? '#000' : '#fff';
+      ctx.fillRect(0, 0, w, h);
+    },
+    fg() {},
+  };
+}
+const MINIMAL = [false, true].flatMap((dark) => [2, 4, 6, 8].map((n) => minimalFrame(n, dark)));
+
 export const TEMPLATES = [
+  ...MINIMAL,
   {
     id: 'polaroid',
     name: 'Polaroid trắng',

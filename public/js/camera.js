@@ -124,7 +124,8 @@ export function openCamera() {
   app.innerHTML = `
   <div class="screen camx">
     <div class="cx-top">
-      <button class="cx-logo" data-a="home" aria-label="Trang chủ"><svg viewBox="0 0.7 93 25.75" width="75.5" height="22" fill="#fff">${COONG_SVG}</svg><span>lab</span></button>
+      <div class="cx-lead"><button class="cx-back" data-a="back" aria-label="Quay lại"><svg class="ic"><use href="#i-back"/></svg></button>
+      <button class="cx-logo" data-a="home" aria-label="Trang chủ"><svg viewBox="0 0.7 93 25.75" width="75.5" height="22" fill="#fff">${COONG_SVG}</svg><span>lab</span></button></div>
       <div class="cx-acts">
         <button class="cx-ib" data-a="timer" aria-label="Hẹn giờ"></button>
         <button class="cx-ib ${facing === 'environment' ? 'on' : ''}" data-a="switch" aria-label="Đổi camera trước/sau">${mico('flip')}</button>
@@ -383,6 +384,7 @@ export function openCamera() {
     startStream(video, errBox).then(applyMirror);
   };
   q('home').onclick = () => { keepAdjust = true; go('home'); };
+  q('back').onclick = () => { keepAdjust = true; go('home'); };
   q('export').onclick = () => {
     if (!hasPhotos()) return;
     openExport();
