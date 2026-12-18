@@ -190,6 +190,8 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:99px;ba
 .cx-vf video,.cx-vf canvas.beauty{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .cx-vf canvas.beauty{display:none}
 .cx-vf.bty-on canvas.beauty{display:block}
+.cx-vf.orig canvas.beauty{visibility:hidden}
+.cx-vf{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .cx-guide{position:absolute;box-shadow:0 0 0 999px rgba(0,0,0,.55);pointer-events:none}
 .cx-guide.full{box-shadow:none}
 .cx-map{position:absolute;left:16px;top:16px;pointer-events:none}

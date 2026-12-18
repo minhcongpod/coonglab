@@ -48,6 +48,7 @@ Thêm khung mới: thêm một phần tử vào `TEMPLATES` trong `templates.js`
   - **Ô ảnh**: nút đổi khung (Polaroid trắng) → trang Chọn khung rồi quay lại camera; dải ô (ô đang chụp viền vàng, chạm ô để chụp lại ô đó); ảnh tròn bên trái = chọn ảnh từ máy cho ô đang chọn (ở lại camera); nút chụp; nút chỉnh (sliders).
   - **Chỉnh**: dải Tự động, Mịn da, Sáng da, Son, Mắt, Phơi sáng, Tương phản, Bão hòa, Sắc nét, Hạt phim; vòng tròn quanh icon thể hiện mức chỉnh (âm thì ngược chiều); thanh trượt nằm trên khung ngắm (hai chiều có vạch giữa với các mục âm/dương). Nút trái = Đặt lại (Mịn da 30%), nút phải = thu gọn.
 - Chụp xong ảnh vào ô luôn (không có bước xem lại), tự nhảy sang ô trống kế tiếp. Có hẹn giờ thì đếm ngược giữa màn hình, bấm nút chụp lần nữa để huỷ.
+- Giữ ngón tay trên khung ngắm để xem ảnh gốc chưa chỉnh (như iPhone), thả tay là trở lại. Màn chụp không hiện thông báo (toast) nào.
 - **Tự động**: bật bộ Mịn da 35%, Sáng da 15%, Phơi sáng +8, Bão hòa +12, Sắc nét 25; khi bật chỉ icon và chữ Tự động sáng vàng; bấm lại để trả về thông số trước đó; kéo tay bất kỳ thanh nào thì Tự động tắt.
 - Thông số lưu ở localStorage `coonglab.beauty.v3`. Mặc định Mịn da 30%. Bộ nhận diện khuôn mặt (~13MB) chỉ tải khi dùng Mắt hoặc Son.
 - Icon thiết kế lấy từ Figma đặt ở `public/img/cam/` (shutter, sliders, bolt, flip, reset, collapse, polaroid, timer3, timer5, timerOff). Icon 10 mục chỉnh vẽ riêng trong `ADJ_ICONS` của `camera.js` (nét 1.5px, 24px).

@@ -342,6 +342,15 @@ export function openCamera() {
     return true;
   }
 
+  // ---- giữ trên khung ngắm để xem ảnh gốc (giống iPhone) ----
+  const showOrig = (on) => vf.classList.toggle('orig', on);
+  vf.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('.cx-slider, .err')) return;
+    showOrig(true);
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => vf.addEventListener(ev, () => showOrig(false)));
+  vf.addEventListener('contextmenu', (e) => e.preventDefault());
+
   // ---- nút trên ----
   const drawTimer = () => { q('timer').innerHTML = mico(timer === 3 ? 'timer3' : timer === 5 ? 'timer5' : 'timerOff'); q('timer').classList.toggle('on', timer > 0); };
   drawTimer();
