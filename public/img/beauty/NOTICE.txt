@@ -1,0 +1,5 @@
+Các file lookup_*.png trong thư mục này lấy từ GPUPixel
+https://github.com/pixpark/gpupixel
+Copyright © 2021 PixPark. Licensed under the Apache License, Version 2.0
+http://www.apache.org/licenses/LICENSE-2.0
+Thuật toán mịn/trắng da trong public/js/beauty.js chuyển từ src/filter/beauty_face_unit_filter.cc của GPUPixel.

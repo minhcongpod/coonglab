@@ -35,7 +35,7 @@ npx firebase-tools deploy --only hosting
 | `templates.js` | Định nghĩa khung (kích thước = pixel in 300dpi), vẽ nền/viền/chữ của khung, logo `drawLogo` (chữ "coong" là vector gốc của Coong Nợ + chữ "lab" vàng) |
 | `imageproc.js` | Preset màu, thông số chỉnh, xử lý pixel (LUT + bão hoà + sắc nét + hạt phim), bộ nhớ đệm ảnh đã áp màu |
 | `render.js` | Vẽ thành phẩm lên canvas (dùng chung cho xem trước và xuất), `slotGeom` giữ ảnh luôn phủ kín ô khi kéo/xoay, xuất JPG |
-| `beauty.js` | Làm đẹp trực tiếp trên camera: MediaPipe Face Landmarker (tải từ jsDelivr + model từ storage.googleapis.com, chỉ khi bật) tìm 478 điểm mặt; WebGL pass 1 chỉnh dáng (thon mặt, gò má, quai hàm, cằm, mũi, mắt to), pass 2 mịn + sáng da trong vùng da |
+| `beauty.js` | Làm đẹp trực tiếp trên camera: MediaPipe Face Landmarker (tải từ jsDelivr + model từ storage.googleapis.com, chỉ khi bật) tìm 478 điểm mặt; WebGL pass 1 chỉnh dáng (thon mặt, gò má, quai hàm, cằm, mũi, mắt to), pass 2–3 box blur nửa độ phân giải, pass 4 mịn + trắng da theo thuật toán GPUPixel (mean/variance + LUT `public/img/beauty/`). Xem trước 1280px, lúc chụp vẽ lại 1920px |
 | `beauty-panel.js` | Bảng chỉnh làm đẹp kiểu BeautyCam (thanh trượt, dải nút, Đặt lại, giữ để so sánh), lưu thông số ở localStorage `coonglab.beauty.v1` |
 | `firebase.js` | Analytics, sự kiện: `photo_upload`, `template_select`, `export_save`, `export_share` |
 
@@ -45,6 +45,7 @@ Thêm khung mới: thêm một phần tử vào `TEMPLATES` trong `templates.js`
 
 - Nút mặt cười trên thanh trên của camera mở bảng làm đẹp. Lần đầu bấm mới tải bộ nhận diện (~13MB, trình duyệt cache lại); những lần sau tự bật nếu đã lưu thông số.
 - Khi đang bật, khung ngắm là canvas WebGL vẽ đè lên video; nút chụp lấy ảnh từ canvas này nên ảnh chụp giống hệt khung ngắm.
+- Mịn da và trắng da chuyển từ GPUPixel (github.com/pixpark/gpupixel, Apache License 2.0, © PixPark): shader `beauty_face_unit_filter.cc` và 4 ảnh LUT `lookup_gray/origin/skin/light.png`. Giữ ghi chú nguồn này nếu sửa hoặc phát hành lại.
 - Chỉnh độ mạnh tối đa ở `_shape()` và `uEyeAmt` trong `beauty.js`. Kéo mạnh quai hàm/thon mặt sẽ làm cong nhẹ nền sát mặt (giống BeautyCam).
 
 ## 5. Thiết kế

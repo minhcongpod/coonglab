@@ -149,7 +149,7 @@ export function openCamera() {
     if (!CB.isSupported()) { toast('Máy này chưa hỗ trợ làm đẹp'); return false; }
     if (S.view !== 'camera' || !vf.isConnected) return false;
     if (!beauty) {
-      beauty = new CB(video, { maxSide: 1920 });
+      beauty = new CB(video);
     }
     beauty.stop();
     beauty.video = video;
@@ -221,7 +221,7 @@ export function openCamera() {
       if (!torch) { fx.classList.add('on'); await wait(260); }
     }
     let src = video;
-    if (beautyOn() && beauty.renderFrame()) src = beauty.canvas;
+    if (beautyOn() && beauty.renderFrame(beauty.opts.captureSide)) src = beauty.canvas;
     snap = grab(src, slotAspect(), facing === 'user' && mirror);
     if (torch) track.applyConstraints({ advanced: [{ torch: false }] }).catch(() => {});
     fx.classList.remove('on');

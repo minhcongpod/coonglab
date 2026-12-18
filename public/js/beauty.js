@@ -20,7 +20,9 @@
     visionModule: 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@' + MP_VERSION + '/vision_bundle.mjs',
     wasmRoot: 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@' + MP_VERSION + '/wasm',
     modelUrl: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',
-    maxSide: 1920
+    maxSide: 1280,
+    captureSide: 1920,
+    lutBase: '/img/beauty/'
   };
 
   // Các thông số. min/max dùng cho slider.
@@ -87,67 +89,92 @@
     '}'
   ].join('\n');
 
-  // Pass 2: mịn + sáng da
-  var FS_SKIN = [
+  // Pass 2–3: làm mờ trung bình (box blur tách ngang/dọc, nửa độ phân giải)
+  var FS_BLUR = [
     'precision highp float;',
     'varying vec2 vUv;',
     'uniform sampler2D uTex;',
+    'uniform vec2 uStep;',
+    'vec3 T(vec2 uv){ return texture2D(uTex, vec2(uv.x, 1.0 - uv.y)).rgb; }',
+    'void main(){',
+    '  vec3 s = vec3(0.0);',
+    '  for (int i = -4; i <= 4; i++) s += T(vUv + uStep * float(i));',
+    '  gl_FragColor = vec4(s / 9.0, 1.0);',
+    '}'
+  ].join('\n');
+
+  // Pass 4: mịn da + trắng da. Thuật toán và bảng màu (LUT) chuyển từ GPUPixel
+  // (https://github.com/pixpark/gpupixel, Apache License 2.0, © PixPark): beauty_face_unit_filter.cc
+  var FS_BEAUTY = [
+    'precision highp float;',
+    'varying vec2 vUv;',
+    'uniform sampler2D uTex;',
+    'uniform sampler2D uMean;',
+    'uniform sampler2D uGray;',
+    'uniform sampler2D uOrigin;',
+    'uniform sampler2D uSkin;',
+    'uniform sampler2D uCustom;',
     'uniform vec2 uRes;',
     'uniform float uSmooth;',
     'uniform float uWhite;',
-    'uniform float uRadius;',       // bán kính lọc (px)
-    'uniform vec4 uFace;',          // cx, cy, rx, ry (px)
-    'uniform float uAngle;',        // góc nghiêng mặt
-    'uniform vec4 uEyeL;',          // cx, cy, rx, ry
-    'uniform vec4 uEyeR;',
-    'uniform vec4 uMouth;',
+    'uniform float uSharpen;',
+    'uniform float uLut;',
+    'uniform vec4 uFace;',
+    'uniform float uAngle;',
     'uniform float uHasFace;',
-    'vec3 tex(vec2 px){ vec2 uv = px / uRes; return texture2D(uTex, vec2(uv.x, 1.0 - uv.y)).rgb; }',
+    'vec3 T(sampler2D s, vec2 uv){ return texture2D(s, vec2(uv.x, 1.0 - uv.y)).rgb; }',
     'float ell(vec2 p, vec4 e, float soft){',
     '  vec2 d = p - e.xy; float c = cos(uAngle), s = sin(uAngle);',
     '  d = vec2(c*d.x + s*d.y, -s*d.x + c*d.y);',
     '  float v = length(d / max(e.zw, vec2(1.0)));',
     '  return 1.0 - smoothstep(1.0 - soft, 1.0, v);',
     '}',
-    'float skinTone(vec3 c){',
-    '  float y = dot(c, vec3(0.299,0.587,0.114));',
-    '  float cb = (c.b - y) * 0.564 + 0.5;',
-    '  float cr = (c.r - y) * 0.713 + 0.5;',
-    '  float a = smoothstep(0.36, 0.42, cb) * (1.0 - smoothstep(0.54, 0.60, cb));',
-    '  float b = smoothstep(0.50, 0.54, cr) * (1.0 - smoothstep(0.68, 0.74, cr));',
-    '  return a * b * smoothstep(0.08, 0.2, y);',
+    'vec3 lut64(sampler2D t, vec3 c){',
+    '  c = clamp(c, 0.0, 1.0);',
+    '  float b = c.b * 15.0;',
+    '  vec2 q1; q1.y = floor(floor(b) * 0.25); q1.x = floor(b) - q1.y * 4.0;',
+    '  vec2 q2; q2.y = floor(ceil(b) * 0.25); q2.x = ceil(b) - q2.y * 4.0;',
+    '  vec2 tp = c.rg * 0.234375 + 0.0078125;',
+    '  return mix(texture2D(t, q1 * 0.25 + tp).rgb, texture2D(t, q2 * 0.25 + tp).rgb, fract(b));',
+    '}',
+    'vec3 lut512(sampler2D t, vec3 c){',
+    '  float b = c.b * 63.0;',
+    '  vec2 q1; q1.y = floor(floor(b) / 8.0); q1.x = floor(b) - q1.y * 8.0;',
+    '  vec2 q2; q2.y = floor(ceil(b) / 8.0); q2.x = ceil(b) - q2.y * 8.0;',
+    '  vec2 off = 0.5 / 512.0 + (1.0 / 8.0 - 1.0 / 512.0) * c.rg;',
+    '  return mix(texture2D(t, q1 / 8.0 + off).rgb, texture2D(t, q2 / 8.0 + off).rgb, fract(b));',
     '}',
     'void main(){',
     '  vec2 p = vUv * uRes;',
-    '  vec3 c = tex(p);',
-    '  if (uHasFace < 0.5 || (uSmooth <= 0.0 && uWhite <= 0.0)) { gl_FragColor = vec4(c,1.0); return; }',
-    '  float mask = ell(p, uFace, 0.25);',
-    '  mask *= 1.0 - ell(p, uEyeL, 0.5);',
-    '  mask *= 1.0 - ell(p, uEyeR, 0.5);',
-    '  mask *= 1.0 - ell(p, uMouth, 0.4);',
-    '  mask *= mix(0.35, 1.0, skinTone(c));',
-    '  if (mask <= 0.001) { gl_FragColor = vec4(c,1.0); return; }',
-    '  vec3 sum = c; float wsum = 1.0;',
-    '  float sigma = 0.06 + 0.10 * uSmooth;',
-    '  for (int ring = 1; ring <= 3; ring++) {',
-    '    float rr = uRadius * float(ring) / 3.0;',
-    '    float ws = exp(-float(ring*ring) / 4.5);',
-    '    for (int k = 0; k < 8; k++) {',
-    '      float a = 6.2831853 * (float(k) + 0.5 * float(ring)) / 8.0;',
-    '      vec3 s = tex(p + vec2(cos(a), sin(a)) * rr);',
-    '      vec3 dc = s - c;',
-    '      float w = ws * exp(-dot(dc,dc) / (2.0 * sigma * sigma));',
-    '      sum += s * w; wsum += w;',
-    '    }',
+    '  vec3 iColor = T(uTex, vUv);',
+    '  vec3 color = iColor;',
+    '  float fm = uHasFace > 0.5 ? mix(0.3, 1.0, ell(p, uFace, 0.35)) : 1.0;',
+    '  if (uSmooth > 0.0) {',
+    '    vec3 meanColor = T(uMean, vUv);',
+    '    vec3 dc = (iColor - meanColor) * 7.07;',
+    '    vec3 varColor = min(dc * dc, 1.0);',
+    '    float pm = clamp((min(iColor.r, meanColor.r - 0.1) - 0.2) * 4.0, 0.0, 1.0);',
+    '    float meanVar = (varColor.r + varColor.g + varColor.b) / 3.0;',
+    '    float kMin = clamp((1.0 - meanVar / (meanVar + 0.1)) * pm * uSmooth * fm, 0.0, 1.0);',
+    '    vec3 resultColor = mix(iColor, meanColor, kMin);',
+    '    vec2 px = 1.0 / uRes;',
+    '    vec3 sum = 0.25 * iColor;',
+    '    sum += 0.125 * (T(uTex, vUv + vec2(-px.x, 0.0)) + T(uTex, vUv + vec2(px.x, 0.0)) + T(uTex, vUv + vec2(0.0, -px.y)) + T(uTex, vUv + vec2(0.0, px.y)));',
+    '    sum += 0.0625 * (T(uTex, vUv + px) + T(uTex, vUv - px) + T(uTex, vUv + vec2(-px.x, px.y)) + T(uTex, vUv + vec2(px.x, -px.y)));',
+    '    color = resultColor + uSharpen * (iColor - sum) * 2.0;',
     '  }',
-    '  vec3 sm = sum / wsum;',
-    '  vec3 outc = mix(c, sm, clamp(uSmooth * 1.1, 0.0, 1.0) * mask);',
-    '  vec3 hp = c - tex(p + vec2(1.0, 0.0)) * 0.5 - tex(p - vec2(1.0, 0.0)) * 0.5;', // giữ lại chút kết cấu da
-    '  outc += hp * 0.25 * mask * uSmooth;',
-    '  float wAmt = uWhite * mask;',
-    '  outc = mix(outc, 1.0 - (1.0 - outc) * (1.0 - outc), wAmt * 0.6);',
-    '  outc = mix(outc, outc * vec3(1.0, 0.985, 0.975) + vec3(0.0, 0.005, 0.01), wAmt);',
-    '  gl_FragColor = vec4(clamp(outc, 0.0, 1.0), 1.0);',
+    '  if (uWhite > 0.0 && uLut > 0.5) {',
+    '    vec3 colorEPM = color;',
+    '    color = clamp((colorEPM - vec3(0.025882)) * 1.02657, 0.0, 1.0);',
+    '    vec3 texel = vec3(texture2D(uGray, vec2(color.r, 0.5)).r, texture2D(uGray, vec2(color.g, 0.5)).g, texture2D(uGray, vec2(color.b, 0.5)).b);',
+    '    texel = mix(color, texel, 0.5);',
+    '    texel = mix(colorEPM, texel, 0.7);',
+    '    texel = mix(lut64(uOrigin, texel), color, 0.7);',
+    '    color = clamp(lut64(uSkin, texel), 0.0, 1.0);',
+    '    color = mix(color, lut512(uCustom, color), uWhite);',
+    '    color = mix(colorEPM, color, mix(0.45, 1.0, fm));',
+    '  }',
+    '  gl_FragColor = vec4(clamp(color, 0.0, 1.0), 1.0);',
     '}'
   ].join('\n');
 
@@ -257,22 +284,54 @@
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     this.pWarp = program(gl, FS_WARP);
-    this.pSkin = program(gl, FS_SKIN);
+    this.pBlur = program(gl, FS_BLUR);
+    this.pBeauty = program(gl, FS_BEAUTY);
     this.texVideo = makeTex(gl);
-    this.texMid = makeTex(gl);
-    this.fbo = gl.createFramebuffer();
+    this.rtWarp = { tex: makeTex(gl), fbo: gl.createFramebuffer() };
+    this.rtH = { tex: makeTex(gl), fbo: gl.createFramebuffer() };
+    this.rtV = { tex: makeTex(gl), fbo: gl.createFramebuffer() };
     this._w = 0; this._h = 0;
+    this._loadLuts();
   };
+
+  CoongBeauty.prototype._loadLuts = function () {
+    var self = this, gl = this.gl, base = this.opts.lutBase || '/img/beauty/';
+    var names = ['lookup_gray', 'lookup_origin', 'lookup_skin', 'lookup_light'], left = names.length;
+    this.luts = [];
+    this.lutReady = false;
+    names.forEach(function (n, i) {
+      var tex = makeTex(gl), img = new Image();
+      self.luts[i] = tex;
+      img.onload = function () {
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+        gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+        gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.BROWSER_DEFAULT_WEBGL);
+        if (--left === 0) self.lutReady = true;
+      };
+      img.src = base + n + '.png';
+    });
+  };
+
+  function sizeRT(gl, rt, w, h) {
+    gl.bindTexture(gl.TEXTURE_2D, rt.tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, rt.fbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, rt.tex, 0);
+    rt.w = w; rt.h = h;
+  }
 
   CoongBeauty.prototype._resize = function (w, h) {
     if (w === this._w && h === this._h) return;
     var gl = this.gl;
     this._w = w; this._h = h;
     this.canvas.width = w; this.canvas.height = h;
-    gl.bindTexture(gl.TEXTURE_2D, this.texMid);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.texMid, 0);
+    sizeRT(gl, this.rtWarp, w, h);
+    var hw = Math.max(1, Math.round(w / 2)), hh = Math.max(1, Math.round(h / 2));
+    sizeRT(gl, this.rtH, hw, hh);
+    sizeRT(gl, this.rtV, hw, hh);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   };
 
@@ -373,12 +432,18 @@
     return { C: C, D: D, R: R, W: W };
   };
 
-  CoongBeauty.prototype.renderFrame = function () {
+  // maxSide: tuỳ chọn, dùng độ phân giải cao hơn cho lúc chụp
+  CoongBeauty.prototype.renderFrame = function (maxSide) {
     var v = this.video, gl = this.gl;
     if (!gl || !v.videoWidth || v.readyState < 2) return false;
-    var vw = v.videoWidth, vh = v.videoHeight, sc = Math.min(1, this.opts.maxSide / Math.max(vw, vh));
+    var vw = v.videoWidth, vh = v.videoHeight, sc = Math.min(1, (maxSide || this.opts.maxSide) / Math.max(vw, vh));
     var w = Math.round(vw * sc), h = Math.round(vh * sc);
+    var prevW = this._w;
     this._resize(w, h);
+    if (prevW && prevW !== w && this.lm) { // đổi độ phân giải: đổi toạ độ điểm mốc theo
+      var f = w / prevW;
+      for (var i = 0; i < this.lm.length; i++) this.lm[i] *= f;
+    }
     if (this.ready) this._detect(w, h);
 
     gl.bindTexture(gl.TEXTURE_2D, this.texVideo);
@@ -387,8 +452,8 @@
 
     var lm = this.lm, pr = this.params, sh = this._shape();
 
-    // Pass 1: warp → FBO
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
+    // Pass 1: chỉnh dáng mặt → rtWarp
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.rtWarp.fbo);
     gl.viewport(0, 0, w, h);
     var pw = this.pWarp; gl.useProgram(pw.p);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.texVideo);
@@ -401,36 +466,54 @@
       gl.uniform2fv(pw.u.uD, new Float32Array(sh.D.slice(0, cnt * 2)));
       gl.uniform1fv(pw.u.uR, new Float32Array(sh.R.slice(0, cnt)));
     }
-    var eyeL = [0, 0, 0], eyeR = [0, 0, 0], eA = [0, 0, 0, 0], eB = [0, 0, 0, 0], mo = [0, 0, 0, 0], face = [0, 0, 0, 0], ang = 0;
+    var eyeL = [0, 0, 0], eyeR = [0, 0, 0], face = [0, 0, 0, 0], ang = 0;
     if (lm) {
       var ca = avg(lm, LM.eyeA), cb = avg(lm, LM.eyeB);
       var wa = dist(P(lm, 33), P(lm, 133)), wb = dist(P(lm, 362), P(lm, 263));
       eyeL = [ca[0], ca[1], wa * 1.1]; eyeR = [cb[0], cb[1], wb * 1.1];
-      eA = [ca[0], ca[1], wa * 0.75, wa * 0.5]; eB = [cb[0], cb[1], wb * 0.75, wb * 0.5];
-      var mc = avg(lm, LM.mouth), mw = dist(P(lm, 61), P(lm, 291));
-      mo = [mc[0], mc[1], mw * 0.62, Math.max(mw * 0.32, dist(P(lm, 0), P(lm, 17)) * 0.7)];
       var t = P(lm, LM.top), c = P(lm, LM.chin), A = P(lm, LM.sideA), B = P(lm, LM.sideB);
       ang = Math.atan2(B[1] - A[1], B[0] - A[0]);
-      face = [(t[0] + c[0]) / 2, (t[1] + c[1]) / 2 + dist(t, c) * 0.02, dist(A, B) * 0.5, dist(t, c) * 0.52];
+      face = [(t[0] + c[0]) / 2, (t[1] + c[1]) / 2 + dist(t, c) * 0.02, dist(A, B) * 0.55, dist(t, c) * 0.56];
     }
     gl.uniform3fv(pw.u.uEyeL, eyeL); gl.uniform3fv(pw.u.uEyeR, eyeR);
     gl.uniform1f(pw.u.uEyeAmt, lm ? pr.eye * 0.18 : 0);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
-    // Pass 2: da → màn hình
+    // Pass 2–3: ảnh trung bình (box blur), bước lấy mẫu theo cỡ mặt
+    if (pr.smooth > 0) {
+      var spacing = Math.max(1.5, (sh.W || Math.min(w, h) * 0.45) * 0.0115);
+      var pb = this.pBlur; gl.useProgram(pb.p);
+      gl.uniform1i(pb.u.uTex, 0);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.rtH.fbo);
+      gl.viewport(0, 0, this.rtH.w, this.rtH.h);
+      gl.bindTexture(gl.TEXTURE_2D, this.rtWarp.tex);
+      gl.uniform2f(pb.u.uStep, spacing / w, 0);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.rtV.fbo);
+      gl.bindTexture(gl.TEXTURE_2D, this.rtH.tex);
+      gl.uniform2f(pb.u.uStep, 0, spacing / h);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
+
+    // Pass 4: mịn + trắng da → màn hình
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, w, h);
-    var ps = this.pSkin; gl.useProgram(ps.p);
-    gl.bindTexture(gl.TEXTURE_2D, this.texMid);
-    gl.uniform1i(ps.u.uTex, 0);
-    gl.uniform2f(ps.u.uRes, w, h);
-    gl.uniform1f(ps.u.uSmooth, pr.smooth);
-    gl.uniform1f(ps.u.uWhite, pr.white);
-    gl.uniform1f(ps.u.uRadius, Math.max(2, (sh.W || w * 0.3) * 0.022));
-    gl.uniform4fv(ps.u.uFace, face);
-    gl.uniform1f(ps.u.uAngle, ang);
-    gl.uniform4fv(ps.u.uEyeL, eA); gl.uniform4fv(ps.u.uEyeR, eB); gl.uniform4fv(ps.u.uMouth, mo);
-    gl.uniform1f(ps.u.uHasFace, lm ? 1 : 0);
+    var pq = this.pBeauty; gl.useProgram(pq.p);
+    var units = [this.rtWarp.tex, this.rtV.tex].concat(this.luts);
+    var names = ['uTex', 'uMean', 'uGray', 'uOrigin', 'uSkin', 'uCustom'];
+    for (var k = 0; k < names.length; k++) {
+      gl.activeTexture(gl.TEXTURE0 + k); gl.bindTexture(gl.TEXTURE_2D, units[k]);
+      gl.uniform1i(pq.u[names[k]], k);
+    }
+    gl.activeTexture(gl.TEXTURE0);
+    gl.uniform2f(pq.u.uRes, w, h);
+    gl.uniform1f(pq.u.uSmooth, pr.smooth);
+    gl.uniform1f(pq.u.uWhite, pr.white * 0.5);
+    gl.uniform1f(pq.u.uSharpen, pr.smooth > 0 ? 0.12 : 0);
+    gl.uniform1f(pq.u.uLut, this.lutReady ? 1 : 0);
+    gl.uniform4fv(pq.u.uFace, face);
+    gl.uniform1f(pq.u.uAngle, ang);
+    gl.uniform1f(pq.u.uHasFace, lm ? 1 : 0);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     return true;
   };
