@@ -116,7 +116,7 @@ fileInput.addEventListener('change', async () => {
       const nx = S.slots.findIndex((s, i) => i > idx && i < nSlots() && !s.photo);
       idx = nx;
     }
-    if (used < files.length) toast(`Khung này có ${nSlots()} ô, đã dùng ${used} ảnh`);
+    if (used < files.length && pickReturn !== 'camera') toast(`Khung này có ${nSlots()} ô, đã dùng ${used} ảnh`);
     S.sel = pickTarget;
     S.selText = -1;
     hideBusy();
@@ -130,7 +130,7 @@ fileInput.addEventListener('change', async () => {
     go('editor');
   } catch (e) {
     hideBusy();
-    toast('Không mở được ảnh này. Thử ảnh JPG hoặc PNG.');
+    if (pickReturn !== 'camera') toast('Không mở được ảnh này. Thử ảnh JPG hoặc PNG.');
   }
 });
 

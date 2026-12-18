@@ -1,7 +1,7 @@
 // Màn chụp ảnh (theo thiết kế Figma "Home" 621:1365 / 621:1887):
 // thanh trên (logo, hẹn giờ, lật camera, flash, Xuất), khung ngắm tràn màn hình kèm sơ đồ ô,
 // thanh dưới 2 trạng thái: dải ô ảnh + nút chụp, hoặc dải chỉnh (làm đẹp + màu) + nút chụp.
-import { S, go, tplNow, toast, getCamSlot, camTarget, firstEmpty, pickPhotos, makePhoto, newSlot, hasPhotos, openExport } from './main.js';
+import { S, go, tplNow, getCamSlot, camTarget, firstEmpty, pickPhotos, makePhoto, newSlot, hasPhotos, openExport } from './main.js';
 
 const app = document.getElementById('app');
 // Chữ "coong" của logo (cùng đường nét với symbol i-logo)
@@ -44,14 +44,14 @@ function saveStore() {
 // Icon chỉnh (24px, nét 1.5, tự vẽ theo phong cách bộ icon trong file Figma)
 const ADJ_ICONS = {
   auto: '<path d="M12 3.9c.28 0 .52.18.6.45l.65 2.27c.58 2.02 2.13 3.57 4.15 4.15l2.27.65a.63.63 0 0 1 0 1.2l-2.27.65c-2.02.58-3.57 2.13-4.15 4.15l-.65 2.27a.63.63 0 0 1-1.2 0l-.65-2.27c-.58-2.02-2.13-3.57-4.15-4.15l-2.27-.65a.63.63 0 0 1 0-1.2l2.27-.65c2.02-.58 3.57-2.13 4.15-4.15l.65-2.27c.08-.27.32-.45.6-.45z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>',
-  smooth: '<circle cx="11" cy="13" r="7.75"/><path d="M8.25 14.75c1.5 1.4 4 1.4 5.5 0"/><path d="M8.6 11h.01M13.4 11h.01" stroke-width="2"/><path d="M19 2.5l.55 1.45 1.45.55-1.45.55L19 6.5l-.55-1.45L17 4.5l1.45-.55z" fill="currentColor" stroke="none"/>',
+  smooth: '<circle cx="12" cy="12" r="8.25"/><path d="M8.9 14c1.7 1.6 4.5 1.6 6.2 0"/><path d="M9.4 9.9h.01M14.6 9.9h.01" stroke-width="2"/>',
   eye: '<path d="M2.75 12S6.2 6.25 12 6.25 21.25 12 21.25 12 17.8 17.75 12 17.75 2.75 12 2.75 12z"/><circle cx="12" cy="12" r="2.75"/>',
   white: '<circle cx="12" cy="12" r="4"/><path d="M12 2.75v1.6M12 19.65v1.6M2.75 12h1.6M19.65 12h1.6M5.46 5.46l1.13 1.13M17.41 17.41l1.13 1.13M5.46 18.54l1.13-1.13M17.41 6.59l1.13-1.13"/>',
   lipstick: '<path d="M2.75 12.1c1.9-2.6 4.1-4 5.6-4 1.25 0 2.15.75 3.65.75s2.4-.75 3.65-.75c1.5 0 3.7 1.4 5.6 4-1.9 3.3-5 5.15-9.25 5.15S4.65 15.4 2.75 12.1z"/><path d="M2.75 12.1c3 .9 6 1.2 9.25 1.2s6.25-.3 9.25-1.2"/>',
   exposure: '<rect x="3.75" y="3.75" width="16.5" height="16.5" rx="2.5"/><path d="M4.5 19.5l15-15"/><path d="M7 8.25h3.5M8.75 6.5V10M13.5 15.75H17"/>',
   contrast: '<circle cx="12" cy="12" r="8.25"/><path d="M12 3.75a8.25 8.25 0 0 1 0 16.5z" fill="currentColor"/>',
-  sat: '<path d="M12 3.5s6.25 6.6 6.25 11.1a6.25 6.25 0 0 1-12.5 0C5.75 10.1 12 3.5 12 3.5z"/><path d="M12 20.85a6.25 6.25 0 0 0 6.25-6.25c0-1-.3-2.1-.8-3.2H12z" fill="currentColor" stroke="none"/>',
-  sharp: '<path d="M12 4.25l8.25 14.5H3.75z"/><path d="M12 9.75v5"/>',
+  sat: '<path d="M12 3.5s6.25 6.6 6.25 11.1a6.25 6.25 0 0 1-12.5 0C5.75 10.1 12 3.5 12 3.5z"/>',
+  sharp: '<path d="M12 4.25l8.25 14.5H3.75z"/>',
   grain: '<circle cx="12" cy="12" r="8.25"/><g fill="currentColor" stroke="none"><circle cx="9" cy="8.6" r=".95"/><circle cx="14.4" cy="9.2" r=".95"/><circle cx="11.6" cy="12.2" r=".95"/><circle cx="8.2" cy="13.9" r=".95"/><circle cx="15.6" cy="13.4" r=".95"/><circle cx="12.4" cy="16" r=".95"/></g>',
 };
 const adjSvg = (k) => `<svg class="adj-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${ADJ_ICONS[k]}</svg>`;
@@ -237,12 +237,11 @@ export function openCamera() {
     beauty.setParam('smooth', 0.3);
     autoOn = false; autoPrev = null;
     afterChange();
-    toast('Đã đặt lại: Mịn da 30%');
   };
   q('right').onclick = async () => {
     if (mode === 'slots') {
       const ok = await ensureBeauty();
-      if (!ok) { toast('Máy này chưa hỗ trợ chỉnh trên camera'); return; }
+      if (!ok) return;
       mode = 'adjust';
     } else mode = 'slots';
     drawBar();
@@ -319,7 +318,7 @@ export function openCamera() {
     if (!beauty) return;
     if (on) {
       beauty.start();
-      if (!beauty.ready && beauty.needsFace()) beauty.init().catch(() => toast('Không tải được bộ nhận diện khuôn mặt'));
+      if (!beauty.ready && beauty.needsFace()) beauty.init().catch(() => {});
     } else beauty.stop();
   }
   async function ensureBeauty() {
@@ -363,7 +362,7 @@ export function openCamera() {
     go('home');
   };
   q('export').onclick = () => {
-    if (!hasPhotos()) { toast('Chụp ít nhất 1 ảnh trước đã'); return; }
+    if (!hasPhotos()) return;
     openExport();
   };
   q('pick2').onclick = () => pickPhotos(idx, 'camera');
@@ -386,8 +385,8 @@ export function openCamera() {
     return !cancelled && S.view === 'camera';
   }
   q('shoot').onclick = async () => {
-    if (countdown) { countdown.cancel(); toast('Đã huỷ hẹn giờ'); return; }
-    if (!stream || !video.videoWidth) { toast('Camera chưa sẵn sàng'); return; }
+    if (countdown) { countdown.cancel(); return; }
+    if (!stream || !video.videoWidth) return;
     if (timer && !(await runCountdown(timer))) return;
     const fx = app.querySelector('.flashfx');
     const trackV = stream && stream.getVideoTracks()[0];
@@ -411,8 +410,7 @@ export function openCamera() {
     if (nx >= 0) {
       idx = nx;
       camTarget(idx);
-      if (n > 1) toast(`Xong ảnh ${S.slots.slice(0, n).filter((s) => s.photo).length}/${n}`);
-    } else toast(n > 1 ? 'Đủ ảnh rồi. Bấm Xuất để lưu hoặc chia sẻ' : 'Đã chụp. Bấm Xuất để lưu hoặc chia sẻ');
+    }
     refreshLast();
     if (mode === 'slots') drawSlots();
     drawMap(); layoutGuide();
