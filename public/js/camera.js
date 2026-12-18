@@ -21,7 +21,10 @@ let countdown = null; // { id, cancel }
 
 // ===== Làm đẹp + màu (beauty.js) =====
 const STORE = 'coonglab.beauty.v3';
-const AUTO = { smooth: 0.35, white: 0.15, exposure: 0.08, sat: 0.12, sharp: 0.25 };
+// Tự động = Mịn da 30% + Sáng da 20%. Mỗi lần mở camera đều bật Tự động.
+const AUTO = { smooth: 0.3, white: 0.2 };
+let freshOpen = true; // vừa vào màn chụp từ màn khác
+let keepAdjust = false; // đi đổi khung rồi quay lại: giữ nguyên chỉnh
 let beauty = null;
 let beautyLib = null;
 let autoOn = false;
@@ -64,6 +67,7 @@ function ringSvg(v) {
 }
 
 export function closeCamera() {
+  freshOpen = true;
   if (countdown) countdown.cancel();
   if (beauty) beauty.stop();
   if (stream) stream.getTracks().forEach((t) => t.stop());
@@ -185,7 +189,7 @@ export function openCamera() {
         const ph = S.slots[i] && S.slots[i].photo;
         return `<button class="cx-slot ${i === idx ? 'cur' : ''}" data-slot="${i}">${ph ? `<img src="${photoThumb(ph)}" alt="">` : `<span>${i + 1}</span>`}</button>`;
       }).join('')}</div>`;
-    row1.querySelector('[data-a=tpl]').onclick = () => { S.tplReturn = 'camera'; go('templates'); };
+    row1.querySelector('[data-a=tpl]').onclick = () => { S.tplReturn = 'camera'; keepAdjust = true; go('templates'); };
     row1.querySelectorAll('[data-slot]').forEach((b) => (b.onclick = () => {
       idx = +b.dataset.slot;
       camTarget(idx);
@@ -233,9 +237,7 @@ export function openCamera() {
   q('left').onclick = () => {
     if (mode === 'slots') { pickPhotos(idx, 'camera'); return; }
     if (!beauty) return;
-    beauty.reset();
-    beauty.setParam('smooth', 0.3);
-    autoOn = false; autoPrev = null;
+    applyAutoDefault();
     afterChange();
   };
   q('right').onclick = async () => {
@@ -243,6 +245,7 @@ export function openCamera() {
       const ok = await ensureBeauty();
       if (!ok) return;
       mode = 'adjust';
+      if (autoOn) curKey = null;
     } else mode = 'slots';
     drawBar();
   };
@@ -285,6 +288,12 @@ export function openCamera() {
   sliderEl.addEventListener('pointerup', endDrag);
   sliderEl.addEventListener('pointercancel', endDrag);
 
+  function applyAutoDefault() {
+    beauty.reset();
+    beauty.setParams(AUTO);
+    autoOn = true; autoPrev = null;
+    if (mode === 'adjust') curKey = null;
+  }
   function toggleAuto() {
     if (!beauty) return;
     if (!autoOn) {
@@ -294,7 +303,7 @@ export function openCamera() {
       autoOn = true;
     } else {
       beauty.reset();
-      beauty.setParams(autoPrev || { smooth: 0.3 });
+      beauty.setParams(autoPrev || {});
       autoOn = false; autoPrev = null;
     }
     afterChange();
@@ -329,9 +338,9 @@ export function openCamera() {
     if (S.view !== 'camera' || !vf.isConnected) return false;
     if (!beauty) {
       beauty = new CB(video);
-      const st = loadStore();
-      if (st && st.params) { beauty.reset(); beauty.setParams(st.params); autoOn = !!st.auto; autoPrev = st.prev || null; }
     }
+    if (freshOpen && !keepAdjust) applyAutoDefault();
+    freshOpen = false; keepAdjust = false;
     beauty.stop();
     beauty.video = video;
     beauty._lastVideoTime = -1;
