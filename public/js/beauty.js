@@ -28,15 +28,14 @@
   // Các thông số. min/max dùng cho slider. group: beauty | color
   var PARAMS = [
     { key: 'smooth',   group: 'beauty', label: 'Mịn da',     min: 0,  max: 1, def: 0.3 },
-    { key: 'white',    group: 'beauty', label: 'Sáng da',    min: 0,  max: 1, def: 0 },
     { key: 'eye',      group: 'beauty', label: 'Mắt',        min: -1, max: 1, def: 0 },
-    { key: 'lipstick', group: 'beauty', label: 'Son môi',    min: 0,  max: 1, def: 0 },
+    { key: 'white',    group: 'beauty', label: 'Sáng da',    min: 0,  max: 1, def: 0 },
+    { key: 'lipstick', group: 'beauty', label: 'Son',        min: 0,  max: 1, def: 0 },
     { key: 'exposure', group: 'color',  label: 'Phơi sáng',  min: -1, max: 1, def: 0 },
-    { key: 'bright',   group: 'color',  label: 'Độ sáng',    min: -1, max: 1, def: 0 },
     { key: 'contrast', group: 'color',  label: 'Tương phản', min: -1, max: 1, def: 0 },
-    { key: 'sat',      group: 'color',  label: 'Bão hoà',    min: -1, max: 1, def: 0 },
-    { key: 'warmth',   group: 'color',  label: 'Độ ấm',      min: -1, max: 1, def: 0 },
-    { key: 'sharp',    group: 'color',  label: 'Độ nét',     min: 0,  max: 1, def: 0 }
+    { key: 'sat',      group: 'color',  label: 'Bão hòa',    min: -1, max: 1, def: 0 },
+    { key: 'sharp',    group: 'color',  label: 'Sắc nét',    min: 0,  max: 1, def: 0 },
+    { key: 'grain',    group: 'color',  label: 'Hạt phim',   min: 0,  max: 1, def: 0 }
   ];
   var FACE_KEYS = ['eye', 'lipstick']; // cần nhận diện khuôn mặt
 
@@ -216,7 +215,8 @@
   // Màu kiểu iPhone: Phơi sáng, Độ sáng, Tương phản, Bão hoà (GPUPixel),
   // Độ ấm (white balance của GPUPixel, có cả chiều lạnh), Độ nét (unsharp mask 3x3)
   var FS_COLOR = HEAD + [
-    'uniform float uExposure, uBright, uContrast, uSat, uWarm, uSharp;',
+    'uniform float uExposure, uBright, uContrast, uSat, uWarm, uSharp, uGrain, uSeed;',
+    'float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }',
     'void main(){',
     '  vec3 rgb = T(vUv).rgb;',
     '  if (uSharp > 0.0) {',
@@ -237,6 +237,12 @@
     '                   c.g < 0.5 ? 2.0 * c.g * f.g : 1.0 - 2.0 * (1.0 - c.g) * (1.0 - f.g),',
     '                   c.b < 0.5 ? 2.0 * c.b * f.b : 1.0 - 2.0 * (1.0 - c.b) * (1.0 - f.b));',
     '    rgb = mix(rgb, ov, abs(uWarm));',
+    '  }',
+    '  if (uGrain > 0.0) {', // hạt phim: nhiễu mịn, rõ hơn ở vùng tối-trung
+    '    vec2 gp = floor(vUv * uRes / max(1.0, uPx));',
+    '    float n = hash(gp + uSeed) + hash(gp * 1.7 + uSeed * 0.37) - 1.0;',
+    '    float l = dot(clamp(rgb, 0.0, 1.0), vec3(0.2125, 0.7154, 0.0721));',
+    '    rgb += n * uGrain * 0.16 * (1.0 - l * 0.6);',
     '  }',
     '  gl_FragColor = vec4(clamp(rgb, 0.0, 1.0), 1.0);',
     '}'
@@ -466,6 +472,8 @@
       gl.uniform1f(u.uSat, 1 + (pr.sat || 0));
       gl.uniform1f(u.uWarm, (pr.warmth || 0) * 0.3);
       gl.uniform1f(u.uSharp, (pr.sharp || 0) * 1.5);
+      gl.uniform1f(u.uGrain, pr.grain || 0);
+      gl.uniform1f(u.uSeed, Math.floor(performance.now() / 42) % 997);
       gl.uniform1f(u.uPx, sc);
     } });
     return steps;

@@ -41,17 +41,17 @@ npx firebase-tools deploy --only hosting
 
 Thêm khung mới: thêm một phần tử vào `TEMPLATES` trong `templates.js` (`w`, `h` theo pixel 300dpi, `slots`, hàm `bg`, `fg`). Thêm preset: thêm vào `PRESETS` trong `imageproc.js`.
 
-## 4b. Làm đẹp trên camera
+## 4b. Màn chụp ảnh (thiết kế Figma, section node `627:2392`)
 
-- Nút mặt cười trên thanh trên của camera mở bảng làm đẹp. Bộ nhận diện khuôn mặt (~13MB, trình duyệt cache lại) chỉ tải khi dùng Mắt hoặc Son môi.
-- Khi đang bật, khung ngắm là canvas WebGL vẽ đè lên video; nút chụp lấy ảnh từ canvas này nên ảnh chụp giống hệt khung ngắm.
-- Mịn da và trắng da chuyển từ GPUPixel (github.com/pixpark/gpupixel, Apache License 2.0, © PixPark): shader `beauty_face_unit_filter.cc` và 4 ảnh LUT `lookup_gray/origin/skin/light.png`. Giữ ghi chú nguồn này nếu sửa hoặc phát hành lại.
-- Chỉnh độ mạnh tối đa ở `_shape()` và `uEyeAmt` trong `beauty.js`. Kéo mạnh quai hàm/thon mặt sẽ làm cong nhẹ nền sát mặt (giống BeautyCam).
-
-- Bảng làm đẹp có 2 tab (lưu ở localStorage `coonglab.beauty.v2`):
-  - **Làm đẹp**: Mịn da (mặc định 30%, tự bật khi mở camera, không cần tải nhận diện mặt), Sáng da, Mắt (kéo trái thu nhỏ, kéo phải phóng to), Son môi (màu ở `beauty.lipColor`). Mắt và Son môi cần MediaPipe, chỉ tải khi dùng tới.
-  - **Màu**: Phơi sáng, Độ sáng, Tương phản, Bão hoà (công thức GPUPixel), Độ ấm (white balance GPUPixel, âm = lạnh), Độ nét (unsharp mask 3x3).
-  - Code chỉnh dáng mặt (thon mặt, gò má, quai hàm, cằm, mũi) và má hồng vẫn còn trong `beauty.js` nhưng đã ẩn khỏi bảng; muốn bật lại thì thêm vào `PARAMS`.
+- `camera.js` dựng theo thiết kế: thanh trên (logo về trang chủ, hẹn giờ tắt → 3s → 5s, lật camera, flash, **Xuất** sang editor), khung ngắm tràn màn hình (phần ngoài tỉ lệ ô được tối đi, ảnh chụp cắt đúng vùng sáng), sơ đồ ô của khung ở góc trên trái.
+- Thanh dưới 2 trạng thái:
+  - **Ô ảnh**: nút đổi khung (Polaroid trắng) → trang Chọn khung rồi quay lại camera; dải ô (ô đang chụp viền vàng, chạm ô để chụp lại ô đó); ảnh tròn bên trái = chọn ảnh từ máy cho ô đang chọn (ở lại camera); nút chụp; nút chỉnh (sliders).
+  - **Chỉnh**: dải Tự động, Mịn da, Mắt, Sáng da, Son, Phơi sáng, Tương phản, Bão hòa, Sắc nét, Hạt phim; vòng tròn quanh icon thể hiện mức chỉnh (âm thì ngược chiều); thanh trượt nằm trên khung ngắm (hai chiều có vạch giữa với các mục âm/dương). Nút trái = Đặt lại (Mịn da 30%), nút phải = thu gọn.
+- Chụp xong ảnh vào ô luôn (không có bước xem lại), tự nhảy sang ô trống kế tiếp. Có hẹn giờ thì đếm ngược giữa màn hình, bấm nút chụp lần nữa để huỷ.
+- **Tự động**: bật bộ Mịn da 35%, Sáng da 15%, Phơi sáng +8, Bão hòa +12, Sắc nét 25; bấm lại để trả về thông số trước đó; kéo tay bất kỳ thanh nào thì Tự động tắt.
+- Thông số lưu ở localStorage `coonglab.beauty.v3`. Mặc định Mịn da 30%. Bộ nhận diện khuôn mặt (~13MB) chỉ tải khi dùng Mắt hoặc Son.
+- Icon thiết kế lấy từ Figma đặt ở `public/img/cam/` (shutter, sliders, bolt, flip, reset, collapse, polaroid, timer3, timer5, timerOff). Icon 10 mục chỉnh vẽ riêng trong `ADJ_ICONS` của `camera.js` (nét 1.5px, 24px).
+- `beauty-panel.js` (bảng chỉnh kiểu cũ) không còn được dùng.
 
 ## 5. Thiết kế
 

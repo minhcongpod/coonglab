@@ -90,8 +90,11 @@ export function render() {
 
 // ------- chọn ảnh từ máy -------
 let pickTarget = 0;
-export function pickPhotos(target = null) {
+let pickReturn = 'editor';
+// back: 'editor' (mặc định) hoặc 'camera' (chọn ảnh cho ô ngay trong màn chụp)
+export function pickPhotos(target = null, back = 'editor') {
   ensureSlots();
+  pickReturn = back;
   pickTarget = target == null ? Math.max(0, firstEmpty()) : target;
   fileInput.multiple = tplNow().slots.length > 1;
   fileInput.value = '';
@@ -118,6 +121,12 @@ fileInput.addEventListener('change', async () => {
     S.selText = -1;
     hideBusy();
     track('photo_upload', { count: used });
+    if (pickReturn === 'camera' && S.view === 'camera') {
+      const nx = firstEmpty();
+      camTarget(nx >= 0 ? nx : pickTarget);
+      go('camera');
+      return;
+    }
     go('editor');
   } catch (e) {
     hideBusy();
@@ -206,6 +215,7 @@ function renderTemplates() {
       S.tpl = pick;
       ensureSlots();
       track('template_select', { id: S.tpl });
+      if (S.tplReturn === 'camera') { camTarget(Math.max(0, firstEmpty())); go('camera'); return; }
       go(S.tplReturn === 'editor' || hasPhotos() ? 'editor' : S.tplReturn);
     };
   };

@@ -1,42 +1,71 @@
-// Camera trong app: khung ngắm theo ô của template, đổi camera trước/sau, flash, lật gương selfie.
+// Màn chụp ảnh (theo thiết kế Figma "Home" 621:1365 / 621:1887):
+// thanh trên (logo, hẹn giờ, lật camera, flash, Xuất), khung ngắm tràn màn hình kèm sơ đồ ô,
+// thanh dưới 2 trạng thái: dải ô ảnh + nút chụp, hoặc dải chỉnh (làm đẹp + màu) + nút chụp.
 import { S, go, tplNow, toast, getCamSlot, camTarget, firstEmpty, pickPhotos, makePhoto, newSlot, hasPhotos } from './main.js';
-import { TEMPLATES } from './templates.js';
 
 const app = document.getElementById('app');
-const ic = (id) => `<svg class="ic"><use href="#i-${id}"/></svg>`;
-const QUICK = ['polaroid', 'strip3', 'strip4', 'film', 'signature', 'single'];
+// Chữ "coong" của logo (cùng đường nét với symbol i-logo)
+const COONG_SVG = `<path d="M83.1309 26.4354C80.9229 26.4354 79.0669 26.0301 77.5629 25.2194C76.0589 24.4194 74.9656 23.2354 74.2829 21.6674L78.2829 19.7154C78.7309 20.4728 79.3922 21.0754 80.2669 21.5234C81.1416 21.9714 82.0909 22.1954 83.1149 22.1954C84.0429 22.1954 84.8589 22.0088 85.5629 21.6354C86.2669 21.2728 86.8162 20.7554 87.2109 20.0834C87.6056 19.4221 87.8029 18.6541 87.8029 17.7794V15.4754C87.0776 16.3181 86.2189 16.9741 85.2269 17.4434C84.2349 17.9128 83.1682 18.1474 82.0269 18.1474C80.5442 18.1474 79.1896 17.7794 77.9629 17.0434C76.7469 16.2968 75.7762 15.2674 75.0509 13.9554C74.3256 12.6434 73.9629 11.1394 73.9629 9.44343C73.9629 7.77943 74.3149 6.29677 75.0189 4.99543C75.7336 3.68343 76.7042 2.64877 77.9309 1.89143C79.1682 1.12344 80.5762 0.739435 82.1549 0.739435C83.3069 0.739435 84.3736 0.963435 85.3549 1.41143C86.3362 1.84877 87.1522 2.4621 87.8029 3.25143V0.735174H92.7149V18.0834C92.7149 19.6941 92.3629 21.1288 91.6589 22.3874C90.9656 23.6461 89.9096 24.6328 88.4909 25.3474C87.0722 26.0728 85.2856 26.4354 83.1309 26.4354ZM83.4989 13.9714C84.3629 13.9714 85.1256 13.7794 85.7869 13.3954C86.4589 13.0008 86.9816 12.4674 87.3549 11.7954C87.7282 11.1128 87.9149 10.3394 87.9149 9.47544C87.9149 8.5901 87.7229 7.8061 87.3389 7.12343C86.9656 6.44077 86.4482 5.9021 85.7869 5.50743C85.1256 5.11277 84.3736 4.91543 83.5309 4.91543C82.6882 4.91543 81.9362 5.11277 81.2749 5.50743C80.6136 5.9021 80.0909 6.4461 79.7069 7.13943C79.3229 7.8221 79.1309 8.60077 79.1309 9.47544C79.1309 10.3394 79.3176 11.1128 79.6909 11.7954C80.0642 12.4674 80.5816 13.0008 81.2429 13.3954C81.9042 13.7794 82.6562 13.9714 83.4989 13.9714Z"/> <path d="M54.5977 18.1173L54.5987 0.775472H59.5107V3.0755C60.1401 2.3715 60.9241 1.80617 61.8627 1.3795C62.8121 0.952835 63.8574 0.739502 64.9987 0.739502C66.2574 0.739502 67.3614 1.01683 68.3107 1.5715C69.2707 2.1155 70.0227 2.87817 70.5667 3.8595C71.1107 4.83017 71.3827 5.96617 71.3827 7.2675L71.3817 18.1173H66.4697L66.4707 8.3075C66.4707 7.13417 66.1614 6.22217 65.5427 5.5715C64.9347 4.91017 64.0974 4.5795 63.0307 4.5795C62.3054 4.5795 61.6761 4.72883 61.1427 5.0275C60.6201 5.3155 60.2147 5.7155 59.9267 6.2275C59.6494 6.72883 59.5107 7.2995 59.5107 7.9395L59.5097 18.1173H54.5977Z"/> <path d="M9.40591 18.1475C8.15791 18.1475 6.97924 17.9235 5.86991 17.4755C4.77124 17.0275 3.80057 16.4088 2.95791 15.6195C2.11524 14.8195 1.45391 13.8968 0.973906 12.8515C0.493906 11.7955 0.253906 10.6648 0.253906 9.4595C0.253906 8.29683 0.477906 7.19283 0.925906 6.1475C1.38457 5.10217 2.02457 4.17417 2.84591 3.3635C3.67791 2.55283 4.64857 1.91283 5.75791 1.4435C6.87791 0.974168 8.08857 0.739502 9.38991 0.739502C10.4459 0.739502 11.4592 0.888835 12.4299 1.1875C13.4112 1.48617 14.2006 1.87017 14.7979 2.3395L13.1179 5.6515C12.3179 5.06483 11.3259 4.7715 10.1419 4.7715C9.12857 4.7715 8.26991 4.9955 7.56591 5.4435C6.86191 5.8915 6.32324 6.47283 5.94991 7.1875C5.58724 7.90217 5.40591 8.65417 5.40591 9.4435C5.40591 10.3075 5.60324 11.0968 5.99791 11.8115C6.39257 12.5155 6.94724 13.0755 7.66191 13.4915C8.38724 13.9075 9.22457 14.1155 10.1739 14.1155C10.7606 14.1155 11.3099 14.0355 11.8219 13.8755C12.3339 13.7155 12.7659 13.5022 13.1179 13.2355L14.7979 16.5475C14.1899 17.0062 13.4059 17.3848 12.4459 17.6835C11.4859 17.9928 10.4726 18.1475 9.40591 18.1475Z"/> <path d="M51.8395 9.42834C51.8395 4.63727 47.9418 0.739502 43.1507 0.739502C40.8298 0.739502 38.6479 1.64328 37.0068 3.28445L28.1664 12.1248C27.4462 12.845 26.4886 13.2416 25.47 13.2416C23.3673 13.2416 21.6567 11.531 21.6567 9.42834C21.6567 7.32567 23.3673 5.61507 25.47 5.61507C26.4886 5.61507 27.4462 6.01173 28.1664 6.73201L29.4103 7.97582L32.8579 4.52833L31.6139 3.28445C29.9728 1.64328 27.7909 0.739502 25.47 0.739502C20.679 0.739502 16.7812 4.63727 16.7812 9.42834C16.7812 14.2194 20.679 18.1172 25.4701 18.1172C27.791 18.1172 29.9729 17.2134 31.614 15.5722L40.4544 6.73187C41.1746 6.01167 42.1322 5.615 43.1508 5.615C45.2534 5.615 46.964 7.3256 46.964 9.42828C46.964 11.531 45.2534 13.2416 43.1508 13.2416C42.1321 13.2416 41.1745 12.8449 40.4544 12.1245L39.2105 10.8807L35.7629 14.3282L37.0068 15.5721C38.648 17.2132 40.8299 18.1171 43.1508 18.1171C47.9418 18.1172 51.8395 14.2194 51.8395 9.42834Z"/>`;
+const img = (name, w, h, cls = '') => `<img class="${cls}" src="/img/cam/${name}.svg" width="${w}" height="${h}" alt="">`;
 
 let stream = null;
 let facing = 'user';
-let mirror = true;
+const mirror = true; // selfie luôn lật gương để chữ trên ảnh không bị ngược
 let flash = false;
-let snap = null; // canvas ảnh vừa chụp
+let timer = 0; // 0 | 3 | 5 giây
+let mode = 'slots'; // 'slots' | 'adjust'
+let curKey = 'smooth';
+let countdown = null; // { id, cancel }
 
-// Làm đẹp trực tiếp (beauty.js + beauty-panel.js). Mặc định bật Mịn da 30%
-const BEAUTY_KEY = 'coonglab.beauty.v2';
+// ===== Làm đẹp + màu (beauty.js) =====
+const STORE = 'coonglab.beauty.v3';
+const AUTO = { smooth: 0.35, white: 0.15, exposure: 0.08, sat: 0.12, sharp: 0.25 };
 let beauty = null;
 let beautyLib = null;
-function beautySaved() {
-  try {
-    const raw = localStorage.getItem(BEAUTY_KEY);
-    if (raw === null) return true; // chưa chỉnh bao giờ: bật mặc định (Mịn da 30%)
-    const p = JSON.parse(raw);
-    return !!p && Object.values(p).some((v) => typeof v === 'number' && Math.abs(v) > 0.005);
-  } catch (e) { return false; }
-}
+let autoOn = false;
+let autoPrev = null;
 function loadBeautyLib() {
   if (!beautyLib) {
-    beautyLib = import('./beauty.js').then(() => import('./beauty-panel.js'));
+    beautyLib = import('./beauty.js');
     beautyLib.catch(() => { beautyLib = null; });
   }
   return beautyLib;
 }
+function loadStore() {
+  try { return JSON.parse(localStorage.getItem(STORE)); } catch (e) { return null; }
+}
+function saveStore() {
+  if (!beauty) return;
+  try { localStorage.setItem(STORE, JSON.stringify({ params: beauty.params, auto: autoOn, prev: autoPrev })); } catch (e) { /* bỏ qua */ }
+}
+
+// Icon chỉnh (24px, nét 1.5, tự vẽ theo phong cách bộ icon trong file Figma)
+const ADJ_ICONS = {
+  auto: '<path d="M12 3.9c.28 0 .52.18.6.45l.65 2.27c.58 2.02 2.13 3.57 4.15 4.15l2.27.65a.63.63 0 0 1 0 1.2l-2.27.65c-2.02.58-3.57 2.13-4.15 4.15l-.65 2.27a.63.63 0 0 1-1.2 0l-.65-2.27c-.58-2.02-2.13-3.57-4.15-4.15l-2.27-.65a.63.63 0 0 1 0-1.2l2.27-.65c2.02-.58 3.57-2.13 4.15-4.15l.65-2.27c.08-.27.32-.45.6-.45z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>',
+  smooth: '<circle cx="11" cy="13" r="7.75"/><path d="M8.25 14.75c1.5 1.4 4 1.4 5.5 0"/><path d="M8.6 11h.01M13.4 11h.01" stroke-width="2"/><path d="M19 2.5l.55 1.45 1.45.55-1.45.55L19 6.5l-.55-1.45L17 4.5l1.45-.55z" fill="currentColor" stroke="none"/>',
+  eye: '<path d="M2.75 12S6.2 6.25 12 6.25 21.25 12 21.25 12 17.8 17.75 12 17.75 2.75 12 2.75 12z"/><circle cx="12" cy="12" r="2.75"/>',
+  white: '<circle cx="12" cy="12" r="4"/><path d="M12 2.75v1.6M12 19.65v1.6M2.75 12h1.6M19.65 12h1.6M5.46 5.46l1.13 1.13M17.41 17.41l1.13 1.13M5.46 18.54l1.13-1.13M17.41 6.59l1.13-1.13"/>',
+  lipstick: '<path d="M2.75 12.1c1.9-2.6 4.1-4 5.6-4 1.25 0 2.15.75 3.65.75s2.4-.75 3.65-.75c1.5 0 3.7 1.4 5.6 4-1.9 3.3-5 5.15-9.25 5.15S4.65 15.4 2.75 12.1z"/><path d="M2.75 12.1c3 .9 6 1.2 9.25 1.2s6.25-.3 9.25-1.2"/>',
+  exposure: '<rect x="3.75" y="3.75" width="16.5" height="16.5" rx="2.5"/><path d="M4.5 19.5l15-15"/><path d="M7 8.25h3.5M8.75 6.5V10M13.5 15.75H17"/>',
+  contrast: '<circle cx="12" cy="12" r="8.25"/><path d="M12 3.75a8.25 8.25 0 0 1 0 16.5z" fill="currentColor"/>',
+  sat: '<path d="M12 3.5s6.25 6.6 6.25 11.1a6.25 6.25 0 0 1-12.5 0C5.75 10.1 12 3.5 12 3.5z"/><path d="M12 20.85a6.25 6.25 0 0 0 6.25-6.25c0-1-.3-2.1-.8-3.2H12z" fill="currentColor" stroke="none"/>',
+  sharp: '<path d="M12 4.25l8.25 14.5H3.75z"/><path d="M12 9.75v5"/>',
+  grain: '<circle cx="12" cy="12" r="8.25"/><g fill="currentColor" stroke="none"><circle cx="9" cy="8.6" r=".95"/><circle cx="14.4" cy="9.2" r=".95"/><circle cx="11.6" cy="12.2" r=".95"/><circle cx="8.2" cy="13.9" r=".95"/><circle cx="15.6" cy="13.4" r=".95"/><circle cx="12.4" cy="16" r=".95"/></g>',
+};
+const adjSvg = (k) => `<svg class="adj-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${ADJ_ICONS[k]}</svg>`;
+// Vòng tròn 40px, cung thể hiện mức chỉnh (âm thì vẽ ngược chiều)
+const RING_C = 2 * Math.PI * 19.25;
+function ringSvg(v) {
+  const f = Math.min(1, Math.abs(v));
+  const flip = v < 0 ? ' transform="translate(40 0) scale(-1 1)"' : '';
+  return `<svg class="ring" viewBox="0 0 40 40"><circle cx="20" cy="20" r="19.5" fill="none" stroke="rgba(255,255,255,.1)"/>${f > 0.005 ? `<g${flip}><circle cx="20" cy="20" r="19.25" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="${(f * RING_C).toFixed(2)} ${RING_C.toFixed(2)}" transform="rotate(-90 20 20)"/></g>` : ''}</svg>`;
+}
 
 export function closeCamera() {
+  if (countdown) countdown.cancel();
   if (beauty) beauty.stop();
   if (stream) stream.getTracks().forEach((t) => t.stop());
   stream = null;
-  snap = null;
 }
 
 async function startStream(video, errBox) {
@@ -44,7 +73,7 @@ async function startStream(video, errBox) {
   stream = null;
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     errBox.hidden = false;
-    errBox.querySelector('p').textContent = 'Trình duyệt này không mở được camera. Bạn có thể tải ảnh có sẵn lên.';
+    errBox.querySelector('p').textContent = 'Trình duyệt này không mở được camera. Bạn có thể chọn ảnh có sẵn.';
     return;
   }
   try {
@@ -59,227 +88,365 @@ async function startStream(video, errBox) {
   } catch (e) {
     errBox.hidden = false;
     errBox.querySelector('p').textContent = e && e.name === 'NotAllowedError'
-      ? 'Bạn chưa cho phép dùng camera. Bật quyền Camera cho trình duyệt rồi thử lại, hoặc tải ảnh lên.'
-      : 'Không mở được camera trên máy này. Bạn có thể tải ảnh có sẵn lên.';
+      ? 'Bạn chưa cho phép dùng camera. Bật quyền Camera cho trình duyệt rồi thử lại, hoặc chọn ảnh có sẵn.'
+      : 'Không mở được camera trên máy này. Bạn có thể chọn ảnh có sẵn.';
   }
 }
 
-function slotAspect() {
-  const t = tplNow();
-  const r = t.slots[getCamSlot()] || t.slots[0];
-  return r.w / r.h;
+const thumbUrl = new Map();
+function photoThumb(photo) {
+  if (!photo) return '';
+  if (!thumbUrl.has(photo.id)) thumbUrl.set(photo.id, photo.thumb.toDataURL('image/jpeg', 0.8));
+  return thumbUrl.get(photo.id);
 }
 
 export function openCamera() {
   const t = tplNow();
   const n = t.slots.length;
-  const idx = getCamSlot();
-  const tname = TEMPLATES.find((x) => x.id === S.tpl).name;
+  for (let i = 0; i < n; i++) if (!S.slots[i]) S.slots[i] = newSlot();
+  let idx = Math.min(getCamSlot(), n - 1);
+  const lastPhoto = [...S.slots.slice(0, n)].reverse().find((s) => s && s.photo);
+
   app.innerHTML = `
-  <div class="screen cam">
-    <div class="topbar">
-      <button class="ib clear" data-a="close">${ic('x')}</button>
-      <div class="ttl mid">${tname}<small>${n > 1 ? `Ảnh ${idx + 1}/${n}` : t.size}</small></div>
-      <button class="ib clear ${flash ? 'on' : ''}" data-a="flash" aria-label="Flash">${ic(flash ? 'flash' : 'flashoff')}</button>
-      <button class="ib clear ${mirror ? 'on' : ''}" data-a="mirror" aria-label="Lật gương">${ic('mirror')}</button>
-      <button class="ib clear" data-a="beauty" aria-label="Làm đẹp">${ic('beauty')}</button>
-    </div>
-    <div class="vf-wrap"><div class="vf">
-      <video playsinline muted autoplay></video>
-      <canvas class="snap" hidden></canvas>
-      <div class="ghost"></div>
-      <div class="hint">Căn khoảnh khắc vào khung</div>
-      <div class="err" hidden><p></p><button class="btn y sm" data-a="upload2">${ic('image')} Tải ảnh lên</button></div>
-    </div></div>
-    <div id="camctl">
-      <div class="tabs">${QUICK.map((id) => `<button class="chip ${S.tpl === id ? 'on' : ''}" data-tpl="${id}">${TEMPLATES.find((x) => x.id === id).name.replace('Photostrip ', 'Strip ').replace(' trắng', '')}</button>`).join('')}</div>
-      <div class="shutter-row">
-        <button class="galbtn" data-a="upload">${ic('image')}</button>
-        <button class="shutter" data-a="shoot" aria-label="Chụp"><span></span></button>
-        <button class="ib" data-a="switch" aria-label="Đổi camera">${ic('switch')}</button>
+  <div class="screen camx">
+    <div class="cx-top">
+      <button class="cx-logo" data-a="home" aria-label="Trang chủ"><svg viewBox="0 0.7 93 25.75" width="75.5" height="22" fill="#fff">${COONG_SVG}</svg><span>lab</span></button>
+      <div class="cx-acts">
+        <button class="cx-ib" data-a="timer" aria-label="Hẹn giờ"></button>
+        <button class="cx-ib" data-a="switch" aria-label="Lật camera">${img('flip', 20, 21)}</button>
+        <button class="cx-ib ${flash ? 'on' : ''}" data-a="flash" aria-label="Flash">${img('bolt', 20, 20)}</button>
+        <button class="cx-export" data-a="export">Xuất</button>
       </div>
     </div>
-    <div id="revctl" hidden>
-      <div class="review-bar"><button class="btn" data-a="retake">Chụp lại</button><button class="btn y" data-a="use">Dùng ảnh</button></div>
+    <div class="cx-vf">
+      <video playsinline muted autoplay></video>
+      <div class="cx-guide"></div>
+      ${n > 1 ? '<div class="cx-map"></div>' : ''}
+      <div class="cx-count" hidden></div>
+      <div class="cx-slider" hidden><div class="cx-track"><i class="cx-fill"></i><i class="cx-mid"></i><i class="cx-thumb"></i></div></div>
+      <div class="err" hidden><p></p><button class="btn y sm" data-a="pick2">Chọn ảnh</button></div>
+    </div>
+    <div class="cx-bar">
+      <div class="cx-row1"></div>
+      <div class="cx-row2">
+        <div class="cx-side"><button class="cx-left" data-a="left"></button></div>
+        <button class="cx-shutter" data-a="shoot" aria-label="Chụp">${img('shutter', 72, 73)}</button>
+        <div class="cx-side end"><button class="cx-right" data-a="right"></button></div>
+      </div>
     </div>
     <div class="flashfx"></div>
   </div>`;
-  const vf = app.querySelector('.vf');
-  const wrap = app.querySelector('.vf-wrap');
+
+  const q = (s) => app.querySelector(`[data-a=${s}]`);
+  const vf = app.querySelector('.cx-vf');
   const video = vf.querySelector('video');
-  const snapCv = vf.querySelector('canvas.snap');
+  const guide = vf.querySelector('.cx-guide');
   const errBox = vf.querySelector('.err');
-  const fit = () => {
-    const a = slotAspect();
-    const W = wrap.clientWidth - 32;
-    const H = wrap.clientHeight - 16;
-    let w = W;
-    let h = w / a;
-    if (h > H) { h = H; w = h * a; }
-    vf.style.width = w + 'px';
-    vf.style.height = h + 'px';
+  const row1 = app.querySelector('.cx-row1');
+  const sliderEl = vf.querySelector('.cx-slider');
+
+  // ---- khung cắt đúng tỉ lệ ô (phần ngoài khung tối đi) ----
+  const slotAspect = () => { const r = t.slots[idx] || t.slots[0]; return r.w / r.h; };
+  const guideRect = () => {
+    const W = vf.clientWidth, H = vf.clientHeight, a = slotAspect();
+    let w = W, h = W / a;
+    if (h > H) { h = H; w = H * a; }
+    return { x: (W - w) / 2, y: (H - h) / 2, w, h, W, H };
   };
-  fit();
+  const layoutGuide = () => {
+    const g = guideRect();
+    Object.assign(guide.style, { left: g.x + 'px', top: g.y + 'px', width: g.w + 'px', height: g.h + 'px' });
+    guide.classList.toggle('full', g.w >= g.W - 1 && g.h >= g.H - 1);
+  };
+
+  // ---- sơ đồ các ô của khung ----
+  const drawMap = () => {
+    const m = vf.querySelector('.cx-map');
+    if (!m) return;
+    const xs = t.slots.map((r) => r.x), ys = t.slots.map((r) => r.y);
+    const x0 = Math.min(...xs), y0 = Math.min(...ys);
+    const x1 = Math.max(...t.slots.map((r) => r.x + r.w)), y1 = Math.max(...t.slots.map((r) => r.y + r.h));
+    const k = 72 / Math.max(x1 - x0, (y1 - y0) * 0.75);
+    m.style.width = (x1 - x0) * k + 'px';
+    m.style.height = (y1 - y0) * k + 'px';
+    m.innerHTML = t.slots.map((r, i) => {
+      const ph = S.slots[i] && S.slots[i].photo;
+      return `<i class="${i === idx ? 'cur' : ''}" style="left:${(r.x - x0) * k}px;top:${(r.y - y0) * k}px;width:${r.w * k}px;height:${r.h * k}px">${ph ? `<img src="${photoThumb(ph)}" alt="">` : ''}</i>`;
+    }).join('');
+  };
+
+  // ---- thanh dưới ----
+  const drawSlots = () => {
+    row1.className = 'cx-row1 slots';
+    row1.innerHTML = `<button class="cx-tpl" data-a="tpl" aria-label="Đổi khung">${img('polaroid', 52, 52)}</button>
+      <div class="cx-strip">${t.slots.map((_, i) => {
+        const ph = S.slots[i] && S.slots[i].photo;
+        return `<button class="cx-slot ${i === idx ? 'cur' : ''}" data-slot="${i}">${ph ? `<img src="${photoThumb(ph)}" alt="">` : `<span>${i + 1}</span>`}</button>`;
+      }).join('')}</div>`;
+    row1.querySelector('[data-a=tpl]').onclick = () => { S.tplReturn = 'camera'; go('templates'); };
+    row1.querySelectorAll('[data-slot]').forEach((b) => (b.onclick = () => {
+      idx = +b.dataset.slot;
+      camTarget(idx);
+      drawSlots(); drawMap(); layoutGuide();
+    }));
+    const cur = row1.querySelector('.cx-slot.cur');
+    if (cur) cur.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+  };
+  const PARAMS = () => (window.CoongBeauty ? window.CoongBeauty.PARAMS : []);
+  const drawAdjust = () => {
+    row1.className = 'cx-row1 adjust';
+    const items = [{ key: 'auto', label: 'Tự động' }].concat(PARAMS().map((p) => ({ key: p.key, label: p.label })));
+    row1.innerHTML = items.map((it) => {
+      const v = it.key === 'auto' ? (autoOn ? 1 : 0) : (beauty ? beauty.params[it.key] || 0 : 0);
+      const on = it.key === curKey;
+      return `<button class="cx-adj ${on ? 'on' : ''} ${it.key === 'auto' && autoOn ? 'auto-on' : ''}" data-k="${it.key}"><span class="cx-ring">${ringSvg(it.key === 'auto' ? (autoOn ? 0.25 : 0) : v)}${adjSvg(it.key)}</span><b>${it.label}</b></button>`;
+    }).join('');
+    row1.querySelectorAll('[data-k]').forEach((b) => (b.onclick = () => {
+      const k = b.dataset.k;
+      if (k === 'auto') { toggleAuto(); return; }
+      curKey = k;
+      drawAdjust(); drawSlider();
+    }));
+  };
+  const drawBar = () => {
+    const left = q('left'), right = q('right');
+    if (mode === 'slots') {
+      drawSlots();
+      left.className = 'cx-left photo';
+      left.setAttribute('aria-label', 'Chọn ảnh từ máy');
+      left.innerHTML = lastPhoto ? `<img src="${photoThumb(lastPhoto.photo)}" alt="">` : '<svg class="ic"><use href="#i-image"/></svg>';
+      right.innerHTML = img('sliders', 28, 28);
+      right.setAttribute('aria-label', 'Chỉnh ảnh');
+      sliderEl.hidden = true;
+    } else {
+      drawAdjust();
+      left.className = 'cx-left';
+      left.setAttribute('aria-label', 'Đặt lại');
+      left.innerHTML = img('reset', 28, 28);
+      right.innerHTML = img('collapse', 28, 28);
+      right.setAttribute('aria-label', 'Thu gọn');
+      drawSlider();
+    }
+  };
+  q('left').onclick = () => {
+    if (mode === 'slots') { pickPhotos(idx, 'camera'); return; }
+    if (!beauty) return;
+    beauty.reset();
+    beauty.setParam('smooth', 0.3);
+    autoOn = false; autoPrev = null;
+    afterChange();
+    toast('Đã đặt lại: Mịn da 30%');
+  };
+  q('right').onclick = async () => {
+    if (mode === 'slots') {
+      const ok = await ensureBeauty();
+      if (!ok) { toast('Máy này chưa hỗ trợ chỉnh trên camera'); return; }
+      mode = 'adjust';
+    } else mode = 'slots';
+    drawBar();
+  };
+
+  // ---- thanh trượt trên khung ngắm ----
+  const meta = (k) => PARAMS().find((p) => p.key === k);
+  function drawSlider() {
+    const m = meta(curKey);
+    if (!beauty || !m || mode !== 'adjust') { sliderEl.hidden = true; return; }
+    sliderEl.hidden = false;
+    const v = beauty.params[curKey] || 0;
+    const pos = (v - m.min) / (m.max - m.min);
+    const base = m.min < 0 ? 0.5 : 0;
+    const fill = sliderEl.querySelector('.cx-fill');
+    fill.style.left = Math.min(pos, base) * 100 + '%';
+    fill.style.width = Math.abs(pos - base) * 100 + '%';
+    sliderEl.querySelector('.cx-mid').hidden = m.min >= 0;
+    sliderEl.querySelector('.cx-thumb').style.left = pos * 100 + '%';
+  }
+  const track = sliderEl.querySelector('.cx-track');
+  const setFromX = (clientX) => {
+    const m = meta(curKey);
+    if (!m || !beauty) return;
+    const r = track.getBoundingClientRect();
+    let pos = Math.max(0, Math.min(1, (clientX - r.left) / r.width));
+    let v = m.min + (m.max - m.min) * pos;
+    if (m.min < 0 && Math.abs(v) < 0.05) v = 0; // hút về giữa
+    beauty.setParam(curKey, Math.round(v * 100) / 100);
+    if (autoOn) { autoOn = false; autoPrev = null; }
+    afterChange();
+  };
+  sliderEl.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    sliderEl.setPointerCapture(e.pointerId);
+    sliderEl.classList.add('drag');
+    setFromX(e.clientX);
+  });
+  sliderEl.addEventListener('pointermove', (e) => { if (sliderEl.classList.contains('drag')) setFromX(e.clientX); });
+  const endDrag = () => sliderEl.classList.remove('drag');
+  sliderEl.addEventListener('pointerup', endDrag);
+  sliderEl.addEventListener('pointercancel', endDrag);
+
+  function toggleAuto() {
+    if (!beauty) return;
+    if (!autoOn) {
+      autoPrev = { ...beauty.params };
+      beauty.reset();
+      beauty.setParams(AUTO);
+      autoOn = true;
+      toast('Tự động: làm đẹp và cân màu nhẹ');
+    } else {
+      beauty.reset();
+      beauty.setParams(autoPrev || { smooth: 0.3 });
+      autoOn = false; autoPrev = null;
+    }
+    afterChange();
+  }
+  function afterChange() {
+    saveStore();
+    syncBeauty();
+    if (mode === 'adjust') { drawAdjust(); drawSlider(); }
+  }
+
+  // ---- làm đẹp trên khung ngắm ----
+  const beautyOn = () => !!beauty && beauty.isActive();
   const applyMirror = () => {
     const tf = facing === 'user' && mirror ? 'scaleX(-1)' : 'none';
     video.style.transform = tf;
     if (beauty) beauty.canvas.style.transform = tf;
   };
-
-  // --- Làm đẹp ---
-  const screenEl = app.querySelector('.screen.cam');
-  let panel = null;
-  const beautyOn = () => !!beauty && beauty.isActive();
-  const syncBeauty = () => {
+  function syncBeauty() {
     const on = beautyOn();
     vf.classList.toggle('bty-on', on);
-    app.querySelector('[data-a=beauty]').classList.toggle('on', on || (panel && panel.isOpen()));
     if (!beauty) return;
     if (on) {
       beauty.start();
-      if (!beauty.ready && beauty.needsFace()) {
-        beauty.init().catch(() => {
-          if (panel) panel.setStatus('Không tải được bộ làm đẹp. Kiểm tra mạng rồi mở lại camera.');
-          toast('Không tải được bộ làm đẹp');
-        });
-      }
+      if (!beauty.ready && beauty.needsFace()) beauty.init().catch(() => toast('Không tải được bộ nhận diện khuôn mặt'));
     } else beauty.stop();
-  };
-  const setupBeauty = async () => {
-    await loadBeautyLib();
+  }
+  async function ensureBeauty() {
+    if (beauty && beauty.canvas.isConnected) return true;
+    try { await loadBeautyLib(); } catch (e) { return false; }
     const CB = window.CoongBeauty;
-    if (!CB.isSupported()) { toast('Máy này chưa hỗ trợ làm đẹp'); return false; }
+    if (!CB || !CB.isSupported()) return false;
     if (S.view !== 'camera' || !vf.isConnected) return false;
     if (!beauty) {
       beauty = new CB(video);
+      const st = loadStore();
+      if (st && st.params) { beauty.reset(); beauty.setParams(st.params); autoOn = !!st.auto; autoPrev = st.prev || null; }
     }
     beauty.stop();
     beauty.video = video;
     beauty._lastVideoTime = -1;
-    beauty.opts.onStatus = (st) => {
-      if (!panel) return;
-      panel.setStatus(st === 'loading' ? 'Đang tải bộ nhận diện khuôn mặt…' : st === 'error' ? 'Không tải được bộ làm đẹp. Kiểm tra mạng rồi mở lại camera.' : '');
-    };
     beauty.canvas.classList.add('beauty');
-    vf.insertBefore(beauty.canvas, snapCv);
-    panel = window.CoongBeautyPanel.mount(screenEl, beauty, { onChange: syncBeauty, onClose: syncBeauty });
-    if (beauty.ready) panel.setStatus('');
+    vf.insertBefore(beauty.canvas, guide);
     applyMirror();
     syncBeauty();
     return true;
-  };
-  if (beautySaved()) setupBeauty().catch(() => {});
-  applyMirror();
-  startStream(video, errBox).then(applyMirror);
+  }
 
-  const q = (s) => app.querySelector(`[data-a=${s}]`);
-  q('close').onclick = () => go(hasPhotos() ? 'editor' : 'home');
-  q('upload').onclick = () => pickPhotos(getCamSlot());
-  q('upload2').onclick = () => pickPhotos(getCamSlot());
-  q('mirror').onclick = () => {
-    mirror = !mirror;
-    q('mirror').classList.toggle('on', mirror);
-    applyMirror();
-    toast(mirror ? 'Bật lật gương: chữ trên ảnh selfie không bị ngược' : 'Tắt lật gương');
+  // ---- nút trên ----
+  const drawTimer = () => { q('timer').innerHTML = img(timer === 3 ? 'timer3' : timer === 5 ? 'timer5' : 'timerOff', 20, 20); q('timer').classList.toggle('on', timer > 0); };
+  drawTimer();
+  q('timer').onclick = () => {
+    timer = timer === 0 ? 3 : timer === 3 ? 5 : 0;
+    drawTimer();
+    toast(timer ? `Hẹn giờ ${timer} giây` : 'Tắt hẹn giờ');
   };
-  q('flash').onclick = async () => {
-    flash = !flash;
-    const b = q('flash');
-    b.classList.toggle('on', flash);
-    b.innerHTML = ic(flash ? 'flash' : 'flashoff');
-  };
+  q('flash').onclick = () => { flash = !flash; q('flash').classList.toggle('on', flash); };
   q('switch').onclick = () => {
     facing = facing === 'user' ? 'environment' : 'user';
     applyMirror();
     startStream(video, errBox).then(applyMirror);
   };
-  app.querySelectorAll('[data-tpl]').forEach((b) => (b.onclick = () => {
-    S.tpl = b.dataset.tpl;
-    camTarget(Math.max(0, firstEmpty()));
-    openCamera();
-  }));
-
-  q('beauty').onclick = async () => {
-    if (!panel) {
-      const b = q('beauty');
-      b.classList.add('on');
-      const ok = await setupBeauty().catch(() => false);
-      if (!ok) { b.classList.remove('on'); toast('Không tải được bộ làm đẹp'); return; }
-    }
-    panel.toggle();
-    syncBeauty();
+  q('home').onclick = () => {
+    if (hasPhotos() && !confirm('Bỏ ảnh đã chụp và về trang chủ?')) return;
+    if (hasPhotos()) S.slots = [];
+    go('home');
   };
+  q('export').onclick = () => {
+    if (!hasPhotos()) { toast('Chụp ít nhất 1 ảnh trước đã'); return; }
+    go('editor');
+  };
+  q('pick2').onclick = () => pickPhotos(idx, 'camera');
 
+  // ---- chụp ----
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const countEl = vf.querySelector('.cx-count');
+  async function runCountdown(sec) {
+    let cancelled = false;
+    countdown = { cancel: () => { cancelled = true; } };
+    countEl.hidden = false;
+    for (let s = sec; s > 0; s--) {
+      if (cancelled) break;
+      countEl.textContent = s;
+      countEl.classList.remove('pop'); void countEl.offsetWidth; countEl.classList.add('pop');
+      await wait(1000);
+    }
+    countEl.hidden = true;
+    countdown = null;
+    return !cancelled && S.view === 'camera';
+  }
   q('shoot').onclick = async () => {
+    if (countdown) { countdown.cancel(); toast('Đã huỷ hẹn giờ'); return; }
     if (!stream || !video.videoWidth) { toast('Camera chưa sẵn sàng'); return; }
+    if (timer && !(await runCountdown(timer))) return;
     const fx = app.querySelector('.flashfx');
-    const track = stream.getVideoTracks()[0];
+    const trackV = stream && stream.getVideoTracks()[0];
     let torch = false;
-    if (flash) {
-      const caps = track.getCapabilities ? track.getCapabilities() : {};
+    if (flash && trackV) {
+      const caps = trackV.getCapabilities ? trackV.getCapabilities() : {};
       if (caps.torch) {
-        try { await track.applyConstraints({ advanced: [{ torch: true }] }); torch = true; await wait(350); } catch (e) { /* bỏ qua */ }
+        try { await trackV.applyConstraints({ advanced: [{ torch: true }] }); torch = true; await wait(350); } catch (e) { /* bỏ qua */ }
       }
       if (!torch) { fx.classList.add('on'); await wait(260); }
     }
     let src = video;
     if (beautyOn() && beauty.renderFrame(beauty.opts.captureSide)) src = beauty.canvas;
-    snap = grab(src, slotAspect(), facing === 'user' && mirror);
-    if (torch) track.applyConstraints({ advanced: [{ torch: false }] }).catch(() => {});
+    const shot = grab(src, video, guideRect(), facing === 'user' && mirror);
+    if (torch) trackV.applyConstraints({ advanced: [{ torch: false }] }).catch(() => {});
     fx.classList.remove('on');
     if (!flash) { fx.classList.add('on'); requestAnimationFrame(() => fx.classList.remove('on')); }
-    snapCv.width = snap.width;
-    snapCv.height = snap.height;
-    snapCv.getContext('2d').drawImage(snap, 0, 0);
-    snapCv.hidden = false;
-    video.style.visibility = 'hidden';
-    app.querySelector('#camctl').hidden = true;
-    app.querySelector('#revctl').hidden = false;
-    if (panel) panel.close();
-    if (beauty) beauty.stop();
-    app.querySelector('.hint').textContent = 'Xem lại';
+    S.slots[idx] = newSlot(makePhoto(shot));
+    S.sel = idx;
+    const nx = firstEmpty(idx + 1);
+    if (nx >= 0) {
+      idx = nx;
+      camTarget(idx);
+      if (n > 1) toast(`Xong ảnh ${S.slots.slice(0, n).filter((s) => s.photo).length}/${n}`);
+    } else toast(n > 1 ? 'Đủ ảnh rồi. Bấm Xuất để chỉnh và lưu' : 'Đã chụp. Bấm Xuất để chỉnh và lưu');
+    refreshLast();
+    if (mode === 'slots') drawSlots();
+    drawMap(); layoutGuide();
   };
-  q('retake').onclick = () => {
-    snap = null;
-    snapCv.hidden = true;
-    video.style.visibility = '';
-    app.querySelector('#camctl').hidden = false;
-    app.querySelector('#revctl').hidden = true;
-    app.querySelector('.hint').textContent = 'Căn khoảnh khắc vào khung';
-    syncBeauty();
-  };
-  q('use').onclick = () => {
-    const i = getCamSlot();
-    S.slots[i] = newSlot(makePhoto(snap));
-    S.sel = i;
-    snap = null;
-    const anyEmpty = firstEmpty(i + 1);
-    if (anyEmpty >= 0) {
-      camTarget(anyEmpty);
-      toast(`Xong ảnh ${i + 1}, chụp tiếp ảnh ${anyEmpty + 1}`);
-      openCamera();
-    } else {
-      go('editor');
-    }
-  };
+  function refreshLast() {
+    const lp = [...S.slots.slice(0, n)].reverse().find((s) => s && s.photo);
+    if (mode === 'slots' && lp) q('left').innerHTML = `<img src="${photoThumb(lp.photo)}" alt="">`;
+  }
+
+  drawBar();
+  drawMap();
+  requestAnimationFrame(layoutGuide);
+  window.addEventListener('resize', layoutGuide);
+  applyMirror();
+  startStream(video, errBox).then(applyMirror);
+  // Làm đẹp bật sẵn (Mịn da 30% mặc định); chỉ tắt khi người dùng đã chỉnh hết về 0
+  ensureBeauty().then((ok) => { if (ok && mode === 'adjust') drawBar(); }).catch(() => {});
 }
 
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-
-// Cắt khung hình video theo đúng tỉ lệ khung ngắm (object-fit: cover)
-function grab(video, aspect, mirrored) {
-  const vw = video.videoWidth || video.width;
-  const vh = video.videoHeight || video.height;
-  let sw = vw;
-  let sh = vw / aspect;
-  if (sh > vh) { sh = vh; sw = vh * aspect; }
-  const sx = (vw - sw) / 2;
-  const sy = (vh - sh) / 2;
+// Cắt đúng vùng khung (toạ độ trên khung ngắm) từ nguồn (video hoặc canvas làm đẹp cùng tỉ lệ video)
+function grab(src, video, g, mirrored) {
+  const sw0 = src.videoWidth || src.width;
+  const sh0 = src.videoHeight || src.height;
+  // khung ngắm hiển thị video kiểu object-fit: cover
+  const sc = Math.max(g.W / sw0, g.H / sh0);
+  const ox = (g.W - sw0 * sc) / 2;
+  const oy = (g.H - sh0 * sc) / 2;
+  let gx = g.x;
+  if (mirrored) gx = g.W - g.x - g.w; // ảnh hiển thị đã lật
+  const sx = (gx - ox) / sc, sy = (g.y - oy) / sc, sw = g.w / sc, sh = g.h / sc;
   const c = document.createElement('canvas');
   c.width = Math.round(sw);
   c.height = Math.round(sh);
   const ctx = c.getContext('2d');
   if (mirrored) { ctx.translate(c.width, 0); ctx.scale(-1, 1); }
-  ctx.drawImage(video, sx, sy, sw, sh, 0, 0, c.width, c.height);
+  ctx.drawImage(src, sx, sy, sw, sh, 0, 0, c.width, c.height);
   return c;
 }
