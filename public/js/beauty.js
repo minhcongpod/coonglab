@@ -27,50 +27,18 @@
 
   // Các thông số. min/max dùng cho slider. group: beauty | color
   var PARAMS = [
-    { key: 'smooth', group: 'beauty', label: 'Mịn da',    min: 0,  max: 1, def: 0.5 },
-    { key: 'white',  group: 'beauty', label: 'Sáng da',   min: 0,  max: 1, def: 0.2 },
-    { key: 'slim',   group: 'beauty', label: 'Thon mặt',  min: 0,  max: 1, def: 0.2 },
-    { key: 'cheek',  group: 'beauty', label: 'Gò má',     min: 0,  max: 1, def: 0 },
-    { key: 'jaw',    group: 'beauty', label: 'Quai hàm',  min: 0,  max: 1, def: 0 },
-    { key: 'chin',   group: 'beauty', label: 'Cằm',       min: -1, max: 1, def: 0 },
-    { key: 'nose',   group: 'beauty', label: 'Mũi',       min: 0,  max: 1, def: 0 },
-    { key: 'eye',    group: 'beauty', label: 'Mắt to',    min: 0,  max: 1, def: 0.15 },
-    { key: 'lipstick', group: 'beauty', label: 'Son môi', min: 0,  max: 1, def: 0 },
-    { key: 'blush',  group: 'beauty', label: 'Má hồng',   min: 0,  max: 1, def: 0 },
-    { key: 'exposure', group: 'color', label: 'Phơi sáng', min: -1, max: 1, def: 0 },
-    { key: 'bright', group: 'color', label: 'Độ sáng',    min: -1, max: 1, def: 0 },
-    { key: 'contrast', group: 'color', label: 'Tương phản', min: -1, max: 1, def: 0 },
-    { key: 'sat',    group: 'color', label: 'Bão hoà',    min: -1, max: 1, def: 0 },
-    { key: 'hue',    group: 'color', label: 'Sắc độ',     min: -1, max: 1, def: 0 },
-    { key: 'temp',   group: 'color', label: 'Nhiệt độ',   min: -1, max: 1, def: 0 },
-    { key: 'tint',   group: 'color', label: 'Tông màu',   min: -1, max: 1, def: 0 },
-    { key: 'red',    group: 'color', label: 'Đỏ',         min: -1, max: 1, def: 0 },
-    { key: 'green',  group: 'color', label: 'Xanh lá',    min: -1, max: 1, def: 0 },
-    { key: 'blue',   group: 'color', label: 'Xanh dương', min: -1, max: 1, def: 0 },
-    { key: 'lumRange', group: 'color', label: 'Dải sáng', min: 0,  max: 1, def: 0 }
+    { key: 'smooth',   group: 'beauty', label: 'Mịn da',     min: 0,  max: 1, def: 0.3 },
+    { key: 'white',    group: 'beauty', label: 'Sáng da',    min: 0,  max: 1, def: 0 },
+    { key: 'eye',      group: 'beauty', label: 'Mắt',        min: -1, max: 1, def: 0 },
+    { key: 'lipstick', group: 'beauty', label: 'Son môi',    min: 0,  max: 1, def: 0 },
+    { key: 'exposure', group: 'color',  label: 'Phơi sáng',  min: -1, max: 1, def: 0 },
+    { key: 'bright',   group: 'color',  label: 'Độ sáng',    min: -1, max: 1, def: 0 },
+    { key: 'contrast', group: 'color',  label: 'Tương phản', min: -1, max: 1, def: 0 },
+    { key: 'sat',      group: 'color',  label: 'Bão hoà',    min: -1, max: 1, def: 0 },
+    { key: 'warmth',   group: 'color',  label: 'Độ ấm',      min: -1, max: 1, def: 0 },
+    { key: 'sharp',    group: 'color',  label: 'Độ nét',     min: 0,  max: 1, def: 0 }
   ];
-
-  // Hiệu ứng (chọn 1). amt: cường độ mặc định 0..1
-  var EFFECTS = [
-    { id: 'none',       label: 'Không',        amt: 0 },
-    { id: 'gray',       label: 'Đen trắng',    amt: 1 },
-    { id: 'invert',     label: 'Âm bản',       amt: 1 },
-    { id: 'sketch',     label: 'Phác hoạ',     amt: 0.4 },
-    { id: 'toon',       label: 'Hoạt hình',    amt: 0.5 },
-    { id: 'smoothtoon', label: 'Hoạt hình mịn', amt: 0.5 },
-    { id: 'crosshatch', label: 'Gạch chéo',    amt: 0.4 },
-    { id: 'emboss',     label: 'Chạm nổi',     amt: 0.3 },
-    { id: 'halftone',   label: 'Chấm in',      amt: 0.3 },
-    { id: 'pixel',      label: 'Pixel',        amt: 0.3 },
-    { id: 'posterize',  label: 'Áp phích',     amt: 0.6 },
-    { id: 'glass',      label: 'Cầu kính',     amt: 0.5 },
-    { id: 'sphere',     label: 'Khúc xạ cầu',  amt: 0.5 },
-    { id: 'sobel',      label: 'Viền sáng',    amt: 0.4 },
-    { id: 'canny',      label: 'Nét vẽ',       amt: 0.5 },
-    { id: 'blur',       label: 'Làm mờ',       amt: 0.4 },
-    { id: 'iosblur',    label: 'Kính mờ',      amt: 0.6 },
-    { id: 'bilateral',  label: 'Mịn ảnh',      amt: 0.5 }
-  ];
+  var FACE_KEYS = ['eye', 'lipstick']; // cần nhận diện khuôn mặt
 
   var MAX_PTS = 24;
 
@@ -119,7 +87,7 @@
     '      src -= uD[i] * w;',
     '    }',
     '  }',
-    '  if (uEyeAmt > 0.0) { src = magnify(src, uEyeL, uEyeAmt); src = magnify(src, uEyeR, uEyeAmt); }',
+    '  if (uEyeAmt != 0.0) { src = magnify(src, uEyeL, uEyeAmt); src = magnify(src, uEyeR, uEyeAmt); }',
     '  gl_FragColor = texture2D(uTex, clamp(src / uRes, 0.0, 1.0));',
     '}'
   ].join('\n');
@@ -245,170 +213,33 @@
     'vec2 PX(){ return uPx / uRes; }'
   ].join('\n') + '\n';
 
-  // Lấy 8 điểm lân cận (L) cho các bộ lọc 3x3
-  var N3 = [
-    'void n3(out float tl, out float t, out float tr, out float l, out float r, out float bl, out float b, out float br){',
-    '  vec2 d = PX();',
-    '  tl = L(vUv + vec2(-d.x, -d.y)); t = L(vUv + vec2(0.0, -d.y)); tr = L(vUv + vec2(d.x, -d.y));',
-    '  l = L(vUv + vec2(-d.x, 0.0)); r = L(vUv + vec2(d.x, 0.0));',
-    '  bl = L(vUv + vec2(-d.x, d.y)); b = L(vUv + vec2(0.0, d.y)); br = L(vUv + vec2(d.x, d.y));',
-    '}'
-  ].join('\n') + '\n';
-
+  // Màu kiểu iPhone: Phơi sáng, Độ sáng, Tương phản, Bão hoà (GPUPixel),
+  // Độ ấm (white balance của GPUPixel, có cả chiều lạnh), Độ nét (unsharp mask 3x3)
   var FS_COLOR = HEAD + [
-    'uniform float uExposure, uBright, uContrast, uSat, uHue, uTemp, uTint, uLumRange;',
-    'uniform vec3 uRGB;',
+    'uniform float uExposure, uBright, uContrast, uSat, uWarm, uSharp;',
     'void main(){',
-    '  vec4 c = T(vUv);',
-    '  vec3 rgb = c.rgb * pow(2.0, uExposure);',
+    '  vec3 rgb = T(vUv).rgb;',
+    '  if (uSharp > 0.0) {',
+    '    vec2 d = PX();',
+    '    vec3 bl = (T(vUv + vec2(-d.x, 0.0)).rgb + T(vUv + vec2(d.x, 0.0)).rgb + T(vUv + vec2(0.0, -d.y)).rgb + T(vUv + vec2(0.0, d.y)).rgb) * 0.125',
+    '            + (T(vUv - d).rgb + T(vUv + d).rgb + T(vUv + vec2(-d.x, d.y)).rgb + T(vUv + vec2(d.x, -d.y)).rgb) * 0.0625 + rgb * 0.25;',
+    '    rgb = rgb + (rgb - bl) * uSharp;',
+    '  }',
+    '  rgb = rgb * pow(2.0, uExposure);',
     '  rgb += vec3(uBright);',
     '  rgb = (rgb - 0.5) * uContrast + 0.5;',
     '  float lum = dot(rgb, vec3(0.2125, 0.7154, 0.0721));',
     '  rgb = mix(vec3(lum), rgb, uSat);',
-    '  if (uHue != 0.0) {',
-    '    vec4 col = vec4(rgb, 0.0);',
-    '    float Y = dot(col, vec4(0.299, 0.587, 0.114, 0.0));',
-    '    float I = dot(col, vec4(0.595716, -0.274453, -0.321263, 0.0));',
-    '    float Q = dot(col, vec4(0.211456, -0.522591, 0.31135, 0.0));',
-    '    float hue = atan(Q, I) - uHue; float chroma = sqrt(I * I + Q * Q);',
-    '    vec4 yiq = vec4(Y, chroma * cos(hue), chroma * sin(hue), 0.0);',
-    '    rgb = vec3(dot(yiq, vec4(1.0, 0.9563, 0.6210, 0.0)), dot(yiq, vec4(1.0, -0.2721, -0.6474, 0.0)), dot(yiq, vec4(1.0, -1.1070, 1.7046, 0.0)));',
+    '  if (uWarm != 0.0) {',
+    '    vec3 f = uWarm > 0.0 ? vec3(0.93, 0.54, 0.0) : vec3(0.0, 0.62, 0.93);',
+    '    vec3 c = clamp(rgb, 0.0, 1.0);',
+    '    vec3 ov = vec3(c.r < 0.5 ? 2.0 * c.r * f.r : 1.0 - 2.0 * (1.0 - c.r) * (1.0 - f.r),',
+    '                   c.g < 0.5 ? 2.0 * c.g * f.g : 1.0 - 2.0 * (1.0 - c.g) * (1.0 - f.g),',
+    '                   c.b < 0.5 ? 2.0 * c.b * f.b : 1.0 - 2.0 * (1.0 - c.b) * (1.0 - f.b));',
+    '    rgb = mix(rgb, ov, abs(uWarm));',
     '  }',
-    '  if (uTemp != 0.0 || uTint != 0.0) {',
-    '    mat3 toYIQ = mat3(0.299, 0.587, 0.114, 0.596, -0.274, -0.322, 0.212, -0.523, 0.311);',
-    '    mat3 toRGB = mat3(1.0, 0.956, 0.621, 1.0, -0.272, -0.647, 1.0, -1.105, 1.702);',
-    '    vec3 yiq = toYIQ * rgb;',
-    '    yiq.b = clamp(yiq.b + uTint * 0.5226 * 0.1, -0.5226, 0.5226);',
-    '    vec3 r2 = toRGB * yiq;',
-    '    vec3 w = vec3(0.93, 0.54, 0.0);',
-    '    vec3 pr = vec3(r2.r < 0.5 ? 2.0 * r2.r * w.r : 1.0 - 2.0 * (1.0 - r2.r) * (1.0 - w.r),',
-    '                   r2.g < 0.5 ? 2.0 * r2.g * w.g : 1.0 - 2.0 * (1.0 - r2.g) * (1.0 - w.g),',
-    '                   r2.b < 0.5 ? 2.0 * r2.b * w.b : 1.0 - 2.0 * (1.0 - r2.b) * (1.0 - w.b));',
-    '    rgb = mix(r2, pr, uTemp);',
-    '  }',
-    '  rgb *= uRGB;',
-    '  float lr = dot(rgb, vec3(0.2125, 0.7154, 0.0721));',
-    '  rgb += (0.5 - lr) * uLumRange;',
     '  gl_FragColor = vec4(clamp(rgb, 0.0, 1.0), 1.0);',
     '}'
-  ].join('\n');
-
-  var FX = {};
-  FX.gray = HEAD + 'void main(){ vec4 c = T(vUv); float g = dot(c.rgb, vec3(0.2125, 0.7154, 0.0721)); gl_FragColor = vec4(mix(c.rgb, vec3(g), uAmt), 1.0); }';
-  FX.invert = HEAD + 'void main(){ vec4 c = T(vUv); gl_FragColor = vec4(mix(c.rgb, 1.0 - c.rgb, uAmt), 1.0); }';
-  FX.sketch = HEAD + N3 + [
-    'void main(){ float tl,t,tr,l,r,bl,b,br; n3(tl,t,tr,l,r,bl,b,br);',
-    '  float h = -tl - 2.0*t - tr + bl + 2.0*b + br; float v = -bl - 2.0*l - tl + br + 2.0*r + tr;',
-    '  float mag = 1.0 - length(vec2(h, v)) * (0.5 + 2.5 * uAmt);',
-    '  gl_FragColor = vec4(vec3(clamp(mag, 0.0, 1.0)), 1.0); }'
-  ].join('\n');
-  FX.toon = HEAD + N3 + [
-    'void main(){ float tl,t,tr,l,r,bl,b,br; n3(tl,t,tr,l,r,bl,b,br);',
-    '  float h = -tl - 2.0*t - tr + bl + 2.0*b + br; float v = -bl - 2.0*l - tl + br + 2.0*r + tr;',
-    '  float mag = length(vec2(h, v)); vec4 c = T(vUv);',
-    '  float q = mix(14.0, 5.0, uAmt);',
-    '  vec3 post = (floor(c.rgb * q) + 0.5) / q;',
-    '  float th = mix(0.35, 0.15, uAmt);',
-    '  gl_FragColor = vec4(post * (1.0 - step(th, mag)), 1.0); }'
-  ].join('\n');
-  FX.crosshatch = HEAD + [
-    'void main(){ float sp = mix(0.012, 0.05, uAmt); float lw = sp * 0.12;',
-    '  vec2 tc = vec2(vUv.x, vUv.y * uRes.y / uRes.x);',
-    '  float lum = L(vUv); vec3 col = vec3(1.0);',
-    '  if (lum < 1.0 && mod(tc.x + tc.y, sp) <= lw) col = vec3(0.0);',
-    '  if (lum < 0.75 && mod(tc.x - tc.y, sp) <= lw) col = vec3(0.0);',
-    '  if (lum < 0.5 && mod(tc.x + tc.y - sp / 2.0, sp) <= lw) col = vec3(0.0);',
-    '  if (lum < 0.3 && mod(tc.x - tc.y - sp / 2.0, sp) <= lw) col = vec3(0.0);',
-    '  gl_FragColor = vec4(col, 1.0); }'
-  ].join('\n');
-  FX.emboss = HEAD + [
-    'void main(){ vec2 d = PX(); float i = uAmt * 4.0;',
-    '  vec3 s = T(vUv + vec2(-d.x, -d.y)).rgb * (-2.0 * i) + T(vUv + vec2(0.0, -d.y)).rgb * (-i)',
-    '         + T(vUv + vec2(-d.x, 0.0)).rgb * (-i) + T(vUv).rgb + T(vUv + vec2(d.x, 0.0)).rgb * i',
-    '         + T(vUv + vec2(0.0, d.y)).rgb * i + T(vUv + vec2(d.x, d.y)).rgb * (2.0 * i);',
-    '  gl_FragColor = vec4(clamp(s, 0.0, 1.0), 1.0); }'
-  ].join('\n');
-  FX.halftone = HEAD + [
-    'void main(){ float ps = mix(0.006, 0.03, uAmt); float ar = uRes.y / uRes.x;',
-    '  vec2 psv = vec2(ps, ps / ar);',
-    '  vec2 sp = floor(vUv / psv) * psv + 0.5 * psv;',
-    '  vec2 tc = vec2(vUv.x, vUv.y * ar + 0.5 - 0.5 * ar);',
-    '  vec2 asp = vec2(sp.x, sp.y * ar + 0.5 - 0.5 * ar);',
-    '  float dd = distance(asp, tc);',
-    '  float dotScale = 1.0 - dot(T(sp).rgb, vec3(0.2125, 0.7154, 0.0721));',
-    '  float inside = 1.0 - step(dd, ps * 0.5 * dotScale);',
-    '  gl_FragColor = vec4(vec3(inside), 1.0); }'
-  ].join('\n');
-  FX.pixel = HEAD + [
-    'void main(){ float ps = mix(0.006, 0.06, uAmt); float ar = uRes.y / uRes.x;',
-    '  vec2 psv = vec2(ps, ps / ar);',
-    '  gl_FragColor = vec4(T(floor(vUv / psv) * psv + 0.5 * psv).rgb, 1.0); }'
-  ].join('\n');
-  FX.posterize = HEAD + 'void main(){ float lv = floor(mix(20.0, 3.0, uAmt)); vec4 c = T(vUv); gl_FragColor = vec4(floor(c.rgb * lv + 0.5) / lv, 1.0); }';
-  var SPHERE_HEAD = [
-    'vec3 sphereN(out float inside, out vec2 ctr, out float rad){',
-    '  float ar = uRes.y / uRes.x; ctr = vec2(0.5); rad = mix(0.2, 0.48, uAmt);',
-    '  vec2 tc = vec2(vUv.x, vUv.y * ar + 0.5 - 0.5 * ar);',
-    '  float dc = distance(ctr, tc); inside = step(dc, rad); dc = dc / rad;',
-    '  float depth = rad * sqrt(max(0.0, 1.0 - dc * dc));',
-    '  return normalize(vec3(tc - ctr, depth));',
-    '}'
-  ].join('\n') + '\n';
-  FX.glass = HEAD + SPHERE_HEAD + [
-    'void main(){ float inside; vec2 ctr; float rad; vec3 n = sphereN(inside, ctr, rad);',
-    '  vec3 rv = 2.0 * refract(vec3(0.0, 0.0, -1.0), n, 0.71); rv.xy = -rv.xy;',
-    '  vec3 col = T((rv.xy + 1.0) * 0.5 + ctr - vec2(0.5)).rgb;',
-    '  col += 2.5 * (1.0 - pow(clamp(dot(vec3(0.0, 0.0, 1.0), n), 0.0, 1.0), 0.25));',
-    '  gl_FragColor = vec4(col * inside, 1.0); }'
-  ].join('\n');
-  FX.sphere = HEAD + SPHERE_HEAD + [
-    'void main(){ float inside; vec2 ctr; float rad; vec3 n = sphereN(inside, ctr, rad);',
-    '  vec3 rv = refract(vec3(0.0, 0.0, -1.0), n, 0.71);',
-    '  gl_FragColor = vec4(T((rv.xy + 1.0) * 0.5).rgb * inside, 1.0); }'
-  ].join('\n');
-  FX.sobel = HEAD + N3 + [
-    'void main(){ float tl,t,tr,l,r,bl,b,br; n3(tl,t,tr,l,r,bl,b,br);',
-    '  float h = -tl - 2.0*t - tr + bl + 2.0*b + br; float v = -bl - 2.0*l - tl + br + 2.0*r + tr;',
-    '  gl_FragColor = vec4(vec3(clamp(length(vec2(h, v)) * (0.5 + 3.0 * uAmt), 0.0, 1.0)), 1.0); }'
-  ].join('\n');
-  // Canny: 3 bước sau khi làm mờ
-  FX.canny1 = HEAD + N3 + [ // hướng gradient
-    'void main(){ float tl,t,tr,l,r,bl,b,br; n3(tl,t,tr,l,r,bl,b,br);',
-    '  vec2 g; g.x = -bl - 2.0*l - tl + br + 2.0*r + tr; g.y = -tl - 2.0*t - tr + bl + 2.0*b + br;',
-    '  float mag = length(g); vec2 nd = mag > 0.0 ? g / mag : vec2(0.0);',
-    '  nd = sign(nd) * floor(abs(nd) + 0.617316); nd = (nd + 1.0) * 0.5;',
-    '  gl_FragColor = vec4(mag, nd.x, nd.y, 1.0); }'
-  ].join('\n');
-  FX.canny2 = HEAD + [ // triệt tiêu không cực đại
-    'void main(){ vec3 cur = T(vUv).rgb; vec2 gd = ((cur.gb * 2.0) - 1.0) * PX();',
-    '  float m = step(T(vUv + gd).r, cur.r) * step(T(vUv - gd).r, cur.r);',
-    '  float lo = mix(0.25, 0.05, uAmt), hi = lo * 4.0;',
-    '  m *= smoothstep(lo, hi, cur.r);',
-    '  gl_FragColor = vec4(vec3(m), 1.0); }'
-  ].join('\n');
-  FX.canny3 = HEAD + N3 + [ // giữ điểm yếu nối với điểm mạnh
-    'void main(){ float tl,t,tr,l,r,bl,b,br; n3(tl,t,tr,l,r,bl,b,br); float c = T(vUv).r;',
-    '  float sum = tl + t + tr + l + r + bl + b + br + c;',
-    '  gl_FragColor = vec4(vec3(step(1.5, sum) * step(0.01, c)), 1.0); }'
-  ].join('\n');
-  FX.iosfinish = HEAD + [ // bão hoà 0.8 + thu hẹp dải sáng 0.6 (sau khi làm mờ)
-    'void main(){ vec3 c = T(vUv).rgb; float g = dot(c, vec3(0.2125, 0.7154, 0.0721));',
-    '  c = mix(vec3(g), c, 0.8); float l2 = dot(c, vec3(0.2125, 0.7154, 0.0721));',
-    '  c += (0.5 - l2) * 0.6; gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0); }'
-  ].join('\n');
-  // Bilateral tách 2 chiều (GPUImage/GPUPixel bilateral_filter), uDir = hướng
-  FX.bilateral = HEAD + [
-    'uniform vec2 uDir;',
-    'void main(){ vec4 c = T(vUv); vec2 st = uDir * PX();',
-    '  float wts[5]; wts[0] = 0.18; wts[1] = 0.15; wts[2] = 0.12; wts[3] = 0.09; wts[4] = 0.05;',
-    '  vec3 sum = c.rgb * wts[0]; float ws = wts[0];',
-    '  for (int i = 1; i <= 4; i++) {',
-    '    vec3 a = T(vUv + st * float(i)).rgb; vec3 b = T(vUv - st * float(i)).rgb;',
-    '    float wa = (1.0 - min(distance(c.rgb, a) * 6.0, 1.0)) * wts[i];',
-    '    float wb = (1.0 - min(distance(c.rgb, b) * 6.0, 1.0)) * wts[i];',
-    '    sum += a * wa + b * wb; ws += wa + wb;',
-    '  }',
-    '  gl_FragColor = vec4(sum / ws, 1.0); }'
   ].join('\n');
 
   // Vẽ vùng môi (mặt nạ) từ các tam giác giữa viền ngoài và viền trong
@@ -481,8 +312,6 @@
     this.opts = Object.assign({}, DEFAULTS, window.COONG_BEAUTY_CONFIG || {}, opts || {});
     this.params = {};
     for (var i = 0; i < PARAMS.length; i++) this.params[PARAMS[i].key] = PARAMS[i].def;
-    this.params.fx = 'none';
-    this.params.fxAmt = 0;
     this.lipColor = [0.78, 0.16, 0.25];
     this.blushColor = [1.0, 0.45, 0.5];
     CoongBeauty.instance = this;
@@ -497,7 +326,6 @@
   }
 
   CoongBeauty.PARAMS = PARAMS;
-  CoongBeauty.EFFECTS = EFFECTS;
   CoongBeauty.isSupported = function () {
     try { var c = document.createElement('canvas'); return !!c.getContext('webgl'); } catch (e) { return false; }
   };
@@ -589,23 +417,21 @@
   };
 
   CoongBeauty.prototype.isActive = function () {
-    if (this.params.fx && this.params.fx !== 'none') return true;
-    for (var i = 0; i < PARAMS.length; i++) if (Math.abs(this.params[PARAMS[i].key]) > 0.005) return true;
+    for (var i = 0; i < PARAMS.length; i++) if (Math.abs(this.params[PARAMS[i].key] || 0) > 0.005) return true;
     return false;
   };
   // Có thông số cần nhận diện khuôn mặt không (để biết có cần tải MediaPipe)
   CoongBeauty.prototype.needsFace = function () {
-    for (var i = 0; i < PARAMS.length; i++) if (PARAMS[i].group === 'beauty' && Math.abs(this.params[PARAMS[i].key]) > 0.005) return true;
+    for (var i = 0; i < FACE_KEYS.length; i++) if (Math.abs(this.params[FACE_KEYS[i]] || 0) > 0.005) return true;
     return false;
   };
   CoongBeauty.prototype.setParam = function (k, v) { this.params[k] = v; };
-  CoongBeauty.prototype.setParams = function (o) { Object.assign(this.params, o); };
-  CoongBeauty.prototype.reset = function () {
-    for (var i = 0; i < PARAMS.length; i++) this.params[PARAMS[i].key] = 0;
-    this.params.fx = 'none'; this.params.fxAmt = 0;
+  // Chỉ nhận các khoá đã biết (bỏ thông số cũ còn lưu trong máy)
+  CoongBeauty.prototype.setParams = function (o) {
+    for (var i = 0; i < PARAMS.length; i++) { var k = PARAMS[i].key; if (o && typeof o[k] === 'number') this.params[k] = o[k]; }
   };
+  CoongBeauty.prototype.reset = function () { for (var i = 0; i < PARAMS.length; i++) this.params[PARAMS[i].key] = 0; };
   CoongBeauty.prototype.resetGroup = function (g) {
-    if (g === 'fx') { this.params.fx = 'none'; this.params.fxAmt = 0; return; }
     for (var i = 0; i < PARAMS.length; i++) if (PARAMS[i].group === g) this.params[PARAMS[i].key] = 0;
   };
   CoongBeauty.prototype._prog = function (name, src, vs) {
@@ -626,54 +452,28 @@
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   };
 
-  // Danh sách các lượt hậu kỳ (màu + hiệu ứng)
+  // Danh sách các lượt hậu kỳ (màu)
   CoongBeauty.prototype._postSteps = function () {
-    var pr = this.params, steps = [], self = this;
-    var sc = Math.min(this._w, this._h) / 720;
-    var colorOn = false;
-    for (var i = 0; i < PARAMS.length; i++) if (PARAMS[i].group === 'color' && Math.abs(pr[PARAMS[i].key]) > 0.005) colorOn = true;
-    if (colorOn) {
-      steps.push({ prog: this._prog('color', FS_COLOR), set: function (u, gl) {
-        gl.uniform1f(u.uExposure, pr.exposure);
-        gl.uniform1f(u.uBright, pr.bright * 0.25);
-        gl.uniform1f(u.uContrast, 1 + pr.contrast * 0.5);
-        gl.uniform1f(u.uSat, 1 + pr.sat);
-        gl.uniform1f(u.uHue, pr.hue * Math.PI);
-        gl.uniform1f(u.uTemp, pr.temp * 0.35);
-        gl.uniform1f(u.uTint, pr.tint * 2);
-        gl.uniform3f(u.uRGB, 1 + pr.red * 0.5, 1 + pr.green * 0.5, 1 + pr.blue * 0.5);
-        gl.uniform1f(u.uLumRange, pr.lumRange * 0.6);
-      } });
-    }
-    var fx = pr.fx, amt = pr.fxAmt;
-    if (!fx || fx === 'none') return steps;
-    function add(name, px, extra) {
-      steps.push({ prog: self._prog(name, FX[name] || FS_BLUR), set: function (u, gl) {
-        if (u.uAmt) gl.uniform1f(u.uAmt, amt);
-        if (u.uPx) gl.uniform1f(u.uPx, px || Math.max(1, sc));
-        if (extra) extra(u, gl);
-      } });
-    }
-    function blur(spacing) { // box blur 2 chiều (FS_BLUR)
-      var w = self._w, h = self._h;
-      steps.push({ prog: self._prog('blur', FS_BLUR), set: function (u, gl) { gl.uniform2f(u.uStep, spacing / w, 0); } });
-      steps.push({ prog: self._prog('blur', FS_BLUR), set: function (u, gl) { gl.uniform2f(u.uStep, 0, spacing / h); } });
-    }
-    if (fx === 'smoothtoon') { blur(Math.max(0.6, sc * 0.6)); add('toon'); }
-    else if (fx === 'canny') { blur(Math.max(0.6, sc * 0.6)); add('canny1'); add('canny2'); add('canny3'); }
-    else if (fx === 'blur') { var sp = (0.6 + amt * 4) * sc; blur(sp); blur(sp * 0.5); blur(sp * 0.25); }
-    else if (fx === 'iosblur') { var s2 = (1.5 + amt * 5) * sc; blur(s2); blur(s2 * 0.5); blur(s2 * 0.25); add('iosfinish'); }
-    else if (fx === 'bilateral') {
-      var bp = Math.max(1, (0.8 + amt * 2.5) * sc);
-      add('bilateral', bp, function (u, gl) { gl.uniform2f(u.uDir, 1, 0); });
-      add('bilateral', bp, function (u, gl) { gl.uniform2f(u.uDir, 0, 1); });
-    }
-    else if (FX[fx]) add(fx);
+    var pr = this.params, steps = [];
+    var sc = Math.max(1, Math.min(this._w, this._h) / 1080);
+    var on = false;
+    for (var i = 0; i < PARAMS.length; i++) if (PARAMS[i].group === 'color' && Math.abs(pr[PARAMS[i].key] || 0) > 0.005) on = true;
+    if (!on) return steps;
+    steps.push({ prog: this._prog('color', FS_COLOR), set: function (u, gl) {
+      gl.uniform1f(u.uExposure, pr.exposure || 0);
+      gl.uniform1f(u.uBright, (pr.bright || 0) * 0.25);
+      gl.uniform1f(u.uContrast, 1 + (pr.contrast || 0) * 0.5);
+      gl.uniform1f(u.uSat, 1 + (pr.sat || 0));
+      gl.uniform1f(u.uWarm, (pr.warmth || 0) * 0.3);
+      gl.uniform1f(u.uSharp, (pr.sharp || 0) * 1.5);
+      gl.uniform1f(u.uPx, sc);
+    } });
     return steps;
   };
 
   CoongBeauty.prototype.start = function () {
     if (this.running) return;
+    this._initGL();
     this.running = true;
     this._raf = requestAnimationFrame(this._loop);
   };
@@ -805,7 +605,7 @@
       face = [(t[0] + c[0]) / 2, (t[1] + c[1]) / 2 + dist(t, c) * 0.02, dist(A, B) * 0.55, dist(t, c) * 0.56];
     }
     gl.uniform3fv(pw.u.uEyeL, eyeL); gl.uniform3fv(pw.u.uEyeR, eyeR);
-    gl.uniform1f(pw.u.uEyeAmt, lm ? pr.eye * 0.18 : 0);
+    gl.uniform1f(pw.u.uEyeAmt, lm ? (pr.eye || 0) * 0.18 : 0);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
     // Pass 2–3: ảnh trung bình (box blur), bước lấy mẫu theo cỡ mặt

@@ -6,7 +6,7 @@
  */
 (function () {
   'use strict';
-  var STORE_KEY = 'coonglab.beauty.v1';
+  var STORE_KEY = 'coonglab.beauty.v2';
 
   var ICONS = {
     smooth: '<circle cx="12" cy="12" r="8"/><path d="M8.5 14.5c1 1 2.2 1.5 3.5 1.5s2.5-.5 3.5-1.5"/><path d="M17.5 4.5l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6z"/>',
@@ -24,6 +24,8 @@
     contrast: '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/>',
     sat: '<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>',
     hue: '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17M3.5 12h17M6 6l12 12M18 6L6 18" opacity=".5"/>',
+    warmth: '<path d="M10 4a2 2 0 0 1 4 0v10a4 4 0 1 1-4 0z"/><path d="M12 9v7"/>',
+    sharp: '<path d="M12 3l9 17H3z"/><path d="M12 9v6"/>',
     temp: '<path d="M10 4a2 2 0 0 1 4 0v10a4 4 0 1 1-4 0z"/><path d="M12 9v7"/>',
     tint: '<circle cx="9" cy="10" r="5"/><circle cx="15" cy="14" r="5"/>',
     red: '<circle cx="12" cy="12" r="7"/><text x="12" y="15.5" font-size="9" text-anchor="middle" fill="currentColor" stroke="none" font-weight="700">R</text>',
@@ -63,8 +65,6 @@
     '.bty-tabs{display:flex;justify-content:center;gap:6px;padding:0 16px 12px}',
     '.bty-tab{background:none;border:0;color:rgba(255,255,255,.6);font:inherit;font-size:14px;font-weight:600;padding:6px 12px;border-radius:999px}',
     '.bty-tab.on{color:#000;background:var(--yellow,#fc0)}',
-    '.bty-fx{flex:none;min-width:76px;height:56px;padding:0 12px;border-radius:14px;border:1.5px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#fff;font:inherit;font-size:13px;margin:10px 3px;white-space:nowrap}',
-    '.bty-fx.on{border-color:var(--yellow,#fc0);color:var(--yellow,#fc0)}',
     '.bty-top.hide{visibility:hidden}',
     '.bty-status{font-size:12px;opacity:.7;padding:0 20px 8px;display:none}',
     '.bty-status.show{display:block}'
@@ -84,8 +84,7 @@
     var PARAMS = window.CoongBeauty.PARAMS;
     var saved = load(); if (saved) beauty.setParams(saved);
 
-    var EFFECTS = window.CoongBeauty.EFFECTS;
-    var GROUPS = [{ id: 'beauty', label: 'Làm đẹp' }, { id: 'fx', label: 'Hiệu ứng' }, { id: 'color', label: 'Màu' }];
+    var GROUPS = [{ id: 'beauty', label: 'Làm đẹp' }, { id: 'color', label: 'Màu' }];
     var el = document.createElement('div');
     el.className = 'bty-panel';
     el.innerHTML =
@@ -105,12 +104,10 @@
     var stash = null;
     function changed() { if (opts.onChange) opts.onChange(); }
 
-    function meta(k) { for (var i = 0; i < PARAMS.length; i++) if (PARAMS[i].key === k) return PARAMS[i]; return { key: 'fxAmt', min: 0, max: 1 }; }
-    function curKey() { return group === 'fx' ? 'fxAmt' : current[group]; }
+    function meta(k) { for (var i = 0; i < PARAMS.length; i++) if (PARAMS[i].key === k) return PARAMS[i]; }
+    function curKey() { return current[group]; }
     function buildItems() {
-      if (group === 'fx') {
-        items.innerHTML = EFFECTS.map(function (f) { return '<button class="bty-fx" type="button" data-fx="' + f.id + '">' + f.label + '</button>'; }).join('');
-      } else {
+      {
         items.innerHTML = PARAMS.filter(function (p) { return p.group === group; }).map(function (p) {
           return '<button class="bty-item" type="button" data-k="' + p.key + '">' + svg(ICONS[p.key] ? p.key : 'smooth') + '<span>' + p.label + '</span></button>';
         }).join('');
@@ -125,10 +122,7 @@
       slider.classList.toggle('bi', m.min < 0);
       val.textContent = Math.round(v * 100);
       val.style.left = 'calc(13px + (100% - 26px) * ' + pct / 100 + ')';
-      top.classList.toggle('hide', group === 'fx' && (!beauty.params.fx || beauty.params.fx === 'none'));
-      if (group === 'fx') {
-        items.querySelectorAll('.bty-fx').forEach(function (b) { b.classList.toggle('on', b.dataset.fx === (beauty.params.fx || 'none')); });
-      } else {
+      {
         items.querySelectorAll('.bty-item').forEach(function (b) {
           b.classList.toggle('active', b.dataset.k === current[group]);
           b.classList.toggle('set', Math.abs(beauty.params[b.dataset.k]) > 0.005);
@@ -148,14 +142,6 @@
       group = t.dataset.g; buildItems(); paint();
     });
     items.addEventListener('click', function (e) {
-      var f = e.target.closest('.bty-fx');
-      if (f) {
-        var fx = EFFECTS.filter(function (x) { return x.id === f.dataset.fx; })[0];
-        beauty.setParam('fx', fx.id);
-        beauty.setParam('fxAmt', fx.amt);
-        save(beauty.params); paint(); changed();
-        return;
-      }
       var b = e.target.closest('.bty-item'); if (!b) return;
       current[group] = b.dataset.k; paint();
     });

@@ -43,16 +43,15 @@ Thêm khung mới: thêm một phần tử vào `TEMPLATES` trong `templates.js`
 
 ## 4b. Làm đẹp trên camera
 
-- Nút mặt cười trên thanh trên của camera mở bảng làm đẹp. Lần đầu bấm mới tải bộ nhận diện (~13MB, trình duyệt cache lại); những lần sau tự bật nếu đã lưu thông số.
+- Nút mặt cười trên thanh trên của camera mở bảng làm đẹp. Bộ nhận diện khuôn mặt (~13MB, trình duyệt cache lại) chỉ tải khi dùng Mắt hoặc Son môi.
 - Khi đang bật, khung ngắm là canvas WebGL vẽ đè lên video; nút chụp lấy ảnh từ canvas này nên ảnh chụp giống hệt khung ngắm.
 - Mịn da và trắng da chuyển từ GPUPixel (github.com/pixpark/gpupixel, Apache License 2.0, © PixPark): shader `beauty_face_unit_filter.cc` và 4 ảnh LUT `lookup_gray/origin/skin/light.png`. Giữ ghi chú nguồn này nếu sửa hoặc phát hành lại.
 - Chỉnh độ mạnh tối đa ở `_shape()` và `uEyeAmt` trong `beauty.js`. Kéo mạnh quai hàm/thon mặt sẽ làm cong nhẹ nền sát mặt (giống BeautyCam).
 
-- Bảng làm đẹp có 3 tab:
-  - **Làm đẹp** (cần nhận diện mặt): Mịn da, Sáng da, Thon mặt, Gò má, Quai hàm, Cằm, Mũi, Mắt to, Son môi, Má hồng. Son môi tô theo vùng môi của MediaPipe (blend overlay + multiply như face_makeup_filter của GPUPixel), màu ở `beauty.lipColor`; má hồng là vùng tròn mềm trên gò má (soft light), màu ở `beauty.blushColor`.
-  - **Hiệu ứng** (chọn 1, có thanh cường độ, không cần tải nhận diện mặt): Đen trắng, Âm bản, Phác hoạ, Hoạt hình, Hoạt hình mịn, Gạch chéo, Chạm nổi, Chấm in, Pixel, Áp phích, Cầu kính, Khúc xạ cầu, Viền sáng (Sobel), Nét vẽ (Canny), Làm mờ, Kính mờ (iOS blur), Mịn ảnh (bilateral). Shader trong `FX` của `beauty.js`.
-  - **Màu**: Phơi sáng, Độ sáng, Tương phản, Bão hoà, Sắc độ, Nhiệt độ, Tông màu (white balance), Đỏ/Xanh lá/Xanh dương (RGB), Dải sáng (luminance range). Bộ lọc HSB của GPUPixel = Sắc độ + Bão hoà + Độ sáng nên không tách riêng.
-  - Các filter còn lại trong GPUPixel là bước trung gian (box blur, gaussian, high pass, convolution 3x3, non-maximum suppression…) và đã nằm bên trong các hiệu ứng trên.
+- Bảng làm đẹp có 2 tab (lưu ở localStorage `coonglab.beauty.v2`):
+  - **Làm đẹp**: Mịn da (mặc định 30%, tự bật khi mở camera, không cần tải nhận diện mặt), Sáng da, Mắt (kéo trái thu nhỏ, kéo phải phóng to), Son môi (màu ở `beauty.lipColor`). Mắt và Son môi cần MediaPipe, chỉ tải khi dùng tới.
+  - **Màu**: Phơi sáng, Độ sáng, Tương phản, Bão hoà (công thức GPUPixel), Độ ấm (white balance GPUPixel, âm = lạnh), Độ nét (unsharp mask 3x3).
+  - Code chỉnh dáng mặt (thon mặt, gò má, quai hàm, cằm, mũi) và má hồng vẫn còn trong `beauty.js` nhưng đã ẩn khỏi bảng; muốn bật lại thì thêm vào `PARAMS`.
 
 ## 5. Thiết kế
 

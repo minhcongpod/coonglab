@@ -12,14 +12,16 @@ let mirror = true;
 let flash = false;
 let snap = null; // canvas ảnh vừa chụp
 
-// Làm đẹp trực tiếp (beauty.js + beauty-panel.js, chỉ tải khi cần)
-const BEAUTY_KEY = 'coonglab.beauty.v1';
+// Làm đẹp trực tiếp (beauty.js + beauty-panel.js). Mặc định bật Mịn da 30%
+const BEAUTY_KEY = 'coonglab.beauty.v2';
 let beauty = null;
 let beautyLib = null;
 function beautySaved() {
   try {
-    const p = JSON.parse(localStorage.getItem(BEAUTY_KEY));
-    return !!p && ((p.fx && p.fx !== 'none') || Object.values(p).some((v) => typeof v === 'number' && Math.abs(v) > 0.005));
+    const raw = localStorage.getItem(BEAUTY_KEY);
+    if (raw === null) return true; // chưa chỉnh bao giờ: bật mặc định (Mịn da 30%)
+    const p = JSON.parse(raw);
+    return !!p && Object.values(p).some((v) => typeof v === 'number' && Math.abs(v) > 0.005);
   } catch (e) { return false; }
 }
 function loadBeautyLib() {
