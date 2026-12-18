@@ -402,10 +402,25 @@ export function openCamera() {
     countdown = null;
     return !cancelled && S.view === 'camera';
   }
-  q('shoot').onclick = async () => {
-    if (countdown) { countdown.cancel(); return; }
+  // Tắt hẹn giờ = chụp thủ công (bấm là chụp 1 ảnh).
+  // 3s / 5s = chụp tự động: bấm 1 lần, cứ 3s (5s) chụp 1 ảnh cho đến khi kín các ô; bấm lần nữa để dừng.
+  let running = false;
+  const shutterBtn = q('shoot');
+  const stopRun = () => { running = false; shutterBtn.classList.remove('run'); if (countdown) countdown.cancel(); };
+  shutterBtn.onclick = async () => {
+    if (running || countdown) { stopRun(); return; }
     if (!stream || !video.videoWidth) return;
-    if (timer && !(await runCountdown(timer))) return;
+    if (!timer) { await capture(); return; }
+    running = true;
+    shutterBtn.classList.add('run');
+    while (running) {
+      if (!(await runCountdown(timer)) || !running) break;
+      const more = await capture();
+      if (!more) break;
+    }
+    stopRun();
+  };
+  async function capture() {
     const fx = app.querySelector('.flashfx');
     const trackV = stream && stream.getVideoTracks()[0];
     let torch = false;
@@ -432,7 +447,8 @@ export function openCamera() {
     refreshLast();
     if (mode === 'slots') drawSlots();
     drawMap(); layoutGuide();
-  };
+    return nx >= 0;
+  }
   function refreshLast() {
     const lp = [...S.slots.slice(0, n)].reverse().find((s) => s && s.photo);
     if (mode === 'slots' && lp) q('left').innerHTML = `<img src="${photoThumb(lp.photo)}" alt="">`;

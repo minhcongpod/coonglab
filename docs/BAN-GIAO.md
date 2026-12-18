@@ -47,7 +47,8 @@ Thêm khung mới: thêm một phần tử vào `TEMPLATES` trong `templates.js`
 - Thanh dưới 2 trạng thái:
   - **Ô ảnh**: nút đổi khung (Polaroid trắng) → trang Chọn khung rồi quay lại camera; dải ô (ô đang chụp viền vàng, chạm ô để chụp lại ô đó); ảnh tròn bên trái = chọn ảnh từ máy cho ô đang chọn (ở lại camera); nút chụp; nút chỉnh (sliders).
   - **Chỉnh**: dải Tự động, Mịn da, Sáng da, Son, Mắt, Phơi sáng, Tương phản, Bão hòa, Sắc nét, Hạt phim; vòng tròn quanh icon thể hiện mức chỉnh (âm thì ngược chiều); thanh trượt nằm trên khung ngắm (hai chiều có vạch giữa với các mục âm/dương). Nút trái = Đặt lại (Mịn da 30%), nút phải = thu gọn.
-- Chụp xong ảnh vào ô luôn (không có bước xem lại), tự nhảy sang ô trống kế tiếp. Có hẹn giờ thì đếm ngược giữa màn hình, bấm nút chụp lần nữa để huỷ.
+- Chụp xong ảnh vào ô luôn (không có bước xem lại), tự nhảy sang ô trống kế tiếp.
+- Hẹn giờ: **Tắt** = chụp thủ công (bấm là chụp 1 ảnh). **3s / 5s** = chụp tự động: bấm nút 1 lần, mỗi ảnh đếm ngược 3s (5s) giữa màn hình rồi chụp, chuyển sang ô kế tiếp và đếm tiếp cho đến khi kín các ô. Bấm nút chụp lần nữa để dừng.
 - Giữ ngón tay trên khung ngắm để xem ảnh gốc chưa chỉnh (như iPhone), thả tay là trở lại. Màn chụp không hiện thông báo (toast) nào.
 - **Tự động** = Mịn da 30% + Sáng da 20%. Mỗi lần vào màn chụp đều bật Tự động (đi đổi khung rồi quay lại thì giữ chỉnh đang có). Bật thì chỉ icon và chữ Tự động sáng vàng; bấm lại để tắt hết; kéo tay bất kỳ thanh nào thì Tự động tắt. Nút Đặt lại = về Tự động.
 - Thông số chỉ giữ trong phiên chụp (không lấy lại thông số cũ khi mở camera). Bộ nhận diện khuôn mặt (~13MB) chỉ tải khi dùng Mắt hoặc Son.
