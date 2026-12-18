@@ -12,7 +12,26 @@ let mirror = true;
 let flash = false;
 let snap = null; // canvas ảnh vừa chụp
 
+// Làm đẹp trực tiếp (beauty.js + beauty-panel.js, chỉ tải khi cần)
+const BEAUTY_KEY = 'coonglab.beauty.v1';
+let beauty = null;
+let beautyLib = null;
+function beautySaved() {
+  try {
+    const p = JSON.parse(localStorage.getItem(BEAUTY_KEY));
+    return !!p && Object.values(p).some((v) => Math.abs(v) > 0.005);
+  } catch (e) { return false; }
+}
+function loadBeautyLib() {
+  if (!beautyLib) {
+    beautyLib = import('./beauty.js').then(() => import('./beauty-panel.js'));
+    beautyLib.catch(() => { beautyLib = null; });
+  }
+  return beautyLib;
+}
+
 export function closeCamera() {
+  if (beauty) beauty.stop();
   if (stream) stream.getTracks().forEach((t) => t.stop());
   stream = null;
   snap = null;
@@ -61,6 +80,7 @@ export function openCamera() {
       <div class="ttl mid">${tname}<small>${n > 1 ? `Ảnh ${idx + 1}/${n}` : t.size}</small></div>
       <button class="ib clear ${flash ? 'on' : ''}" data-a="flash" aria-label="Flash">${ic(flash ? 'flash' : 'flashoff')}</button>
       <button class="ib clear ${mirror ? 'on' : ''}" data-a="mirror" aria-label="Lật gương">${ic('mirror')}</button>
+      <button class="ib clear" data-a="beauty" aria-label="Làm đẹp">${ic('beauty')}</button>
     </div>
     <div class="vf-wrap"><div class="vf">
       <video playsinline muted autoplay></video>
@@ -99,8 +119,54 @@ export function openCamera() {
   };
   fit();
   const applyMirror = () => {
-    video.style.transform = facing === 'user' && mirror ? 'scaleX(-1)' : 'none';
+    const tf = facing === 'user' && mirror ? 'scaleX(-1)' : 'none';
+    video.style.transform = tf;
+    if (beauty) beauty.canvas.style.transform = tf;
   };
+
+  // --- Làm đẹp ---
+  const screenEl = app.querySelector('.screen.cam');
+  let panel = null;
+  const beautyOn = () => !!beauty && beauty.isActive();
+  const syncBeauty = () => {
+    const on = beautyOn();
+    vf.classList.toggle('bty-on', on);
+    app.querySelector('[data-a=beauty]').classList.toggle('on', on || (panel && panel.isOpen()));
+    if (!beauty) return;
+    if (on) {
+      beauty.start();
+      if (!beauty.ready) {
+        beauty.init().catch(() => {
+          if (panel) panel.setStatus('Không tải được bộ làm đẹp. Kiểm tra mạng rồi mở lại camera.');
+          toast('Không tải được bộ làm đẹp');
+        });
+      }
+    } else beauty.stop();
+  };
+  const setupBeauty = async () => {
+    await loadBeautyLib();
+    const CB = window.CoongBeauty;
+    if (!CB.isSupported()) { toast('Máy này chưa hỗ trợ làm đẹp'); return false; }
+    if (S.view !== 'camera' || !vf.isConnected) return false;
+    if (!beauty) {
+      beauty = new CB(video, { maxSide: 1920 });
+    }
+    beauty.stop();
+    beauty.video = video;
+    beauty._lastVideoTime = -1;
+    beauty.opts.onStatus = (st) => {
+      if (!panel) return;
+      panel.setStatus(st === 'loading' ? 'Đang tải bộ nhận diện khuôn mặt…' : st === 'error' ? 'Không tải được bộ làm đẹp. Kiểm tra mạng rồi mở lại camera.' : '');
+    };
+    beauty.canvas.classList.add('beauty');
+    vf.insertBefore(beauty.canvas, snapCv);
+    panel = window.CoongBeautyPanel.mount(screenEl, beauty, { onChange: syncBeauty, onClose: syncBeauty });
+    if (beauty.ready) panel.setStatus('');
+    applyMirror();
+    syncBeauty();
+    return true;
+  };
+  if (beautySaved()) setupBeauty().catch(() => {});
   applyMirror();
   startStream(video, errBox).then(applyMirror);
 
@@ -131,6 +197,17 @@ export function openCamera() {
     openCamera();
   }));
 
+  q('beauty').onclick = async () => {
+    if (!panel) {
+      const b = q('beauty');
+      b.classList.add('on');
+      const ok = await setupBeauty().catch(() => false);
+      if (!ok) { b.classList.remove('on'); toast('Không tải được bộ làm đẹp'); return; }
+    }
+    panel.toggle();
+    syncBeauty();
+  };
+
   q('shoot').onclick = async () => {
     if (!stream || !video.videoWidth) { toast('Camera chưa sẵn sàng'); return; }
     const fx = app.querySelector('.flashfx');
@@ -143,7 +220,9 @@ export function openCamera() {
       }
       if (!torch) { fx.classList.add('on'); await wait(260); }
     }
-    snap = grab(video, slotAspect(), facing === 'user' && mirror);
+    let src = video;
+    if (beautyOn() && beauty.renderFrame()) src = beauty.canvas;
+    snap = grab(src, slotAspect(), facing === 'user' && mirror);
     if (torch) track.applyConstraints({ advanced: [{ torch: false }] }).catch(() => {});
     fx.classList.remove('on');
     if (!flash) { fx.classList.add('on'); requestAnimationFrame(() => fx.classList.remove('on')); }
@@ -154,6 +233,8 @@ export function openCamera() {
     video.style.visibility = 'hidden';
     app.querySelector('#camctl').hidden = true;
     app.querySelector('#revctl').hidden = false;
+    if (panel) panel.close();
+    if (beauty) beauty.stop();
     app.querySelector('.hint').textContent = 'Xem lại';
   };
   q('retake').onclick = () => {
@@ -163,6 +244,7 @@ export function openCamera() {
     app.querySelector('#camctl').hidden = false;
     app.querySelector('#revctl').hidden = true;
     app.querySelector('.hint').textContent = 'Căn khoảnh khắc vào khung';
+    syncBeauty();
   };
   q('use').onclick = () => {
     const i = getCamSlot();
@@ -184,8 +266,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Cắt khung hình video theo đúng tỉ lệ khung ngắm (object-fit: cover)
 function grab(video, aspect, mirrored) {
-  const vw = video.videoWidth;
-  const vh = video.videoHeight;
+  const vw = video.videoWidth || video.width;
+  const vh = video.videoHeight || video.height;
   let sw = vw;
   let sh = vw / aspect;
   if (sh > vh) { sh = vh; sw = vh * aspect; }
