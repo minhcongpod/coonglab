@@ -48,6 +48,12 @@ Thêm khung mới: thêm một phần tử vào `TEMPLATES` trong `templates.js`
 - Mịn da và trắng da chuyển từ GPUPixel (github.com/pixpark/gpupixel, Apache License 2.0, © PixPark): shader `beauty_face_unit_filter.cc` và 4 ảnh LUT `lookup_gray/origin/skin/light.png`. Giữ ghi chú nguồn này nếu sửa hoặc phát hành lại.
 - Chỉnh độ mạnh tối đa ở `_shape()` và `uEyeAmt` trong `beauty.js`. Kéo mạnh quai hàm/thon mặt sẽ làm cong nhẹ nền sát mặt (giống BeautyCam).
 
+- Bảng làm đẹp có 3 tab:
+  - **Làm đẹp** (cần nhận diện mặt): Mịn da, Sáng da, Thon mặt, Gò má, Quai hàm, Cằm, Mũi, Mắt to, Son môi, Má hồng. Son môi tô theo vùng môi của MediaPipe (blend overlay + multiply như face_makeup_filter của GPUPixel), màu ở `beauty.lipColor`; má hồng là vùng tròn mềm trên gò má (soft light), màu ở `beauty.blushColor`.
+  - **Hiệu ứng** (chọn 1, có thanh cường độ, không cần tải nhận diện mặt): Đen trắng, Âm bản, Phác hoạ, Hoạt hình, Hoạt hình mịn, Gạch chéo, Chạm nổi, Chấm in, Pixel, Áp phích, Cầu kính, Khúc xạ cầu, Viền sáng (Sobel), Nét vẽ (Canny), Làm mờ, Kính mờ (iOS blur), Mịn ảnh (bilateral). Shader trong `FX` của `beauty.js`.
+  - **Màu**: Phơi sáng, Độ sáng, Tương phản, Bão hoà, Sắc độ, Nhiệt độ, Tông màu (white balance), Đỏ/Xanh lá/Xanh dương (RGB), Dải sáng (luminance range). Bộ lọc HSB của GPUPixel = Sắc độ + Bão hoà + Độ sáng nên không tách riêng.
+  - Các filter còn lại trong GPUPixel là bước trung gian (box blur, gaussian, high pass, convolution 3x3, non-maximum suppression…) và đã nằm bên trong các hiệu ứng trên.
+
 ## 5. Thiết kế
 
 Nền đen, vàng `#fc0`, font Space Grotesk, tokens Coongno v2 (ở `:root` trong `app.css`), khung 430px giữa màn hình.

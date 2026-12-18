@@ -19,7 +19,7 @@ let beautyLib = null;
 function beautySaved() {
   try {
     const p = JSON.parse(localStorage.getItem(BEAUTY_KEY));
-    return !!p && Object.values(p).some((v) => Math.abs(v) > 0.005);
+    return !!p && ((p.fx && p.fx !== 'none') || Object.values(p).some((v) => typeof v === 'number' && Math.abs(v) > 0.005));
   } catch (e) { return false; }
 }
 function loadBeautyLib() {
@@ -135,7 +135,7 @@ export function openCamera() {
     if (!beauty) return;
     if (on) {
       beauty.start();
-      if (!beauty.ready) {
+      if (!beauty.ready && beauty.needsFace()) {
         beauty.init().catch(() => {
           if (panel) panel.setStatus('Không tải được bộ làm đẹp. Kiểm tra mạng rồi mở lại camera.');
           toast('Không tải được bộ làm đẹp');
