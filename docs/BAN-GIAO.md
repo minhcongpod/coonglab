@@ -56,10 +56,19 @@ Thêm khung mới: thêm một phần tử vào `TEMPLATES` trong `templates.js`
 - **Ảnh mẫu** ở màn sau khi tải khung lên: `public/img/mau.jpg` (lấy từ Figma `566:3209`).
 - **Khung mẫu để thiết kế**: `public/khung-mau/coonglab-{1,2,4,6}-anh.png|svg`. Đổi `layout(n)` thì phải làm lại các file này.
 
+## 4c. Co giãn theo màn hình (`public/js/fit.js`, cùng quy tắc Coong Nợ / Coong Cafe)
+
+- Mọi kích thước trong CSS viết theo khung Figma 390 × 844. `fit()` đặt `zoom` cho `<html>` và các biến `--z`, `--aw`, `--ah`, `--ax`, `--ay` (cỡ và vị trí `#app`).
+- Điện thoại (rộng ≤ 500): zoom = rộng / 390, cao = màn hình / zoom. Máy tính bảng, máy tính (lớp `dev`): khung 390 × 844 ở giữa, zoom = min(rộng/390, cao/844), bo góc 34.
+- Thêm so với hai app kia: xoay ngang (cao ≤ 500, lớp `land`) dùng lưới 2 cột; màn lùn (cao dưới 700 sau zoom, lớp `short`) bớt khoảng trống.
+- `env(safe-area-inset-*)` không bị zoom nên luôn chia cho `--z` (biến `--sat`, `--sab`, `--sal`, `--sar`). Canvas dùng `canvasDpr()` để nét theo zoom. Không dùng `vh`/`dvh` trong CSS.
+- Máy tính dùng chuột: kéo hoặc lăn chuột để cuộn các dải ngang.
+
 ## 4b. Màn chụp ảnh (thiết kế Figma mới nhất: section `644:2243`, các màn `655:1181`, `655:1286`, `655:1387`, `655:1491`)
 
 - Bố cục v3 (22/12/2026): thanh trên có Back (về trang chủ, cũng là chỗ đổi khung), Flash, Đổi camera trước/sau, Hẹn giờ, Xuất. Nút đang bật thì icon vàng. Không có logo.
   - Cột trái 52px: sơ đồ ô của khung, dưới là dải ô dọc 52×52 (ô đang chụp viền vàng, chạm để chụp lại ô đó). Mép dải mờ dần 52px ở phía còn ô bị khuất.
+  - Khung 1 ảnh: bỏ cột trái, khung ngắm rộng hết bề ngang.
   - Khung ngắm bo góc 16px, đúng tỉ lệ ô đang chụp, chiếm phần còn lại bên phải.
   - Dưới khung ngắm **luôn hiện** thanh trượt và hàng thẻ chỉnh 64×76 (cuộn ngang, thẻ đang chọn viền vàng 2px, nền vàng 16%, icon và chữ vàng; Tự động đang bật chỉ có icon và chữ vàng): Tự động, Mịn da, Sáng da, Son, Mắt, Phơi sáng, Tương phản, Bão hòa, Sắc nét, Hạt phim. Mục hai chiều có vạch ở giữa. Thẻ Vùng sáng, Vùng tối, Nhiệt độ trong Figma chỉ là minh hoạ, app không có.
   - Hàng cuối: ảnh tròn 44px (chọn ảnh từ máy cho ô), nút chụp, nút vàng **đưa mọi chỉnh về 0**.

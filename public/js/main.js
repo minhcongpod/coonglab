@@ -1,4 +1,5 @@
 // Coong Lab · Trang chủ (chọn khung) → Chụp ảnh → Xuất (ảnh + clip hậu trường). Trang phụ /khung: tải khung lên, lấy khung mẫu
+import { canvasDpr } from './fit.js';
 import { TEMPLATES, CATEGORIES, COUNTS, inCategory, resolveTemplate, todayLabel } from './templates.js';
 import { NEUTRAL, loadFile, makePhoto, scaleTo } from './imageproc.js';
 import { renderComposite, newSlot, ensureFonts, exportBlob, loadSample } from './render.js';
@@ -246,7 +247,7 @@ function renderFrames() {
     const w0 = box.clientWidth - 62, h0 = box.clientHeight - 64;
     const k = Math.min(w0 / t.w, h0 / t.h);
     if (k <= 0) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    const dpr = canvasDpr();
     cv.style.width = t.w * k + 'px'; cv.style.height = t.h * k + 'px';
     cv.width = Math.round(t.w * k * dpr); cv.height = Math.round(t.h * k * dpr);
     const ctx = cv.getContext('2d'), sc = cv.width / t.w;
@@ -388,7 +389,9 @@ function renderExport() {
   const main = app.querySelector('.xp-main');
   const fit = () => {
     const cv = view.querySelector('canvas');
-    const W = main.clientWidth - 32, H = main.clientHeight - 32 - 24 - 52;
+    // xoay ngang: dải chọn nằm dọc bên cạnh hình
+    const side = getComputedStyle(main).flexDirection === 'row';
+    const W = main.clientWidth - 32 - (side ? 52 + 16 : 0), H = main.clientHeight - 32 - (side ? 0 : 24 + 52);
     if (!cv || W <= 0 || H <= 0) return;
     const hOf = (it) => Math.min(H, W / ratioOf(it));
     // chiều cao theo thứ cao nhất để dải chọn đứng yên khi đổi
@@ -397,7 +400,7 @@ function renderExport() {
     cv.style.width = w + 'px';
     cv.style.height = h + 'px';
     if (cur.kind === 'clip') return; // playPreview tự vẽ
-    const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    const dpr = canvasDpr();
     cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
     const ctx = cv.getContext('2d');
     if (cur.kind === 'sheet') renderComposite(ctx, { ...S, selText: -1 }, { scale: cv.width / t.w, quality: 'preview' });

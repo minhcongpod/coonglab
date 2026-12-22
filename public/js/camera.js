@@ -18,6 +18,7 @@ let flash = false;
 let timer = 0; // 0 | 3 | 5 giây
 let curKey = 'smooth';
 let countdown = null; // { id, cancel }
+let sizeWatch = null; // đo lại khung ngắm khi đổi cỡ màn hình / xoay máy
 let clipTimer = null; // vòng ghi 2 giây gần nhất cho clip hậu trường
 let ring = [];
 
@@ -118,7 +119,7 @@ export function openCamera() {
       <button class="cx-export" data-a="export">Xuất</button>
     </div>
     <div class="cx-main">
-      <div class="cx-row">
+      <div class="cx-row ${n > 1 ? '' : 'solo'}">
         <div class="cx-scol">${n > 1 ? '<div class="cx-map"></div>' : ''}<div class="cx-strip"></div></div>
         <div class="cx-vf">
           <video playsinline muted autoplay></video>
@@ -158,7 +159,7 @@ export function openCamera() {
     return { x: 0, y: 0, w: W, h: H, W, H };
   };
   const layoutGuide = () => {
-    const availW = mid.clientWidth - 32 - 52 - 10;
+    const availW = mid.clientWidth - 32 - (n > 1 ? 52 + 10 : 0); // khung 1 ảnh không có cột ô ảnh
     const availH = mid.clientHeight - 32;
     if (availW <= 0 || availH <= 0) return;
     const a = slotAspect();
@@ -499,7 +500,9 @@ export function openCamera() {
   drawAdjust(); drawSlider();
   drawMap();
   requestAnimationFrame(layoutGuide);
-  window.addEventListener('resize', layoutGuide);
+  if (sizeWatch) sizeWatch.disconnect();
+  sizeWatch = new ResizeObserver(layoutGuide);
+  sizeWatch.observe(mid);
   applyMirror();
   startStream(video, errBox).then(applyMirror);
   startClipRing();
