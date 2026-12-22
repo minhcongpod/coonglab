@@ -177,6 +177,9 @@ function renderHome() {
   const keep = (fn) => { const sc = grid.scrollTop; fn(); app.querySelector('.hm-grid').scrollTop = sc; };
   app.querySelectorAll('[data-cat]').forEach((b) => (b.onclick = () => {
     S.tplCat = b.dataset.cat;
+    // khung đang chọn không có trong tab này thì chọn khung đầu tiên của tab
+    const inTab = TEMPLATES.filter((t) => inCategory(t, S.tplCat));
+    if (inTab.length && !inTab.some((t) => t.id === S.tpl)) { S.tpl = inTab[0].id; ensureSlots(); }
     renderHome();
   }));
   app.querySelectorAll('[data-tpl]').forEach((b) => (b.onclick = () => keep(() => {
