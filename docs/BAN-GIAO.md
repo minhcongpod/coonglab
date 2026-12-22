@@ -58,7 +58,7 @@ Thêm khung mới: thêm một phần tử vào `TEMPLATES` trong `templates.js`
 ## 4b. Màn chụp ảnh (thiết kế Figma mới nhất: `644:672`)
 
 - Bố cục v3 (22/12/2026): thanh trên có Back (về trang chủ, cũng là chỗ đổi khung), Flash, Đổi camera trước/sau, Hẹn giờ, Xuất. Nút đang bật thì icon vàng. Không có logo.
-  - Cột trái 52px: sơ đồ ô của khung, dưới là dải ô dọc 52×52 (ô đang chụp viền vàng, chạm để chụp lại ô đó).
+  - Cột trái 52px: sơ đồ ô của khung, dưới là dải ô dọc 52×52 (ô đang chụp viền vàng, chạm để chụp lại ô đó). Mép dải mờ dần 52px ở phía còn ô bị khuất.
   - Khung ngắm bo góc 16px, đúng tỉ lệ ô đang chụp, chiếm phần còn lại bên phải.
   - Dưới khung ngắm **luôn hiện** thanh trượt và hàng thẻ chỉnh 64×76 (cuộn ngang, thẻ đang chọn viền vàng 2px, nền vàng 16%, icon và chữ vàng; Tự động đang bật chỉ có icon và chữ vàng): Tự động, Mịn da, Sáng da, Son, Mắt, Phơi sáng, Tương phản, Bão hòa, Sắc nét, Hạt phim. Mục hai chiều có vạch ở giữa. Thẻ Vùng sáng, Vùng tối, Nhiệt độ trong Figma chỉ là minh hoạ, app không có.
   - Hàng cuối: ảnh tròn 44px (chọn ảnh từ máy cho ô), nút chụp, nút vàng **đưa mọi chỉnh về 0**.

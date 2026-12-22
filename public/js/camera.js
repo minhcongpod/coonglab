@@ -170,6 +170,7 @@ export function openCamera() {
     vf.style.width = Math.floor(w) + 'px';
     vf.style.height = Math.floor(h) + 'px';
     rowEl.style.height = Math.min(availH, Math.max(Math.floor(h), 164)) + 'px';
+    fadeStrip();
   };
 
   // ---- sơ đồ các ô của khung (cột trái) ----
@@ -194,6 +195,14 @@ export function openCamera() {
     }).join('');
   };
 
+  // Mép dải ô mờ dần (52px) ở phía còn ô bị khuất
+  const FADE = 52;
+  const fadeStrip = () => {
+    const rest = strip.scrollHeight - strip.clientHeight - strip.scrollTop;
+    strip.style.setProperty('--ft', Math.max(0, Math.min(FADE, strip.scrollTop)) + 'px');
+    strip.style.setProperty('--fb', Math.max(0, Math.min(FADE, rest)) + 'px');
+  };
+  strip.addEventListener('scroll', fadeStrip, { passive: true });
   // ---- dải ô ảnh dọc (cột trái) ----
   const drawSlots = () => {
     strip.innerHTML = t.slots.map((_, i) => {
@@ -206,11 +215,12 @@ export function openCamera() {
       drawSlots(); drawMap(); layoutGuide();
     }));
     const cur = strip.querySelector('.cx-slot.cur');
-    if (cur) { // chỉ cuộn trong dải ô (scrollIntoView sẽ cuộn cả khung app)
+    if (cur) { // chỉ cuộn trong dải ô (scrollIntoView sẽ cuộn cả khung app); chừa chỗ cho vùng mờ
       const top = cur.offsetTop - strip.offsetTop, bot = top + cur.offsetHeight;
-      if (top < strip.scrollTop) strip.scrollTop = top;
-      else if (bot > strip.scrollTop + strip.clientHeight) strip.scrollTop = bot - strip.clientHeight;
+      if (top - FADE < strip.scrollTop) strip.scrollTop = top - FADE;
+      else if (bot + FADE > strip.scrollTop + strip.clientHeight) strip.scrollTop = bot + FADE - strip.clientHeight;
     }
+    fadeStrip();
   };
   q('reset').onclick = () => {
     if (!beauty) return;
