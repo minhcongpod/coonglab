@@ -271,7 +271,8 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:99px;ba
 /* Trang Xuất (Figma 662:1520): xem to + dải chọn */
 .xp{padding-top:var(--sat)}
 .xp-top{display:flex;align-items:center;justify-content:space-between;padding:32px 16px 8px;flex:none}
-.xp-view canvas{display:block;flex:none;border-radius:16px;background:#141414}
+.xp-top .hm-logo{margin-top:14px}
+.xp-view canvas,.xp-view video{display:block;flex:none;border-radius:16px;background:#141414}
 .xp-view canvas.k-sheet{border-radius:7px;cursor:pointer}
 .xp-strip{flex:none;display:flex;gap:8px;padding:0 16px;overflow-x:auto;scrollbar-width:none}
 .xp-strip::-webkit-scrollbar{display:none}
@@ -312,9 +313,12 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:99px;ba
 .cx-shutter.run i{opacity:.55}
 .cx-count{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font:700 120px/153px var(--font);color:#fff;opacity:.5;pointer-events:none}
 @keyframes cxpop{0%{transform:translate(-50%,-50%) scale(1.4);opacity:0}15%{opacity:.5}100%{transform:translate(-50%,-50%) scale(1);opacity:.5}}
-.cx-vf .err{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center;color:rgba(255,255,255,.55);background:#141414}
+.cx-vf .err{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;color:rgba(255,255,255,.55);background:#141414}
+.cx-vf .err .mico{color:rgba(255,255,255,.3)}
+.cx-help{margin:12px 0 0;padding-left:20px;font:400 16px/24px var(--font);color:rgba(255,255,255,.55)}
+.cx-cb.off{opacity:.3}
 .cx-vf .err p{margin:0;font:400 14px/18px var(--font)}
-.cx-pick{height:40px;padding:0 16px;border-radius:100px;background:var(--yellow);color:#000;font:700 14px/18px var(--font)}
+.cx-pick{height:40px;padding:0 16px;border-radius:100px;background:rgba(255,255,255,.1);color:#fff;font:700 14px/18px var(--font)}
 .cx-vf .err[hidden]{display:none}
 .xp-main{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:24px;padding:16px 0}
 .xp-view{flex:none;margin:0 16px;display:flex;align-items:center;justify-content:center;overflow:hidden}

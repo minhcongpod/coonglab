@@ -1,8 +1,9 @@
 // Màn chụp ảnh (thiết kế Figma 655:1181, 655:1286, 655:1387, 655:1491): thanh trên = Back, flash, đổi camera, hẹn giờ, Xuất; cột trái = sơ đồ + dải ô, bên phải = khung ngắm;
 // dưới là thanh trượt + thẻ chỉnh (luôn hiện), hàng cuối = ảnh tròn, nút chụp, đưa chỉnh về 0.
-import { S, go, tplNow, getCamSlot, camTarget, firstEmpty, pickPhotos, makePhoto, newSlot, hasPhotos, openExport } from './main.js';
+import { S, go, tplNow, getCamSlot, camTarget, firstEmpty, pickPhotos, makePhoto, newSlot, hasPhotos, openExport, sheet } from './main.js';
+import { isIOS, STANDALONE } from './fit.js';
 
-import { CLIP_MS, CLIP_FPS } from './clip.js';
+import { CLIP_MS, CLIP_FPS, H264Ring, h264Config, clipSize } from './clip.js';
 
 const app = document.getElementById('app');
 // Chữ "coong" của logo (cùng đường nét với symbol i-logo)
@@ -21,6 +22,8 @@ let countdown = null; // { id, cancel }
 let sizeWatch = null; // đo lại khung ngắm khi đổi cỡ màn hình / xoay máy
 let clipTimer = null; // vòng ghi 2 giây gần nhất cho clip hậu trường
 let ring = [];
+let clipTake = Promise.resolve();
+let h264 = null; // bộ nén clip bằng chip (nếu máy có)
 
 // ===== Làm đẹp + màu (beauty.js) =====
 const STORE = 'coonglab.beauty.v3';
@@ -63,35 +66,120 @@ export function closeCamera() {
   clipTimer = null;
   ring.forEach((f) => f.bm && f.bm.close());
   ring = [];
+  if (h264) { const h = h264; clipTake.finally(() => h.close()); } // chờ clip của ảnh vừa chụp nén xong
+  h264 = null;
   if (countdown) countdown.cancel();
   if (beauty) beauty.stop();
-  if (stream) stream.getTracks().forEach((t) => t.stop());
+  parkStream();
+}
+
+// iPhone, app ghim ra màn hình chính: hệ thống không nhớ quyền camera, xin lại là hỏi lại.
+// Nên chỉ mở camera một lần cho mỗi lần mở app: rời màn chụp thì tạm tắt hình chứ không đóng hẳn.
+const KEEP = isIOS && STANDALONE;
+const videoTrack = () => (stream ? stream.getVideoTracks()[0] : null);
+const alive = () => !!videoTrack() && videoTrack().readyState === 'live';
+function stopStream(st) { if (st) st.getTracks().forEach((t) => t.stop()); }
+function parkStream() {
+  setTorch(false);
+  if (KEEP && alive()) { videoTrack().enabled = false; return; }
+  stopStream(stream);
   stream = null;
 }
 
-async function startStream(video, errBox) {
-  if (stream) stream.getTracks().forEach((t) => t.stop());
-  stream = null;
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    errBox.hidden = false;
-    errBox.querySelector('p').textContent = 'Trình duyệt này không mở được camera. Bạn có thể chọn ảnh có sẵn.';
-    return;
+// ----- đèn flash (torch) của camera sau -----
+let torchOn = false;
+function torchable() {
+  const tr = videoTrack();
+  if (!tr || !tr.getCapabilities) return false;
+  const c = tr.getCapabilities().torch;
+  return c === true || (Array.isArray(c) && c.includes(true));
+}
+async function setTorch(on) {
+  const tr = videoTrack();
+  if (!tr || on === torchOn) return torchOn; // vài máy khai báo thiếu khả năng này nên cứ thử bật
+  try { await tr.applyConstraints({ advanced: [{ torch: on }] }); torchOn = on; } catch (e) { torchOn = false; }
+  return torchOn;
+}
+
+// ----- mở camera trước / sau -----
+const SIZE = { width: { ideal: 1920 }, height: { ideal: 1920 } };
+const gum = (video) => navigator.mediaDevices.getUserMedia({ audio: false, video: { ...video, ...SIZE, frameRate: { ideal: 30 } } });
+const sideOf = (st) => {
+  const tr = st.getVideoTracks()[0];
+  const f = tr.getSettings ? tr.getSettings().facingMode : '';
+  if (f === 'environment' || f === 'user') return f;
+  return /back|rear|environment|sau/i.test(tr.label) ? 'environment' : 'user';
+};
+const isDenied = (e) => e && (e.name === 'NotAllowedError' || e.name === 'SecurityError');
+// Trả về luồng của đúng camera cần; không có camera đó thì ném lỗi 'no-side'
+async function openSide(side) {
+  let st = null;
+  try { st = await gum({ facingMode: { exact: side } }); } catch (e) {
+    if (isDenied(e)) throw e;
+    if (side === 'user') st = await gum({ facingMode: { ideal: 'user' } }); // máy tính: webcam không báo trước hay sau
   }
+  if (st && (side === 'user' || sideOf(st) === side)) return st;
+  stopStream(st);
+  // máy không hiểu facingMode: tìm camera sau theo tên
+  const cams = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput');
+  const back = cams.filter((d) => /back|rear|environment|sau/i.test(d.label));
+  if (!back.length) throw new Error('no-side');
+  return gum({ deviceId: { exact: back[0].deviceId } });
+}
+
+// Gắn camera vào khung ngắm. side: 'user' | 'environment'. Trả về true nếu đang có hình.
+let opening = null;
+async function startStream(video, errBox, side = facing) {
+  while (opening) await opening;
+  if (!video.isConnected) return false;
+  let done;
+  opening = new Promise((res) => { done = res; });
+  try { return await openInto(video, errBox, side); } finally { opening = null; done(); }
+}
+async function openInto(video, errBox, side) {
+  const fail = (text, btn) => {
+    errBox.hidden = false;
+    errBox.querySelector('p').textContent = text;
+    errBox.querySelector('button').textContent = btn;
+    return false;
+  };
+  const noCam = 'Không mở được camera trên máy này. Bạn có thể chọn ảnh có sẵn.';
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return fail(noCam, 'Thử lại');
   try {
-    stream = await navigator.mediaDevices.getUserMedia({
-      audio: false,
-      video: { facingMode: { ideal: facing }, width: { ideal: 1920 }, height: { ideal: 1920 } },
-    });
-    if (S.view !== 'camera') { closeCamera(); return; }
-    video.srcObject = stream;
+    if (!(alive() && side === facing)) {
+      const old = stream;
+      torchOn = false;
+      // iPhone: mở camera mới rồi mới tắt camera cũ thì không bị hỏi quyền lại. Máy khác thường không mở được 2 camera cùng lúc.
+      if (!isIOS) { stopStream(old); stream = null; }
+      try {
+        stream = await openSide(side);
+        if (isIOS && old) stopStream(old);
+        facing = side;
+      } catch (e) {
+        if (side === facing || isDenied(e)) throw e;
+        // không có camera kia: giữ camera đang dùng
+        stream = isIOS && old && old.getVideoTracks()[0].readyState === 'live' ? old : await openSide(facing);
+      }
+    }
+    if (!video.isConnected) { parkStream(); return false; }
+    videoTrack().enabled = true;
+    if (video.srcObject !== stream) video.srcObject = stream;
     await video.play().catch(() => {});
     errBox.hidden = true;
+    return true;
   } catch (e) {
-    errBox.hidden = false;
-    errBox.querySelector('p').textContent = e && e.name === 'NotAllowedError'
-      ? 'Bạn chưa cho phép dùng camera. Bật quyền Camera cho trình duyệt rồi thử lại, hoặc chọn ảnh có sẵn.'
-      : 'Không mở được camera trên máy này. Bạn có thể chọn ảnh có sẵn.';
+    return isDenied(e)
+      ? fail('Vui lòng cấp quyền camera trong trình duyệt và thử lại.', 'Vào cài đặt')
+      : fail(noCam, 'Thử lại');
   }
+}
+
+// Trang web không tự mở được phần Cài đặt của máy, nên chỉ đường cho đúng loại máy
+function permissionHelp() {
+  const steps = isIOS && STANDALONE ? ['Vuốt đóng hẳn app Coong Lab', 'Mở lại từ màn hình chính', 'Bấm Cho phép khi được hỏi quyền camera']
+    : isIOS ? ['Bấm nút bên cạnh địa chỉ trang web', 'Chọn Cài đặt trang web', 'Camera: chọn Cho phép, rồi tải lại trang']
+      : ['Bấm biểu tượng bên trái địa chỉ trang web', 'Mở phần Quyền', 'Camera: chọn Cho phép, rồi tải lại trang'];
+  return sheet(`<div class="fr-ask"><b>Bật quyền camera</b><ol class="cx-help">${steps.map((x) => `<li>${x}</li>`).join('')}</ol><div class="fr-n"><button class="btn" data-v="">Đóng</button><button class="btn y" data-v="reload">Tải lại trang</button></div></div>`);
 }
 
 const thumbUrl = new Map();
@@ -125,7 +213,7 @@ export function openCamera() {
           <video playsinline muted autoplay></video>
           <div class="cx-guide full"></div>
           <div class="cx-count" hidden></div>
-          <div class="err" hidden><p></p><button class="cx-pick" data-a="pick2">Chọn ảnh</button></div>
+          <div class="err" hidden>${mico('cameraSlash', 32)}<p></p><button class="cx-pick" data-a="allow"></button></div>
         </div>
       </div>
     </div>
@@ -369,19 +457,35 @@ export function openCamera() {
     timer = timer === 0 ? 3 : timer === 3 ? 5 : 0;
     drawTimer();
   };
-  q('flash').onclick = () => { flash = !flash; q('flash').classList.toggle('on', flash); };
-  q('switch').onclick = () => {
-    facing = facing === 'user' ? 'environment' : 'user';
-    q('switch').classList.toggle('on', facing === 'environment');
-    applyMirror();
-    startStream(video, errBox).then(applyMirror);
+  // Camera sau: bấm là đèn sáng ngay. Camera trước: màn hình lóe trắng lúc chụp.
+  const syncFlash = async () => {
+    const b = q('flash');
+    if (!b) return;
+    const back = facing === 'environment';
+    b.classList.toggle('on', flash);
+    b.setAttribute('aria-pressed', flash);
+    await setTorch(flash && back);
+    if (back && !torchable()) await wait(600); // Android báo khả năng đèn chậm hơn hình một chút
+    if (b.isConnected) b.classList.toggle('off', facing === 'environment' && alive() && !torchable()); // máy không có đèn
+  };
+  q('flash').onclick = () => { flash = !flash; syncFlash(); };
+  const ready = () => { applyMirror(); q('switch')?.classList.toggle('on', facing === 'environment'); return syncFlash(); };
+  q('switch').onclick = async () => {
+    if (opening) return;
+    // chỉ đổi khi camera kia đã mở xong; máy chỉ có một camera thì giữ nguyên, không lật hình
+    await startStream(video, errBox, facing === 'user' ? 'environment' : 'user');
+    if (video.isConnected) ready();
   };
   q('back').onclick = () => { keepAdjust = true; go('home'); };
   q('export').onclick = () => {
     if (!hasPhotos()) return;
     openExport();
   };
-  q('pick2').onclick = () => pickPhotos(idx, 'camera');
+  q('allow').onclick = async () => {
+    const denied = q('allow').textContent === 'Vào cài đặt';
+    if (await startStream(video, errBox)) { ready(); return; }
+    if (denied && video.isConnected && await permissionHelp() === 'reload') location.reload();
+  };
 
   // ---- chụp ----
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -420,23 +524,17 @@ export function openCamera() {
   };
   async function capture() {
     const fx = app.querySelector('.flashfx');
-    const trackV = stream && stream.getVideoTracks()[0];
-    let torch = false;
-    if (flash && trackV) {
-      const caps = trackV.getCapabilities ? trackV.getCapabilities() : {};
-      if (caps.torch) {
-        try { await trackV.applyConstraints({ advanced: [{ torch: true }] }); torch = true; await wait(350); } catch (e) { /* bỏ qua */ }
-      }
-      if (!torch) { fx.classList.add('on'); await wait(260); }
-    }
+    if (flash && facing === 'environment') {
+      if (!torchOn && await setTorch(true)) await wait(350);
+    } else if (flash) { fx.classList.add('on'); await wait(500); } // chờ camera bắt sáng theo màn hình trắng
+    const shotAt = performance.now();
     let src = video;
     if (beautyOn() && beauty.renderFrame(beauty.opts.captureSide)) src = beauty.canvas;
     const shot = grab(src, video, guideRect(), facing === 'user' && mirror);
-    if (torch) trackV.applyConstraints({ advanced: [{ torch: false }] }).catch(() => {});
     fx.classList.remove('on');
     if (!flash) { fx.classList.add('on'); requestAnimationFrame(() => fx.classList.remove('on')); }
     S.slots[idx] = newSlot(makePhoto(shot));
-    takeClip(S.slots[idx]);
+    takeClip(S.slots[idx], shotAt);
     S.sel = idx;
     const nx = firstEmpty(idx + 1);
     if (nx >= 0) {
@@ -454,7 +552,39 @@ export function openCamera() {
   }
 
   // ---- clip hậu trường: liên tục giữ ~2 giây khung hình gần nhất (đúng như khung ngắm, đã làm đẹp) ----
-  function startClipRing() {
+  async function startClipRing() {
+    const old = S.slots.map((x) => x && x.photo && x.clip).find((c) => c && c.chunks); // cùng cỡ với clip đã có để ghép được
+    const sl = tplNow().slots[0];
+    const size = old ? { w: old.w, h: old.h } : clipSize(sl.w / sl.h);
+    const cfg = await h264Config(size.w, size.h);
+    if (!vf.isConnected) return;
+    if (!cfg) { startJpegRing(); return; }
+    const mine = h264 = new H264Ring(cfg);
+    const cv = document.createElement('canvas');
+    cv.width = size.w; cv.height = size.h;
+    const cx = cv.getContext('2d', { alpha: false });
+    // mỗi khung mới của camera = một khung của clip, nên không giật
+    const tick = (now) => {
+      if (h264 !== mine || !vf.isConnected) return;
+      video.requestVideoFrameCallback(tick);
+      if (document.hidden || !video.videoWidth) return;
+      const src = beautyOn() && beauty.canvas.width > 300 ? beauty.canvas : video;
+      try {
+        // cắt giữa ô đang chụp theo tỉ lệ clip
+        const g = { ...guideRect() }, k = size.w / size.h;
+        if (g.w / g.h > k) { g.x += (g.w - g.h * k) / 2; g.w = g.h * k; } else { g.y += (g.h - g.w / k) / 2; g.h = g.w / k; }
+        const sw = src.videoWidth || src.width, sh = src.videoHeight || src.height;
+        const sc = Math.max(g.W / sw, g.H / sh), flip = facing === 'user' && mirror;
+        const x = flip ? g.W - g.x - g.w : g.x;
+        cx.setTransform(flip ? -1 : 1, 0, 0, 1, flip ? size.w : 0, 0);
+        cx.drawImage(src, (x - (g.W - sw * sc) / 2) / sc, (g.y - (g.H - sh * sc) / 2) / sc, g.w / sc, g.h / sc, 0, 0, size.w, size.h);
+        mine.add(cv, now);
+      } catch (e) { /* bỏ qua khung lỗi */ }
+    };
+    video.requestVideoFrameCallback(tick);
+  }
+  // Dự phòng: máy không có WebCodecs
+  function startJpegRing() {
     if (clipTimer) clearInterval(clipTimer);
     ring.forEach((f) => f.bm && f.bm.close());
     ring = [];
@@ -475,12 +605,17 @@ export function openCamera() {
     }, 1000 / CLIP_FPS);
   }
   // Lấy 2 giây gần nhất ra khỏi vòng ghi rồi nén JPEG ở nền, gắn vào ô
-  function takeClip(slot) {
-    const now = performance.now();
+  function takeClip(slot, now) {
+    if (h264) {
+      const c = { chunks: [], pending: true };
+      slot.clip = c;
+      clipTake = h264.take(now).then((r) => { if (r) Object.assign(c, r); }).catch(() => {}).then(() => { c.pending = false; });
+      return;
+    }
     const take = ring.filter((f) => f.t >= now - CLIP_MS);
     ring = ring.filter((f) => f.t < now - CLIP_MS);
     if (take.length < 3) { take.forEach((f) => f.bm.close()); return; }
-    const clip = { frames: [], fps: CLIP_FPS, pending: true };
+    const clip = { frames: [], fps: Math.max(5, (take.length - 1) * 1000 / (take[take.length - 1].t - take[0].t)), pending: true };
     slot.clip = clip;
     (async () => {
       const c = document.createElement('canvas');
@@ -504,7 +639,14 @@ export function openCamera() {
   sizeWatch = new ResizeObserver(layoutGuide);
   sizeWatch.observe(mid);
   applyMirror();
-  startStream(video, errBox).then(applyMirror);
+  startStream(video, errBox).then((ok) => { if (ok && video.isConnected) ready(); });
+  // quay lại app sau khi khoá máy / mở app khác: hình có thể đã đứng
+  const wake = () => {
+    if (!video.isConnected) { document.removeEventListener('visibilitychange', wake); return; }
+    if (document.hidden) { torchOn = false; return; }
+    startStream(video, errBox).then((ok) => { if (ok && video.isConnected) ready(); });
+  };
+  document.addEventListener('visibilitychange', wake);
   startClipRing();
   // Làm đẹp bật sẵn (Mịn da 30% mặc định); chỉ tắt khi người dùng đã chỉnh hết về 0
   ensureBeauty().then((ok) => {

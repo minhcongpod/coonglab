@@ -1,5 +1,5 @@
 // Coong Lab · Trang chủ (chọn khung) → Chụp ảnh → Xuất (ảnh + clip hậu trường). Trang phụ /khung: tải khung lên, lấy khung mẫu
-import { canvasDpr } from './fit.js';
+import { canvasDpr, isIOS, STANDALONE } from './fit.js';
 import { TEMPLATES, CATEGORIES, COUNTS, inCategory, resolveTemplate, todayLabel } from './templates.js';
 import { NEUTRAL, loadFile, makePhoto, scaleTo } from './imageproc.js';
 import { renderComposite, newSlot, ensureFonts, exportBlob, loadSample } from './render.js';
@@ -81,7 +81,8 @@ let xpWatch = null; // ResizeObserver của trang đang mở
 export function go(view) {
   if (S.view === 'camera' && view !== 'camera') closeCamera();
   S.view = view;
-  try { history.replaceState(null, '', view === 'frames' ? '/khung' : '/'); } catch (e) { /* bỏ qua */ }
+  // app ghim ra màn hình chính: không đổi địa chỉ, vì iPhone thu lại quyền camera mỗi khi địa chỉ đổi (WebKit 215884)
+  if (!STANDALONE) try { history.replaceState(null, '', view === 'frames' ? '/khung' : '/'); } catch (e) { /* bỏ qua */ }
   render();
 }
 
@@ -210,7 +211,7 @@ const FRAME_ERR = {
   empty: 'File này trong suốt hoàn toàn, chưa có khung',
   store: 'Máy không cho lưu khung. Thử tắt chế độ ẩn danh.',
 };
-function sheet(html) {
+export function sheet(html) {
   const d = document.createElement('div');
   d.className = 'scrim';
   d.innerHTML = `<div class="sheet"><div class="grab"></div>${html}</div>`;
@@ -303,7 +304,6 @@ function renderFrames() {
 }
 
 // ======== TRANG XUẤT (Figma 662:1520): xem to một thứ, dải chọn gồm ảnh ghép, clip hậu trường, từng ảnh lẻ ========
-const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const canShareFile = (f) => !!(navigator.canShare && navigator.canShare({ files: [f] }));
 
 // Mở bảng chia sẻ của máy. Nếu tạo file lâu quá, trình duyệt đòi chạm lại thì hỏi thêm một lần chạm.
@@ -357,7 +357,7 @@ function renderExport() {
   const clips = collectClips(slots);
   const clipSlot = slots.findIndex((s) => s && s.clip && s.clip === clips[0]);
   const items = [{ kind: 'sheet', label: 'Ảnh ghép' }];
-  if (clips.length && canEncode()) items.push({ kind: 'clip', label: 'Clip hậu trường' });
+  if (clips.length && canEncode(clips)) items.push({ kind: 'clip', label: 'Clip hậu trường' });
   slots.forEach((s, i) => { if (s && s.photo) items.push({ kind: 'one', i, label: `Ảnh ${i + 1}` }); });
   let cur = items[0];
 
@@ -369,7 +369,7 @@ function renderExport() {
 
   app.innerHTML = `
   <div class="screen xp">
-    <div class="xp-top"><span class="hm-logo"><svg viewBox="0 0.7 93 25.75" width="89" height="26" fill="#fff">${COONG_SVG}</svg><b>lab</b></span><button class="cbtn clear" data-a="close" aria-label="Đóng">${mico('times')}</button></div>
+    <div class="xp-top"><button class="cbtn clear" data-a="close" aria-label="Quay lại"><svg class="ic"><use href="#i-back"/></svg></button><span class="hm-logo"><svg viewBox="0 0.7 93 25.75" width="89" height="26" fill="#fff">${COONG_SVG}</svg><b>lab</b></span></div>
     <div class="xp-main">
       <div class="xp-view"><canvas></canvas></div>
       <div class="xp-strip">${items.map((it, k) => `<button class="xp-it k-${it.kind}" data-k="${k}" aria-label="${it.label}">${it.kind === 'sheet' ? `<img src="${small.toDataURL('image/jpeg', 0.85)}" alt="">` : `<img src="${thumbSrc(it.kind === 'clip' ? clipSlot : it.i)}" alt="">${it.kind === 'clip' ? `<i>${mico('play', 12)}</i>` : ''}`}</button>`).join('')}</div>
@@ -388,7 +388,7 @@ function renderExport() {
   };
   const main = app.querySelector('.xp-main');
   const fit = () => {
-    const cv = view.querySelector('canvas');
+    const cv = view.firstElementChild;
     // xoay ngang: dải chọn nằm dọc bên cạnh hình
     const side = getComputedStyle(main).flexDirection === 'row';
     const W = main.clientWidth - 32 - (side ? 52 + 16 : 0), H = main.clientHeight - 32 - (side ? 0 : 24 + 52);
@@ -419,7 +419,7 @@ function renderExport() {
     });
     q('save').querySelector('span:last-child').textContent = it.kind === 'clip' ? 'Lưu clip' : 'Lưu ảnh';
     fit();
-    if (it.kind === 'clip') stopPreview = playPreview(cv, clips);
+    if (it.kind === 'clip') stopPreview = playPreview(view, clips);
     if (it.kind === 'sheet') cv.onclick = (e) => { // chạm vào một ô để xem ảnh lẻ đó
       const r = cv.getBoundingClientRect();
       const x = (e.clientX - r.left) / r.width * t.w, y = (e.clientY - r.top) / r.height * t.h;

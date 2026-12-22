@@ -98,3 +98,13 @@ Camera chỉ chạy trên https hoặc localhost.
 - **In lấy liền tại quầy** (nút đang hiện "Sắp có"): cần Firestore lưu lệnh in + màn hình quầy nhận lệnh, mã in, tiến trình (Figma màn 11–12).
 - Logo "lab" đang là chữ Space Grotesk, thay khi có logo thật.
 - Ảnh HEIC chỉ mở được trên Safari (iPhone tự đổi sang JPG khi chọn từ thư viện).
+
+## Cập nhật 22/12/2026: camera, flash, clip, màn Xuất
+
+- **Flash** (`setTorch` trong `camera.js`): camera sau bật đèn máy ngay khi bấm, giữ sáng tới khi tắt; camera trước lóe trắng màn hình 0,5 giây lúc chụp. Máy không cho web bật đèn thì nút mờ đi.
+- **Đổi camera** (`openSide`): xin đích danh camera sau. Hình chỉ lật gương khi camera trước đã thật sự lên hình. Máy một camera thì giữ nguyên.
+- **Quyền camera**: iPhone không nhớ quyền cho app ghim ra màn hình chính (WebKit 215884), nên tối đa còn 1 lần hỏi mỗi lần mở app. Để không hỏi thêm: `KEEP` giữ camera khi rời màn chụp, `main.js go()` không đổi địa chỉ khi `STANDALONE`.
+- **Màn chưa cấp quyền** (Figma 655:1491): nút "Vào cài đặt" xin lại quyền, nếu vẫn bị chặn thì hiện 3 bước hướng dẫn. Web không tự mở được Cài đặt của máy.
+- **Clip hậu trường**: `clip.js` H264Ring nén H.264 bằng WebCodecs ngay khi chụp, mỗi khung camera (30/giây) là một khung clip, 720px cạnh ngắn; `mp4.js` ghép file, không nén lại. Máy không có WebCodecs dùng cách cũ (JPEG + MediaRecorder, tối đa 20/giây).
+- **Làm đẹp** chỉ vẽ khi camera có khung mới.
+- **Màn Xuất** (Figma 662:1520): nút quay lại bên trái, logo bên phải, icon chia sẻ mới.

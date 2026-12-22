@@ -483,17 +483,24 @@
     if (this.running) return;
     this._initGL();
     this.running = true;
-    this._raf = requestAnimationFrame(this._loop);
+    this._next();
+  };
+  // Chỉ vẽ khi camera có khung mới (30 lần/giây) thay vì mỗi nhịp màn hình (60-120): nhẹ máy, clip mượt hơn
+  CoongBeauty.prototype._next = function () {
+    var v = this.video, self = this, id = this._tick = (this._tick || 0) + 1;
+    if (v && v.requestVideoFrameCallback) v.requestVideoFrameCallback(function () { if (id === self._tick) self._loop(); });
+    else this._raf = requestAnimationFrame(this._loop);
   };
   CoongBeauty.prototype.stop = function () {
     this.running = false;
+    this._tick = (this._tick || 0) + 1;
     if (this._raf) cancelAnimationFrame(this._raf);
     this.lm = null;
   };
 
   CoongBeauty.prototype._loop = function () {
     if (!this.running) return;
-    this._raf = requestAnimationFrame(this._loop);
+    this._next();
     try { this.renderFrame(); } catch (e) { if (window.console) console.warn('[beauty]', e); }
   };
 

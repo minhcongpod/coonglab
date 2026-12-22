@@ -5,6 +5,8 @@
 //   màn hình lùn (cao dưới 700 sau khi phóng) bớt khoảng trống, lớp html.short
 const FW = 390, FH = 844;
 export let Z = 1;
+export const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+export const STANDALONE = !!navigator.standalone || matchMedia('(display-mode: standalone)').matches; // mở từ màn hình chính
 const COARSE = matchMedia('(pointer:coarse)').matches;
 
 export function fit() {
