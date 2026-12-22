@@ -249,13 +249,8 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:99px;ba
 .hm-grid::-webkit-scrollbar{display:none}
 .hm-card{background:#141414;border-radius:20px;padding:12px;display:flex;flex-direction:column;gap:4px;text-align:left;border:2px solid transparent;min-width:0}
 .hm-card.on{border-color:var(--yellow)}
-.hm-pv{height:153px;padding-bottom:8px;display:flex;align-items:center;justify-content:center}
+.hm-pv{height:145px;display:flex;align-items:center;justify-content:center}
 .hm-pv img{max-width:100%;max-height:145px;border-radius:2px;display:block}
-.hm-name{display:flex;align-items:center;gap:8px;min-width:0}
-.hm-name b{font:700 14px/18px var(--font);color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
-.hm-card.on .hm-name b{color:var(--yellow)}
-.hm-ck{width:18px;height:18px;flex:none;stroke:var(--yellow);fill:none;stroke-linecap:round;stroke-linejoin:round}
-.hm-card small{font:500 12px/16px var(--font);color:rgba(255,255,255,.3)}
 .hm-use{height:52px;border-radius:100px;background:var(--yellow);color:#000;font:700 18px/24px var(--font);flex:none;width:100%}
 
 /* Nút tải khung lên (trang chủ) + trang Khung của bạn */
