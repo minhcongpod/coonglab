@@ -12,51 +12,27 @@ export function newSlot(photo = null) {
   return { photo, x: 0, y: 0, scale: 1, rot: 0, straighten: 0, rot90: 0, flipH: false, flipV: false };
 }
 
-// Ảnh mẫu tự vẽ (cho ảnh thu nhỏ của khung)
+// Ảnh mẫu trong khung (cùng ảnh với thiết kế Figma). Chưa tải xong thì vẽ nền xám.
 let sample = null;
+let blank = null;
 export function samplePhoto() {
   if (sample) return sample;
-  const c = document.createElement('canvas');
-  c.width = 600;
-  c.height = 600;
-  const g = c.getContext('2d');
-  const grd = g.createLinearGradient(0, 0, 600, 600);
-  grd.addColorStop(0, '#3b2a1e');
-  grd.addColorStop(0.55, '#8a5a34');
-  grd.addColorStop(1, '#e0b072');
-  g.fillStyle = grd;
-  g.fillRect(0, 0, 600, 600);
-  const dots = [[120, 110, 70, '#ffd98a'], [470, 90, 50, '#fff0c4'], [300, 60, 34, '#ffc66b'], [540, 260, 60, '#ffb35a'], [80, 300, 40, '#ffe1a3']];
-  for (const [x, y, r, col] of dots) {
-    const rg = g.createRadialGradient(x, y, 0, x, y, r);
-    rg.addColorStop(0, col);
-    rg.addColorStop(1, 'rgba(255,200,120,0)');
-    g.fillStyle = rg;
-    g.beginPath();
-    g.arc(x, y, r, 0, Math.PI * 2);
-    g.fill();
+  if (!blank) {
+    blank = document.createElement('canvas');
+    blank.width = 60; blank.height = 80;
+    const g = blank.getContext('2d');
+    g.fillStyle = '#2c2c2c';
+    g.fillRect(0, 0, 60, 80);
   }
-  // cốc cà phê
-  g.fillStyle = '#f4ece0';
-  g.beginPath();
-  g.ellipse(300, 470, 150, 40, 0, 0, Math.PI * 2);
-  g.fill();
-  g.fillStyle = '#fbf6ee';
-  g.fillRect(220, 330, 160, 130);
-  g.beginPath();
-  g.ellipse(300, 460, 80, 22, 0, 0, Math.PI * 2);
-  g.fill();
-  g.fillStyle = '#5a3520';
-  g.beginPath();
-  g.ellipse(300, 332, 80, 20, 0, 0, Math.PI * 2);
-  g.fill();
-  g.strokeStyle = '#fbf6ee';
-  g.lineWidth = 16;
-  g.beginPath();
-  g.arc(392, 392, 32, -Math.PI / 2, Math.PI / 2);
-  g.stroke();
-  sample = c;
-  return c;
+  return blank;
+}
+export function loadSample() {
+  return new Promise((ok) => {
+    const im = new Image();
+    im.onload = () => { sample = im; ok(); };
+    im.onerror = () => ok();
+    im.src = '/img/mau.jpg';
+  });
 }
 
 // Tính hệ số phóng và độ lệch (đã giới hạn) để ảnh luôn phủ kín ô, kể cả khi xoay.

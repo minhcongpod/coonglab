@@ -44,7 +44,7 @@ Thêm khung mới: thêm một phần tử vào `TEMPLATES` trong `templates.js`
 
 ## 4a. Luồng 3 trang (từ 18/12/2026, bỏ màn chỉnh sửa)
 
-1. **Trang chủ** (`renderHome` trong `main.js`, thiết kế Figma `644:1968`): logo, icon tải khung lên, lưới thẻ khung (chạm để chọn, thẻ đang chọn viền vàng; thẻ chỉ có hình khung, không có tên và cỡ), nút **Dùng khung này** mở màn chụp. Tab lọc: Tất cả / 1 ảnh / 2 ảnh / 4 ảnh / 6 ảnh (lọc theo số ô); thêm tab Của tôi khi máy có khung tự tải lên. Chọn ảnh có sẵn bằng ảnh tròn ở màn chụp.
+1. **Trang chủ** (`renderHome`, Figma `653:885`, `653:963`): logo, nút tròn tải khung, tab Tất cả / 1 / 2 / 4 / 6 ảnh (thêm Của tôi khi máy có khung tự tải), lưới thẻ chỉ có hình khung, thẻ đang chọn viền vàng, nút **Chụp với khung này**. Chạm lại vào khung của mình đang chọn thì mở trang khung để xem to hoặc xoá.
 2. **Chụp ảnh** (`camera.js`): xem mục 4b. Nút Back đưa về trang chủ, giữ ảnh đã chụp.
 3. **Xuất** (`renderExport` trong `main.js`, thiết kế Figma `662:1520`): xem to một thứ, dải chọn 52px bên dưới gồm ảnh ghép, clip hậu trường (nếu có) và từng ảnh lẻ; Lưu / Chia sẻ áp dụng cho thứ đang chọn. Chạm một ô trên ảnh ghép thì xem ảnh lẻ đó. Nút X hỏi **Chụp lại** (về camera, giữ ảnh) hoặc **Chụp bộ mới** (xoá ảnh, về trang chủ). Clip được quay sẵn ở nền khi mở trang (`clipFor`) để bấm Lưu không phải chờ. iPhone đòi thao tác chạm mới cho mở bảng chia sẻ, nên nếu tạo file lâu quá thì hiện thêm nút xác nhận (`nativeShare`).
 - Ảnh ghép không áp thêm preset màu (`S.preset = 'none'`); màu và làm đẹp đã chỉnh trên camera.
@@ -52,10 +52,11 @@ Thêm khung mới: thêm một phần tử vào `TEMPLATES` trong `templates.js`
 - `tools/smoke.py` và phần editor cũ (`renderEditor`, các panel) đã bỏ khỏi `main.js`; `imageproc.js`/`render.js` vẫn dùng để ghép ảnh và xuất.
 
 - **Khung cơ bản** (`TEMPLATES` trong `templates.js`): chỉ 4 khung 1 / 2 / 4 / 6 ảnh, nền trắng, không chữ, không logo. Giấy luôn 10 × 15 cm (1200 × 1800 px; khung 2 ảnh nằm ngang 1800 × 1200). Mọi ô tỉ lệ 4:5, toạ độ nằm trong `layout(n)`: lề trên/hai bên 48px (4 mm), khe giữa các hàng 24px, khe trục giữa = 2 × lề bên để cắt đôi chia 2 người; khung 6 ảnh lề trên = dưới = 48px, hai bên 79px. Khung Giáng sinh sẽ thiết kế sau; 10 kiểu khung cũ trên 4 bố cục này (gồm Noel) còn trong git, commit `238bc76`.
-- **Khung tự tải lên** (`custom.js`, trang `/khung` = `renderFrames` trong `main.js`, mở từ icon tải lên cùng hàng logo): PNG/JPG/WebP tỉ lệ 2:3 hoặc 3:2 (lệch tối đa 3%), đưa về 1200 × 1800 hoặc 1800 × 1200. Chỉ lưu trong IndexedDB của trình duyệt (`coonglab` / `frames`), không gửi lên máy chủ; trình duyệt có thể tự dọn. Ô ảnh dò từ vùng trong suốt: khớp bố cục mẫu thì dùng toạ độ mẫu, không thì mỗi mảng trong suốt là một ô (tối đa 8), khung vẽ đè lên ảnh. File không có vùng trong suốt: hỏi 1/4/6 ảnh (ngang = 2), ảnh đặt lên trên theo toạ độ mẫu. Khung hiện ở tab Của tôi.
+- **Trang khung** (`/khung`, `renderFrames`, Figma `663:1893` và `644:3354`): chọn số ảnh, xem khung mẫu to, tải mẫu PNG/SVG, tải khung lên. Tải xong thì hiện khung đó ghép ảnh mẫu: Chụp với khung này, Chọn file khác (thay khung vừa tải), thùng rác. `custom.js`: nhận PNG/JPG/WebP tỉ lệ 2:3 hoặc 3:2 (lệch tối đa 3%), chỉ lưu trong IndexedDB của trình duyệt (`coonglab` / `frames`), không gửi lên máy chủ. Ô ảnh dò từ vùng trong suốt: khớp bố cục mẫu thì dùng toạ độ mẫu, không thì mỗi mảng trong suốt là một ô (tối đa 8). File không có vùng trong suốt: số ảnh theo tab đang chọn, đổi tab để đổi lại.
+- **Ảnh mẫu** trong khung: `public/img/mau.jpg` (lấy từ Figma `566:3209`).
 - **Khung mẫu để thiết kế**: `public/khung-mau/coonglab-{1,2,4,6}-anh.png|svg`. Đổi `layout(n)` thì phải làm lại các file này.
 
-## 4b. Màn chụp ảnh (thiết kế Figma mới nhất: `644:672`)
+## 4b. Màn chụp ảnh (thiết kế Figma mới nhất: section `644:2243`, các màn `655:1181`, `655:1286`, `655:1387`, `655:1491`)
 
 - Bố cục v3 (22/12/2026): thanh trên có Back (về trang chủ, cũng là chỗ đổi khung), Flash, Đổi camera trước/sau, Hẹn giờ, Xuất. Nút đang bật thì icon vàng. Không có logo.
   - Cột trái 52px: sơ đồ ô của khung, dưới là dải ô dọc 52×52 (ô đang chụp viền vàng, chạm để chụp lại ô đó). Mép dải mờ dần 52px ở phía còn ô bị khuất.

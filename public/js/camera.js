@@ -1,4 +1,4 @@
-// Màn chụp ảnh (thiết kế Figma 644:672): thanh trên = Back, flash, đổi camera, hẹn giờ, Xuất; cột trái = sơ đồ + dải ô, bên phải = khung ngắm;
+// Màn chụp ảnh (thiết kế Figma 655:1181, 655:1286, 655:1387, 655:1491): thanh trên = Back, flash, đổi camera, hẹn giờ, Xuất; cột trái = sơ đồ + dải ô, bên phải = khung ngắm;
 // dưới là thanh trượt + thẻ chỉnh (luôn hiện), hàng cuối = ảnh tròn, nút chụp, đưa chỉnh về 0.
 import { S, go, tplNow, getCamSlot, camTarget, firstEmpty, pickPhotos, makePhoto, newSlot, hasPhotos, openExport } from './main.js';
 
@@ -9,7 +9,7 @@ const app = document.getElementById('app');
 export const COONG_SVG = `<path d="M83.1309 26.4354C80.9229 26.4354 79.0669 26.0301 77.5629 25.2194C76.0589 24.4194 74.9656 23.2354 74.2829 21.6674L78.2829 19.7154C78.7309 20.4728 79.3922 21.0754 80.2669 21.5234C81.1416 21.9714 82.0909 22.1954 83.1149 22.1954C84.0429 22.1954 84.8589 22.0088 85.5629 21.6354C86.2669 21.2728 86.8162 20.7554 87.2109 20.0834C87.6056 19.4221 87.8029 18.6541 87.8029 17.7794V15.4754C87.0776 16.3181 86.2189 16.9741 85.2269 17.4434C84.2349 17.9128 83.1682 18.1474 82.0269 18.1474C80.5442 18.1474 79.1896 17.7794 77.9629 17.0434C76.7469 16.2968 75.7762 15.2674 75.0509 13.9554C74.3256 12.6434 73.9629 11.1394 73.9629 9.44343C73.9629 7.77943 74.3149 6.29677 75.0189 4.99543C75.7336 3.68343 76.7042 2.64877 77.9309 1.89143C79.1682 1.12344 80.5762 0.739435 82.1549 0.739435C83.3069 0.739435 84.3736 0.963435 85.3549 1.41143C86.3362 1.84877 87.1522 2.4621 87.8029 3.25143V0.735174H92.7149V18.0834C92.7149 19.6941 92.3629 21.1288 91.6589 22.3874C90.9656 23.6461 89.9096 24.6328 88.4909 25.3474C87.0722 26.0728 85.2856 26.4354 83.1309 26.4354ZM83.4989 13.9714C84.3629 13.9714 85.1256 13.7794 85.7869 13.3954C86.4589 13.0008 86.9816 12.4674 87.3549 11.7954C87.7282 11.1128 87.9149 10.3394 87.9149 9.47544C87.9149 8.5901 87.7229 7.8061 87.3389 7.12343C86.9656 6.44077 86.4482 5.9021 85.7869 5.50743C85.1256 5.11277 84.3736 4.91543 83.5309 4.91543C82.6882 4.91543 81.9362 5.11277 81.2749 5.50743C80.6136 5.9021 80.0909 6.4461 79.7069 7.13943C79.3229 7.8221 79.1309 8.60077 79.1309 9.47544C79.1309 10.3394 79.3176 11.1128 79.6909 11.7954C80.0642 12.4674 80.5816 13.0008 81.2429 13.3954C81.9042 13.7794 82.6562 13.9714 83.4989 13.9714Z"/> <path d="M54.5977 18.1173L54.5987 0.775472H59.5107V3.0755C60.1401 2.3715 60.9241 1.80617 61.8627 1.3795C62.8121 0.952835 63.8574 0.739502 64.9987 0.739502C66.2574 0.739502 67.3614 1.01683 68.3107 1.5715C69.2707 2.1155 70.0227 2.87817 70.5667 3.8595C71.1107 4.83017 71.3827 5.96617 71.3827 7.2675L71.3817 18.1173H66.4697L66.4707 8.3075C66.4707 7.13417 66.1614 6.22217 65.5427 5.5715C64.9347 4.91017 64.0974 4.5795 63.0307 4.5795C62.3054 4.5795 61.6761 4.72883 61.1427 5.0275C60.6201 5.3155 60.2147 5.7155 59.9267 6.2275C59.6494 6.72883 59.5107 7.2995 59.5107 7.9395L59.5097 18.1173H54.5977Z"/> <path d="M9.40591 18.1475C8.15791 18.1475 6.97924 17.9235 5.86991 17.4755C4.77124 17.0275 3.80057 16.4088 2.95791 15.6195C2.11524 14.8195 1.45391 13.8968 0.973906 12.8515C0.493906 11.7955 0.253906 10.6648 0.253906 9.4595C0.253906 8.29683 0.477906 7.19283 0.925906 6.1475C1.38457 5.10217 2.02457 4.17417 2.84591 3.3635C3.67791 2.55283 4.64857 1.91283 5.75791 1.4435C6.87791 0.974168 8.08857 0.739502 9.38991 0.739502C10.4459 0.739502 11.4592 0.888835 12.4299 1.1875C13.4112 1.48617 14.2006 1.87017 14.7979 2.3395L13.1179 5.6515C12.3179 5.06483 11.3259 4.7715 10.1419 4.7715C9.12857 4.7715 8.26991 4.9955 7.56591 5.4435C6.86191 5.8915 6.32324 6.47283 5.94991 7.1875C5.58724 7.90217 5.40591 8.65417 5.40591 9.4435C5.40591 10.3075 5.60324 11.0968 5.99791 11.8115C6.39257 12.5155 6.94724 13.0755 7.66191 13.4915C8.38724 13.9075 9.22457 14.1155 10.1739 14.1155C10.7606 14.1155 11.3099 14.0355 11.8219 13.8755C12.3339 13.7155 12.7659 13.5022 13.1179 13.2355L14.7979 16.5475C14.1899 17.0062 13.4059 17.3848 12.4459 17.6835C11.4859 17.9928 10.4726 18.1475 9.40591 18.1475Z"/> <path d="M51.8395 9.42834C51.8395 4.63727 47.9418 0.739502 43.1507 0.739502C40.8298 0.739502 38.6479 1.64328 37.0068 3.28445L28.1664 12.1248C27.4462 12.845 26.4886 13.2416 25.47 13.2416C23.3673 13.2416 21.6567 11.531 21.6567 9.42834C21.6567 7.32567 23.3673 5.61507 25.47 5.61507C26.4886 5.61507 27.4462 6.01173 28.1664 6.73201L29.4103 7.97582L32.8579 4.52833L31.6139 3.28445C29.9728 1.64328 27.7909 0.739502 25.47 0.739502C20.679 0.739502 16.7812 4.63727 16.7812 9.42834C16.7812 14.2194 20.679 18.1172 25.4701 18.1172C27.791 18.1172 29.9729 17.2134 31.614 15.5722L40.4544 6.73187C41.1746 6.01167 42.1322 5.615 43.1508 5.615C45.2534 5.615 46.964 7.3256 46.964 9.42828C46.964 11.531 45.2534 13.2416 43.1508 13.2416C42.1321 13.2416 41.1745 12.8449 40.4544 12.1245L39.2105 10.8807L35.7629 14.3282L37.0068 15.5721C38.648 17.2132 40.8299 18.1171 43.1508 18.1171C47.9418 18.1172 51.8395 14.2194 51.8395 9.42834Z"/>`;
 const img = (name, w, h, cls = '') => `<img class="${cls}" src="/img/cam/${name}.svg" width="${w}" height="${h}" alt="">`;
 // Icon tô theo màu chữ (currentColor) để trạng thái bật chỉ đổi icon sang vàng
-const mico = (name, s = 20) => `<span class="mico" style="width:${s}px;height:${s}px;-webkit-mask-image:url(/img/cam/${name}.svg);mask-image:url(/img/cam/${name}.svg)"></span>`;
+const mico = (name, s = 24) => `<span class="mico" style="width:${s}px;height:${s}px;-webkit-mask-image:url(/img/cam/${name}.svg);mask-image:url(/img/cam/${name}.svg)"></span>`;
 
 let stream = null;
 let facing = 'user';
@@ -49,15 +49,12 @@ function saveStore() {
 // Icon chỉnh (24px, nét 1.5, tự vẽ theo phong cách bộ icon trong file Figma)
 const ADJ_ICONS = {
   smooth: '<circle cx="12" cy="12" r="8.25"/><path d="M8.9 14c1.7 1.6 4.5 1.6 6.2 0"/><path d="M9.4 9.9h.01M14.6 9.9h.01" stroke-width="2"/>',
-  eye: '<path d="M2.75 12S6.2 6.25 12 6.25 21.25 12 21.25 12 17.8 17.75 12 17.75 2.75 12 2.75 12z"/><circle cx="12" cy="12" r="2.75"/>',
   white: '<circle cx="10.25" cy="13.5" r="6.75"/><path d="M7.7 15.2c1.4 1.3 3.7 1.3 5.1 0"/><path d="M8.2 11.9h.01M12.3 11.9h.01" stroke-width="2"/><path d="M18.75 2.75v5M21.25 5.25h-5"/>',
   lipstick: '<path d="M2.75 12.1c1.9-2.6 4.1-4 5.6-4 1.25 0 2.15.75 3.65.75s2.4-.75 3.65-.75c1.5 0 3.7 1.4 5.6 4-1.9 3.3-5 5.15-9.25 5.15S4.65 15.4 2.75 12.1z"/><path d="M2.75 12.1c3 .9 6 1.2 9.25 1.2s6.25-.3 9.25-1.2"/>',
-  sat: '<path d="M12 3.5s6.25 6.6 6.25 11.1a6.25 6.25 0 0 1-12.5 0C5.75 10.1 12 3.5 12 3.5z"/>',
-  sharp: '<path d="M12 4.25l8.25 14.5H3.75z"/>',
   grain: '<circle cx="12" cy="12" r="8.25"/><g fill="currentColor" stroke="none"><circle cx="9" cy="8.6" r=".95"/><circle cx="14.4" cy="9.2" r=".95"/><circle cx="11.6" cy="12.2" r=".95"/><circle cx="8.2" cy="13.9" r=".95"/><circle cx="15.6" cy="13.4" r=".95"/><circle cx="12.4" cy="16" r=".95"/></g>',
 };
 // Icon lấy thẳng từ Figma
-const ADJ_FILES = { auto: 'sparkle', exposure: 'sun', contrast: 'contrast' };
+const ADJ_FILES = { auto: 'sparkle', eye: 'eye', exposure: 'sun', contrast: 'contrast', sat: 'droplet', sharp: 'triangle' };
 const adjSvg = (k) => ADJ_FILES[k] ? mico(ADJ_FILES[k], 24) : `<svg class="adj-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${ADJ_ICONS[k]}</svg>`;
 export function closeCamera() {
   freshOpen = true;
@@ -112,7 +109,7 @@ export function openCamera() {
   app.innerHTML = `
   <div class="screen camx">
     <div class="cx-top">
-      <button class="cx-back" data-a="back" aria-label="Về trang chủ"><svg class="ic"><use href="#i-back"/></svg></button>
+      <button class="cbtn clear" data-a="back" aria-label="Về trang chủ"><svg class="ic"><use href="#i-back"/></svg></button>
       <div class="cx-acts">
         <button class="cx-cb ${flash ? 'on' : ''}" data-a="flash" aria-label="Flash">${mico('bolt')}</button>
         <button class="cx-cb ${facing === 'environment' ? 'on' : ''}" data-a="switch" aria-label="Đổi camera trước/sau">${mico('camSwitch')}</button>
@@ -127,7 +124,7 @@ export function openCamera() {
           <video playsinline muted autoplay></video>
           <div class="cx-guide full"></div>
           <div class="cx-count" hidden></div>
-          <div class="err" hidden><p></p><button class="btn y sm" data-a="pick2">Chọn ảnh</button></div>
+          <div class="err" hidden><p></p><button class="cx-pick" data-a="pick2">Chọn ảnh</button></div>
         </div>
       </div>
     </div>
@@ -137,8 +134,8 @@ export function openCamera() {
     </div>
     <div class="cx-row2">
       <div class="cx-side"><button class="cx-left photo" data-a="left" aria-label="Chọn ảnh từ máy"></button></div>
-      <button class="cx-shutter" data-a="shoot" aria-label="Chụp">${img('shutter', 72, 73)}</button>
-      <div class="cx-side end"><button class="cx-right" data-a="reset" aria-label="Đưa chỉnh về 0">${img('rotateLeft', 24, 24)}</button></div>
+      <button class="cx-shutter" data-a="shoot" aria-label="Chụp"><i></i></button>
+      <div class="cx-side end"><button class="cbtn clear" data-a="reset" aria-label="Đưa chỉnh về 0">${img('rotateLeft', 24, 24)}</button></div>
     </div>
     <div class="flashfx"></div>
   </div>`;
@@ -249,7 +246,7 @@ export function openCamera() {
   };
   const drawBar = () => {
     const lp = [...S.slots.slice(0, n)].reverse().find((x) => x && x.photo);
-    q('left').innerHTML = lp ? `<img src="${photoThumb(lp.photo)}" alt="">` : '<svg class="ic"><use href="#i-image"/></svg>';
+    q('left').innerHTML = lp ? `<img src="${photoThumb(lp.photo)}" alt="">` : mico('image');
     drawSlots();
     requestAnimationFrame(layoutGuide);
   };

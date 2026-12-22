@@ -1,15 +1,17 @@
 // Coong Lab · Trang chủ (chọn khung) → Chụp ảnh → Xuất (ảnh + clip hậu trường). Trang phụ /khung: tải khung lên, lấy khung mẫu
-import { TEMPLATES, CATEGORIES, inCategory, resolveTemplate, todayLabel } from './templates.js';
+import { TEMPLATES, CATEGORIES, COUNTS, inCategory, resolveTemplate, todayLabel } from './templates.js';
 import { NEUTRAL, loadFile, makePhoto, scaleTo } from './imageproc.js';
-import { renderComposite, newSlot, ensureFonts, exportBlob } from './render.js';
+import { renderComposite, newSlot, ensureFonts, exportBlob, loadSample } from './render.js';
 import { openCamera, closeCamera, COONG_SVG } from './camera.js';
 import { track } from './firebase.js';
-import { addFrame, removeFrame, loadMyFrames, myFrames } from './custom.js';
+import { addFrame, removeFrame, loadMyFrames, myFrames, setFrameCount } from './custom.js';
 import { collectClips, playPreview, encodeClip, canEncode } from './clip.js';
 
 const app = document.getElementById('app');
 const fileInput = document.getElementById('file');
 const ic = (id, cls = 'ic') => `<svg class="${cls}"><use href="#i-${id}"/></svg>`;
+// Icon từ Figma (img/cam), tô theo màu chữ
+const mico = (name, s = 24) => `<span class="mico" style="width:${s}px;height:${s}px;-webkit-mask-image:url(/img/cam/${name}.svg);mask-image:url(/img/cam/${name}.svg)"></span>`;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
 export const S = {
@@ -64,7 +66,7 @@ function tplThumb(id, ratio = '3:4') {
   if (thumbCache.has(key)) return thumbCache.get(key);
   const t = resolveTemplate(id, ratio);
   const c = document.createElement('canvas');
-  const sc = 240 / Math.max(t.w, t.h);
+  const sc = 435 / Math.max(t.w, t.h); // đủ nét cho màn hình 3x
   c.width = Math.round(t.w * sc);
   c.height = Math.round(t.h * sc);
   renderComposite(c.getContext('2d'), { ...S, tpl: id, ratio, slots: [], texts: [], preset: 'coong', intensity: 80, adj: NEUTRAL }, { scale: sc, sample: true, quality: 'thumb' });
@@ -74,6 +76,7 @@ function tplThumb(id, ratio = '3:4') {
 }
 
 // ------- điều hướng -------
+let xpWatch = null; // ResizeObserver của trang đang mở
 export function go(view) {
   if (S.view === 'camera' && view !== 'camera') closeCamera();
   S.view = view;
@@ -150,28 +153,34 @@ export function camTarget(i) {
 }
 export const getCamSlot = () => camSlot;
 
-// ======== TRANG CHỦ (Figma 644:1968): logo, tab lọc, lưới khung, nút "Dùng khung này" ========
+function startShoot() {
+  ensureSlots();
+  camTarget(Math.max(0, firstEmpty()));
+  go('camera');
+}
+
+// ======== TRANG CHỦ (Figma 653:885, 653:963) ========
 function renderHome() {
   const cats = CATEGORIES.filter((c) => c.id !== 'mine' || myFrames().length);
   if (!cats.some((c) => c.id === S.tplCat)) S.tplCat = 'all';
   const list = TEMPLATES.filter((t) => inCategory(t, S.tplCat));
   app.innerHTML = `
   <div class="screen hm">
-    <div class="hm-top"><span class="hm-logo"><svg viewBox="0 0.7 93 25.75" width="89" height="26" fill="#fff">${COONG_SVG}</svg><b>lab</b></span><button class="hm-up" data-act="frames" aria-label="Tải khung của bạn lên">${ic('share')}</button></div>
-    <div class="hm-tabs">${cats.map((c) => `<button class="hm-tab ${S.tplCat === c.id ? 'on' : ''}" data-cat="${c.id}">${c.label}</button>`).join('')}</div>
+    <div class="hm-top"><span class="hm-logo"><svg viewBox="0 0.7 93 25.75" width="89" height="26" fill="#fff">${COONG_SVG}</svg><b>lab</b></span><button class="cbtn" data-act="frames" aria-label="Tải khung của bạn lên">${mico('inbox')}</button></div>
+    <div class="hm-tabs ${myFrames().length ? 'tight' : ''}">${cats.map((c) => `<button class="hm-tab ${S.tplCat === c.id ? 'on' : ''}" data-cat="${c.id}">${c.label}</button>`).join('')}</div>
     <div class="hm-grid">
       ${list.map((t) => `<button class="hm-card ${S.tpl === t.id ? 'on' : ''}" data-tpl="${t.id}" aria-pressed="${S.tpl === t.id}" aria-label="Khung ${t.slots.length} ảnh${t.mine ? `, ${esc(t.name)}` : ''}">
         <span class="hm-pv"><img src="${tplThumb(t.id)}" alt=""></span>
       </button>`).join('')}
     </div>
-    <button class="hm-use" data-act="use">Dùng khung này</button>
+    <button class="btn lg y" data-act="use">${mico('camera')}Chụp với khung này</button>
   </div>`;
   // tab đang chọn luôn nằm trong tầm nhìn
   const tabs = app.querySelector('.hm-tabs');
   const on = tabs.querySelector('.on');
   tabs.scrollLeft = on.offsetLeft - tabs.offsetLeft - (tabs.clientWidth - on.offsetWidth) / 2;
   const grid = app.querySelector('.hm-grid');
-  const keep = (fn) => { const sc = grid.scrollTop; fn(); app.querySelector('.hm-grid').scrollTop = sc; };
+  const keep = (fn) => { const sc = grid.scrollTop; fn(); const g = app.querySelector('.hm-grid'); if (g) g.scrollTop = sc; };
   app.querySelectorAll('[data-cat]').forEach((b) => (b.onclick = () => {
     S.tplCat = b.dataset.cat;
     // khung đang chọn không có trong tab này thì chọn khung đầu tiên của tab
@@ -180,26 +189,20 @@ function renderHome() {
     renderHome();
   }));
   app.querySelectorAll('[data-tpl]').forEach((b) => (b.onclick = () => keep(() => {
+    // chạm lại vào khung của mình đang chọn: mở trang khung để xem to, xoá
+    if (S.tpl === b.dataset.tpl && tplNow().mine) { fr = { n: tplNow().slots.length, id: S.tpl, fresh: false }; go('frames'); return; }
     S.tpl = b.dataset.tpl;
     ensureSlots();
     track('template_select', { id: S.tpl });
     renderHome();
   })));
-  app.querySelector('[data-act=frames]').onclick = () => go('frames');
-  app.querySelector('[data-act=use]').onclick = () => {
-    ensureSlots();
-    camTarget(Math.max(0, firstEmpty()));
-    go('camera');
-  };
+  app.querySelector('[data-act=frames]').onclick = () => { fr = { n: 4, id: null, fresh: false }; go('frames'); };
+  app.querySelector('[data-act=use]').onclick = startShoot;
 }
 
-// ======== TRANG KHUNG CỦA BẠN (/khung): tải khung lên máy, lấy khung mẫu để thiết kế ========
-const SAMPLES = [
-  { n: 1, note: 'Giấy dọc, không cắt' },
-  { n: 2, note: 'Giấy ngang, cắt đôi thành 2 tấm 7,5 × 10 cm' },
-  { n: 4, note: 'Giấy dọc, cắt đôi thành 2 dải 5 × 15 cm' },
-  { n: 6, note: 'Giấy dọc, cắt đôi thành 2 dải 5 × 15 cm' },
-];
+// ======== TRANG KHUNG CỦA BẠN (/khung) ========
+// Figma 663:1893 (khung mẫu: tải PNG/SVG, tải khung lên) và 644:3354 (xem khung vừa tải: chụp, chọn file khác, xoá)
+let fr = { n: 4, id: null, fresh: false }; // fresh: vừa tải lên, "Chọn file khác" sẽ thay luôn khung này
 const FRAME_ERR = {
   decode: 'Không mở được ảnh này. Hãy dùng file PNG.',
   ratio: 'Khung phải đúng tỉ lệ 10 × 15 cm',
@@ -220,61 +223,86 @@ function sheet(html) {
     };
   });
 }
-const askCount = async () => {
-  hideBusy();
-  return +(await sheet(`<div class="fr-ask"><b>Khung này có mấy ảnh?</b><p>File không có ô trong suốt nên ảnh sẽ được đặt lên trên, đúng vị trí của khung mẫu.</p><div class="fr-n">${[1, 4, 6].map((n) => `<button class="btn" data-v="${n}">${n} ảnh</button>`).join('')}</div></div>`));
-};
 function renderFrames() {
-  const mine = myFrames();
+  const mine = fr.id && myFrames().find((t) => t.id === fr.id);
+  const n = mine ? mine.slots.length : fr.n;
   app.innerHTML = `
   <div class="screen fr">
-    <div class="topbar"><button class="ib clear" data-a="back" aria-label="Về trang chủ">${ic('back')}</button><div class="ttl">Khung của bạn</div></div>
-    <div class="fr-body">
-      <button class="btn y fr-up" data-a="up">${ic('share')} Tải khung lên</button>
-      <p class="fr-note">Khung chỉ lưu trong trình duyệt trên máy này, không gửi lên hệ thống. Xoá dữ liệu trình duyệt thì khung mất, nhớ giữ file gốc.</p>
-      <input type="file" accept="image/png,image/jpeg,image/webp" hidden>
-      ${mine.length ? `<div class="fr-list">${mine.map((t) => `<div class="fr-row"><span class="fr-th"><img src="${tplThumb(t.id)}" alt=""></span><span class="grow"><b>${esc(t.name)}</b><small>${t.slots.length} ảnh · ${t.size}</small></span><button class="ib clear" data-del="${t.id}" aria-label="Xoá khung ${esc(t.name)}">${ic('trash')}</button></div>`).join('')}</div>` : ''}
-      <h2>Khung mẫu để thiết kế</h2>
-      <ol class="fr-how">
-        <li>Tải khung mẫu: PNG cho Canva, Photoshop; SVG cho Figma, Illustrator.</li>
-        <li>Trang trí phần nền, giữ các ô ảnh trong suốt.</li>
-        <li>Xuất PNG nền trong suốt, đúng 1200 × 1800 px (khung 2 ảnh: 1800 × 1200 px).</li>
-        <li>Gửi vào điện thoại dạng file, đừng gửi dạng ảnh qua Zalo hay Messenger vì sẽ mất nền trong suốt. Rồi bấm Tải khung lên.</li>
-      </ol>
-      <div class="fr-list">${SAMPLES.map(({ n, note }) => `<div class="fr-row"><span class="fr-th fr-chk"><img src="/khung-mau/coonglab-${n}-anh.png" alt=""></span><span class="grow"><b>${n} ảnh</b><small>${note}</small><span class="fr-dl"><a class="btn sm" href="/khung-mau/coonglab-${n}-anh.png" download>PNG</a><a class="btn sm" href="/khung-mau/coonglab-${n}-anh.svg" download>SVG</a></span></span></div>`).join('')}</div>
+    <div class="fr-top"><button class="cbtn clear" data-a="back" aria-label="Về trang chủ"><svg class="ic"><use href="#i-back"/></svg></button><b>Khung của bạn</b><button class="cbtn" data-a="del" aria-label="Xoá khung" ${mine ? '' : 'hidden'}>${mico('trash')}</button></div>
+    <div class="fr-tabs">${COUNTS.map((k) => `<button class="hm-tab ${k === n ? 'on' : ''}" data-n="${k}">${k} ảnh</button>`).join('')}</div>
+    <div class="fr-main"><div class="fr-box"><canvas></canvas></div></div>
+    <div class="fr-act">
+      ${mine
+    ? `<button class="btn lg" data-a="up">${mico('inbox')}Chọn file khác</button><button class="btn lg y" data-a="use">${mico('camera')}Chụp với khung này</button>`
+    : `<div class="fr-two"><a class="btn lg" href="/khung-mau/coonglab-${n}-anh.png" download>${mico('download')}Mẫu PNG</a><a class="btn lg" href="/khung-mau/coonglab-${n}-anh.svg" download>${mico('download')}Mẫu SVG</a></div><button class="btn lg y" data-a="up">${mico('inbox')}Tải khung lên</button>`}
     </div>
+    <input type="file" accept="image/png,image/jpeg,image/webp" hidden>
   </div>`;
-  app.querySelector('[data-a=back]').onclick = () => go('home');
+  const q = (s) => app.querySelector(`[data-a=${s}]`);
+  // khung xem to: khung mẫu với ô xám, hoặc khung của khách ghép ảnh mẫu
+  const t = mine || resolveTemplate(`basic-${n}`);
+  const box = app.querySelector('.fr-box'), cv = box.querySelector('canvas');
+  const draw = () => {
+    const w0 = box.clientWidth - 62, h0 = box.clientHeight - 64;
+    const k = Math.min(w0 / t.w, h0 / t.h);
+    if (k <= 0) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    cv.style.width = t.w * k + 'px'; cv.style.height = t.h * k + 'px';
+    cv.width = Math.round(t.w * k * dpr); cv.height = Math.round(t.h * k * dpr);
+    const ctx = cv.getContext('2d'), sc = cv.width / t.w;
+    renderComposite(ctx, { ...S, tpl: t.id, slots: [], texts: [] }, { scale: sc, sample: true, quality: 'preview' });
+    if (!mine) { ctx.fillStyle = '#8d8d8d'; t.slots.forEach((r) => ctx.fillRect(r.x * sc, r.y * sc, r.w * sc, r.h * sc)); }
+  };
+  if (xpWatch) xpWatch.disconnect();
+  xpWatch = new ResizeObserver(draw);
+  xpWatch.observe(box);
+  draw();
+
+  q('back').onclick = () => { if (mine) S.tplCat = 'mine'; go('home'); };
+  app.querySelectorAll('[data-n]').forEach((b) => (b.onclick = async () => {
+    const k = +b.dataset.n;
+    if (k === n) return;
+    // khung không có ô trong suốt: tab đổi số ảnh; còn lại tab mở khung mẫu tương ứng
+    let changed = false;
+    if (mine) { try { changed = await setFrameCount(mine.id, k); } catch (e) { /* mở khung mẫu */ } }
+    if (changed) { thumbCache.clear(); ensureSlots(); } else fr = { n: k, id: null, fresh: false };
+    renderFrames();
+  }));
   const inp = app.querySelector('.fr input');
-  app.querySelector('[data-a=up]').onclick = () => { inp.value = ''; inp.click(); };
+  q('up').onclick = () => { inp.value = ''; inp.click(); };
   inp.onchange = async () => {
     const f = inp.files[0];
     if (!f) return;
     showBusy('Đang đọc khung…');
     try {
-      S.tpl = await addFrame(f, askCount);
+      const old = fr.fresh ? fr.id : null;
+      const id = await addFrame(f, n);
+      if (old) await removeFrame(old).catch(() => {});
       hideBusy();
-      ensureSlots();
+      S.tpl = id;
       S.tplCat = 'mine';
+      ensureSlots();
+      fr = { n: nSlots(), id, fresh: true };
       track('frame_upload', { slots: nSlots() });
-      go('home');
+      renderFrames();
     } catch (e) {
       hideBusy();
-      if (e.message !== 'cancel') toast(FRAME_ERR[e.message] || 'Không thêm được khung này');
+      toast(FRAME_ERR[e.message] || 'Không thêm được khung này');
     }
   };
-  app.querySelectorAll('[data-del]').forEach((b) => (b.onclick = async () => {
-    const id = b.dataset.del;
-    const v = await sheet(`<div class="fr-ask"><b>Xoá khung này khỏi máy?</b><div class="fr-n"><button class="btn" data-v="">Giữ lại</button><button class="btn y" data-v="1">Xoá</button></div></div>`);
+  if (!mine) return;
+  q('use').onclick = () => { S.tpl = mine.id; startShoot(); };
+  q('del').onclick = async () => {
+    const v = await sheet('<div class="fr-ask"><b>Xoá khung này khỏi máy?</b><div class="fr-n"><button class="btn" data-v="">Giữ lại</button><button class="btn y" data-v="1">Xoá</button></div></div>');
     if (!v) return;
-    try { await removeFrame(id); } catch (e) { toast('Chưa xoá được, thử lại nhé'); return; }
-    if (S.tpl === id) { S.tpl = 'basic-4'; ensureSlots(); }
+    try { await removeFrame(mine.id); } catch (e) { toast('Chưa xoá được, thử lại nhé'); return; }
+    if (S.tpl === mine.id) { S.tpl = 'basic-4'; ensureSlots(); }
+    fr = { n: COUNTS.includes(n) ? n : 4, id: null, fresh: false };
     renderFrames();
-  }));
+  };
 }
 
 // ======== TRANG XUẤT (Figma 662:1520): xem to một thứ, dải chọn gồm ảnh ghép, clip hậu trường, từng ảnh lẻ ========
-const mico = (name, s = 22) => `<span class="mico" style="width:${s}px;height:${s}px;-webkit-mask-image:url(/img/cam/${name}.svg);mask-image:url(/img/cam/${name}.svg)"></span>`;
 const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const canShareFile = (f) => !!(navigator.canShare && navigator.canShare({ files: [f] }));
 
@@ -320,7 +348,6 @@ function clipFor(clips) {
 }
 
 let stopPreview = null;
-let xpWatch = null;
 function renderExport() {
   if (stopPreview) { stopPreview(); stopPreview = null; }
   if (xpWatch) { xpWatch.disconnect(); xpWatch = null; }
@@ -342,31 +369,34 @@ function renderExport() {
 
   app.innerHTML = `
   <div class="screen xp">
-    <div class="xp-top"><span class="hm-logo"><svg viewBox="0 0.7 93 25.75" width="89" height="26" fill="#fff">${COONG_SVG}</svg><b>lab</b></span><button class="xp-x" data-a="close" aria-label="Đóng">${mico('times', 24)}</button></div>
+    <div class="xp-top"><span class="hm-logo"><svg viewBox="0 0.7 93 25.75" width="89" height="26" fill="#fff">${COONG_SVG}</svg><b>lab</b></span><button class="cbtn clear" data-a="close" aria-label="Đóng">${mico('times')}</button></div>
     <div class="xp-main">
       <div class="xp-view"><canvas></canvas></div>
       <div class="xp-strip">${items.map((it, k) => `<button class="xp-it k-${it.kind}" data-k="${k}" aria-label="${it.label}">${it.kind === 'sheet' ? `<img src="${small.toDataURL('image/jpeg', 0.85)}" alt="">` : `<img src="${thumbSrc(it.kind === 'clip' ? clipSlot : it.i)}" alt="">${it.kind === 'clip' ? `<i>${mico('play', 12)}</i>` : ''}`}</button>`).join('')}</div>
     </div>
-    <div class="xp-act"><button class="btn" data-a="save">${mico('download')}<span></span></button><button class="btn y" data-a="share">${ic('share')}<span>Chia sẻ</span></button></div>
+    <div class="xp-act"><button class="btn lg" data-a="save">${mico('download')}<span></span></button><button class="btn lg y" data-a="share">${mico('share')}<span>Chia sẻ</span></button></div>
   </div>`;
   const q = (s) => app.querySelector(`[data-a=${s}]`);
   const view = app.querySelector('.xp-view');
 
   // ----- xem trước thứ đang chọn -----
-  const ratioOf = () => {
-    if (cur.kind === 'sheet') return t.w / t.h;
-    if (cur.kind === 'clip') return t.slots[clipSlot].w / t.slots[clipSlot].h;
-    const f = slots[cur.i].photo.full;
+  const ratioOf = (it) => {
+    if (it.kind === 'sheet') return t.w / t.h;
+    if (it.kind === 'clip') return t.slots[clipSlot].w / t.slots[clipSlot].h;
+    const f = slots[it.i].photo.full;
     return f.width / f.height;
   };
+  const main = app.querySelector('.xp-main');
   const fit = () => {
     const cv = view.querySelector('canvas');
-    const a = ratioOf();
-    let w = view.clientWidth, h = w / a;
-    if (h > view.clientHeight) { h = view.clientHeight; w = h * a; }
-    if (w <= 0 || h <= 0) return;
-    cv.style.width = Math.floor(w) + 'px';
-    cv.style.height = Math.floor(h) + 'px';
+    const W = main.clientWidth - 32, H = main.clientHeight - 32 - 24 - 52;
+    if (!cv || W <= 0 || H <= 0) return;
+    const hOf = (it) => Math.min(H, W / ratioOf(it));
+    // chiều cao theo thứ cao nhất để dải chọn đứng yên khi đổi
+    view.style.height = Math.max(...items.map(hOf)) + 'px';
+    const h = hOf(cur), w = h * ratioOf(cur);
+    cv.style.width = w + 'px';
+    cv.style.height = h + 'px';
     if (cur.kind === 'clip') return; // playPreview tự vẽ
     const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
     cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
@@ -398,7 +428,7 @@ function renderExport() {
   };
   app.querySelectorAll('.xp-it').forEach((b) => (b.onclick = () => select(items[+b.dataset.k])));
   xpWatch = new ResizeObserver(fit);
-  xpWatch.observe(view);
+  xpWatch.observe(main);
   select(cur);
   ensureFonts().then(() => { if (view.isConnected && cur.kind === 'sheet') fit(); });
   if (items.some((it) => it.kind === 'clip')) setTimeout(() => { if (view.isConnected) clipFor(clips); }, 600);
@@ -450,6 +480,6 @@ ensureSlots();
 render();
 const refresh = () => { if (S.view === 'home' || S.view === 'frames') render(); };
 loadMyFrames().then(() => { if (myFrames().length) refresh(); });
-ensureFonts().then(() => { thumbCache.clear(); refresh(); });
+loadSample().then(() => { thumbCache.clear(); refresh(); });
 // dùng cho camera.js
 export { makePhoto, scaleTo, newSlot, hasPhotos };

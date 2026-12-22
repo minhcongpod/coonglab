@@ -38,7 +38,7 @@ function loadImg(blob) {
 function toTemplate(rec, img) {
   const draw = (ctx, W, H) => ctx.drawImage(img, 0, 0, W, H);
   return {
-    id: rec.id, name: rec.name, cat: 'mine', mine: true,
+    id: rec.id, name: rec.name, cat: 'mine', mine: true, solid: !rec.over, // solid: không có ô trong suốt, vị trí ảnh theo khung mẫu
     size: rec.w > rec.h ? '15 × 10 cm' : '10 × 15 cm',
     w: rec.w, h: rec.h, slots: rec.slots,
     bg(ctx, W, H) { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); if (!rec.over) draw(ctx, W, H); },
@@ -132,9 +132,9 @@ function findSlots(cv) {
   return rows.flatMap((r) => r.sort((a, b) => a.x - b.x)).slice(0, 8);
 }
 
-// Mã lỗi: decode (không mở được), ratio (sai tỉ lệ 10×15), empty (ảnh trong suốt hoàn toàn), cancel, store (máy không cho lưu)
-// askCount: khung không có ô trong suốt thì hỏi người dùng khung có mấy ảnh
-export async function addFrame(file, askCount) {
+// Mã lỗi: decode (không mở được), ratio (sai tỉ lệ 10×15), empty (ảnh trong suốt hoàn toàn), store (máy không cho lưu)
+// n: số ảnh dùng khi khung không có ô trong suốt (theo tab đang chọn)
+export async function addFrame(file, n) {
   const img = await loadImg(file);
   const iw = img.naturalWidth, ih = img.naturalHeight;
   const land = iw > ih;
@@ -145,9 +145,7 @@ export async function addFrame(file, askCount) {
   let slots = findSlots(cv);
   const over = !!slots;
   if (!slots) {
-    const n = land ? 2 : await askCount();
-    if (!n) throw new Error('cancel');
-    slots = layoutSlots(n).slots;
+    slots = layoutSlots(land ? 2 : n === 2 ? 4 : n).slots;
   }
   const type = over ? 'image/png' : 'image/jpeg';
   const blob = await new Promise((ok) => cv.toBlob(ok, type, 0.93));
@@ -160,4 +158,17 @@ export async function addFrame(file, askCount) {
   try { navigator.storage?.persist?.(); } catch (e) { /* không bắt buộc */ }
   TEMPLATES.unshift(toTemplate(rec, cv));
   return rec.id;
+}
+
+// Đổi số ảnh của khung không có ô trong suốt (chỉ giữa các bố cục cùng chiều giấy)
+export async function setFrameCount(id, n) {
+  const i = TEMPLATES.findIndex((t) => t.id === id);
+  const t = TEMPLATES[i];
+  const L = layoutSlots(n);
+  if (!t || !t.solid || L.w !== t.w || L.h !== t.h) return false;
+  const rec = await run('readonly', (st) => st.get(id));
+  rec.slots = L.slots;
+  await run('readwrite', (st) => st.put(rec));
+  t.slots = L.slots;
+  return true;
 }
