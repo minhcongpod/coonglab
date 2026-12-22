@@ -46,7 +46,12 @@ Thêm khung mới: thêm một phần tử vào `TEMPLATES` trong `templates.js`
 
 1. **Trang chủ** (`renderHome`, Figma `653:885`, `653:963`): logo, nút tròn tải khung, tab Tất cả / Của tôi (chỉ khi máy có khung tự tải) / 1 / 2 / 4 / 6 ảnh, lưới thẻ chỉ có hình khung với ô ảnh xám, thẻ đang chọn viền vàng, nút **Chụp với khung này**. Chạm lại vào khung của mình đang chọn thì mở trang khung để xem to hoặc xoá.
 2. **Chụp ảnh** (`camera.js`): xem mục 4b. Nút Back đưa về trang chủ, giữ ảnh đã chụp.
-3. **Xuất** (`renderExport` trong `main.js`, thiết kế Figma `662:1520`): xem to một thứ, dải chọn 52px bên dưới gồm ảnh ghép, clip hậu trường (nếu có) và từng ảnh lẻ; Lưu / Chia sẻ áp dụng cho thứ đang chọn. Chạm một ô trên ảnh ghép thì xem ảnh lẻ đó. Nút quay lại hỏi **Chụp lại** (về camera, giữ ảnh) hoặc **Chụp bộ mới** (xoá ảnh, về trang chủ). Clip được ghép sẵn khi mở trang (`clipFor`). iPhone đòi thao tác chạm mới cho mở bảng chia sẻ, nên nếu tạo file lâu quá thì hiện thêm nút xác nhận (`nativeShare`).
+3. **Xuất** (`renderExport` trong `main.js`, chữ ở `words.js`; Figma `673:7760`): xem to một thứ, dải chọn 52px gồm ảnh ghép, clip hậu trường (nếu có) và từng ảnh lẻ.
+   - Nút quay lại: về thẳng màn chụp để chụp lại (đang mở bảng khung/chữ thì bỏ thay đổi, đóng bảng). Nút **+**: hỏi xoá rồi về trang chủ chọn khung, chụp bộ mới. Nút **✓**: giữ thay đổi.
+   - **Đổi khung**: các khung cùng số ảnh (khung có sẵn trước, khung của khách sau) và nút tải khung lên; khung tải lên khác số ảnh thì không nhận.
+   - **Chữ** (`S.texts`: text, font, color, x, y, size theo tỉ lệ khung): kéo để dời, kéo góc hoặc chụm 2 ngón để đổi cỡ, chạm lại để sửa chữ, × để xoá. 6 font Google có tiếng Việt (`FONTS` trong `render.js`), 9 màu. Chữ chưa bị dời thì tự nằm ở khoảng trống dưới ảnh, đổi khung thì tự đặt lại.
+   - **In** (`printFile`): hộp in của máy, giấy 10 × 15 không lề. App ghim trên iPhone mở bảng chia sẻ, chọn In. Chưa có in tại quầy.
+   - **Lưu**: iPhone mở bảng chia sẻ (có Lưu hình ảnh và gửi đi), máy khác tải file. iPhone đòi thao tác chạm mới cho mở bảng này, nên tạo file lâu quá thì hiện thêm nút xác nhận (`nativeShare`).
 - Ảnh ghép không áp thêm preset màu (`S.preset = 'none'`); màu và làm đẹp đã chỉnh trên camera.
 - **Clip hậu trường** (`clip.js`, `mp4.js`): giữ ~2 giây trước mỗi lần chụp, ghép theo thứ tự ô thành MP4. Chi tiết ở mục "Cập nhật 22/12/2026". Ảnh chọn từ máy không có clip.
 - `tools/smoke.py` và phần editor cũ (`renderEditor`, các panel) đã bỏ khỏi `main.js`; `imageproc.js`/`render.js` vẫn dùng để ghép ảnh và xuất.
@@ -110,4 +115,3 @@ Camera chỉ chạy trên https hoặc localhost.
 - **Màn chưa cấp quyền** (Figma 655:1491): nút "Vào cài đặt" xin lại quyền, nếu vẫn bị chặn thì hiện 3 bước hướng dẫn. Web không tự mở được Cài đặt của máy.
 - **Clip hậu trường**: `clip.js` H264Ring nén H.264 bằng WebCodecs ngay khi chụp, mỗi khung camera (30/giây) là một khung clip, 720px cạnh ngắn; `mp4.js` ghép file, không nén lại. Máy không có WebCodecs dùng cách cũ (JPEG + MediaRecorder, tối đa 20/giây).
 - **Làm đẹp** chỉ vẽ khi camera có khung mới.
-- **Màn Xuất** (Figma 662:1520): nút quay lại bên trái, logo bên phải, icon chia sẻ mới.

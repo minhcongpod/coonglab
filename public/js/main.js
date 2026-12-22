@@ -2,7 +2,8 @@
 import { canvasDpr, isIOS, STANDALONE } from './fit.js';
 import { TEMPLATES, CATEGORIES, COUNTS, inCategory, resolveTemplate, todayLabel } from './templates.js';
 import { NEUTRAL, loadFile, makePhoto, scaleTo } from './imageproc.js';
-import { renderComposite, newSlot, ensureFonts, exportBlob, loadSample } from './render.js';
+import { renderComposite, newSlot, ensureFonts, exportBlob, loadSample, drawText, FONTS } from './render.js';
+import { COLORS, askText, wordLayer, place, shrink, boxOf } from './words.js';
 import { openCamera, closeCamera, COONG_SVG } from './camera.js';
 import { track } from './firebase.js';
 import { addFrame, removeFrame, loadMyFrames, myFrames, setFrameCount } from './custom.js';
@@ -14,6 +15,7 @@ document.addEventListener('touchstart', () => {}, { passive: true }); // iPhone 
 const ic = (id, cls = 'ic') => `<svg class="${cls}"><use href="#i-${id}"/></svg>`;
 // Icon từ Figma (img/cam), tô theo màu chữ
 const mico = (name, s = 24) => `<span class="mico" style="width:${s}px;height:${s}px;-webkit-mask-image:url(/img/cam/${name}.svg);mask-image:url(/img/cam/${name}.svg)"></span>`;
+const clamp01 = (v) => Math.max(0.05, Math.min(0.95, v));
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
 export const S = {
@@ -331,10 +333,19 @@ async function saveFile(file) {
   toast('Đã lưu');
   return true;
 }
-async function shareFile(file, text) {
-  if (canShareFile(file)) return nativeShare({ files: [file], title: 'Coong Lab', text });
-  toast('Trình duyệt này chưa hỗ trợ chia sẻ, hãy dùng nút Lưu');
-  return false;
+// In: mở hộp in của máy, giấy 10 × 15 không lề. App ghim trên iPhone không có hộp in nên mở bảng chia sẻ (có mục In).
+async function printFile(file, land) {
+  if (isIOS && STANDALONE && canShareFile(file)) return nativeShare({ files: [file] });
+  document.getElementById('print')?.remove();
+  const d = document.createElement('div');
+  d.id = 'print';
+  const url = URL.createObjectURL(file);
+  d.innerHTML = `<style>@page{size:${land ? '150mm 100mm' : '100mm 150mm'};margin:0}</style><img src="${url}" alt="">`;
+  document.body.appendChild(d);
+  await d.querySelector('img').decode().catch(() => {});
+  print();
+  setTimeout(() => { d.remove(); URL.revokeObjectURL(url); }, 60000);
+  return true;
 }
 
 // Clip được quay sẵn ở nền ngay khi mở trang (mất đúng bằng độ dài clip) để lúc bấm Lưu không phải chờ
@@ -349,68 +360,96 @@ function clipFor(clips) {
 }
 
 let stopPreview = null;
+// Figma 673:7760. mode: '' (xem) | 'frame' (đổi khung) | 'text' (chữ)
 function renderExport() {
   if (stopPreview) { stopPreview(); stopPreview = null; }
   if (xpWatch) { xpWatch.disconnect(); xpWatch = null; }
   if (!hasPhotos()) { go('home'); return; }
-  const t = tplNow();
-  const slots = S.slots.slice(0, t.slots.length);
+  let t = tplNow();
+  const n = t.slots.length;
+  const slots = S.slots.slice(0, n);
   const clips = collectClips(slots);
   const clipSlot = slots.findIndex((s) => s && s.clip && s.clip === clips[0]);
+  const clipRatio = clips[0] && clips[0].w ? clips[0].w / clips[0].h : clipSlot >= 0 ? t.slots[clipSlot].w / t.slots[clipSlot].h : 1;
   const items = [{ kind: 'sheet', label: 'Ảnh ghép' }];
   if (clips.length && canEncode(clips)) items.push({ kind: 'clip', label: 'Clip hậu trường' });
   slots.forEach((s, i) => { if (s && s.photo) items.push({ kind: 'one', i, label: `Ảnh ${i + 1}` }); });
   let cur = items[0];
+  let mode = '', sel = -1, undo = null;
 
-  const small = document.createElement('canvas');
-  const ks = 120 / Math.max(t.w, t.h);
-  small.width = Math.round(t.w * ks); small.height = Math.round(t.h * ks);
-  renderComposite(small.getContext('2d'), { ...S, selText: -1 }, { scale: ks, quality: 'thumb' });
+  // ảnh ghép thu nhỏ theo một khung (dải chọn, danh sách khung)
+  const mini = (id, px, texts = S.texts) => {
+    const tp = resolveTemplate(id), c = document.createElement('canvas'), k = px / Math.max(tp.w, tp.h);
+    c.width = Math.round(tp.w * k); c.height = Math.round(tp.h * k);
+    renderComposite(c.getContext('2d'), { ...S, tpl: id, texts, selText: -1 }, { scale: k, quality: 'thumb' });
+    return c.toDataURL('image/jpeg', 0.85);
+  };
   const thumbSrc = (i) => slots[i].photo.thumb.toDataURL('image/jpeg', 0.8);
 
   app.innerHTML = `
   <div class="screen xp">
-    <div class="xp-top"><button class="cbtn clear" data-a="close" aria-label="Quay lại"><svg class="ic"><use href="#i-back"/></svg></button><span class="hm-logo"><svg viewBox="0 0.7 93 25.75" width="89" height="26" fill="#fff">${COONG_SVG}</svg><b>lab</b></span></div>
+    <div class="xp-top"><button class="cbtn clear" data-a="back" aria-label="Quay lại"><svg class="ic"><use href="#i-back"/></svg></button><span class="hm-logo"><svg viewBox="0 0.7 93 25.75" width="89" height="26" fill="#fff">${COONG_SVG}</svg><b>lab</b></span><button class="cbtn y xp-new" data-a="new" aria-label="Chọn khung và chụp bộ mới">${mico('plus')}</button><button class="cbtn y xp-ok" data-a="ok" aria-label="Xong">${mico('check')}</button></div>
     <div class="xp-main">
       <div class="xp-view"><canvas></canvas></div>
-      <div class="xp-strip">${items.map((it, k) => `<button class="xp-it k-${it.kind}" data-k="${k}" aria-label="${it.label}">${it.kind === 'sheet' ? `<img src="${small.toDataURL('image/jpeg', 0.85)}" alt="">` : `<img src="${thumbSrc(it.kind === 'clip' ? clipSlot : it.i)}" alt="">${it.kind === 'clip' ? `<i>${mico('play', 12)}</i>` : ''}`}</button>`).join('')}</div>
+      <div class="xp-strip">${items.map((it, k) => `<button class="xp-it k-${it.kind}" data-k="${k}" aria-label="${it.label}">${it.kind === 'sheet' ? `<img src="${mini(S.tpl, 120)}" alt="">` : `<img src="${thumbSrc(it.kind === 'clip' ? clipSlot : it.i)}" alt="">${it.kind === 'clip' ? `<i>${mico('play', 12)}</i>` : ''}`}</button>`).join('')}</div>
     </div>
-    <div class="xp-act"><button class="btn lg" data-a="save">${mico('download')}<span></span></button><button class="btn lg y" data-a="share">${mico('share')}<span>Chia sẻ</span></button></div>
+    <div class="xp-act"><button class="rbtn" data-a="frame" aria-label="Đổi khung">${mico('frame')}</button><button class="rbtn" data-a="text" aria-label="Thêm chữ">${mico('text')}</button><button class="rbtn" data-a="print" aria-label="In ảnh">${mico('print')}</button><button class="btn lg y" data-a="save"><span></span></button></div>
+    <div class="xp-panel p-frame"><div class="xp-frames"></div><input type="file" accept="image/png,image/jpeg,image/webp" hidden></div>
+    <div class="xp-panel p-text"><div class="xp-colors"></div><div class="xp-fonts"></div></div>
   </div>`;
   const q = (s) => app.querySelector(`[data-a=${s}]`);
-  const view = app.querySelector('.xp-view');
+  const scr = app.querySelector('.xp'), view = app.querySelector('.xp-view'), main = app.querySelector('.xp-main');
 
   // ----- xem trước thứ đang chọn -----
   const ratioOf = (it) => {
     if (it.kind === 'sheet') return t.w / t.h;
-    if (it.kind === 'clip') return t.slots[clipSlot].w / t.slots[clipSlot].h;
+    if (it.kind === 'clip') return clipRatio;
     const f = slots[it.i].photo.full;
     return f.width / f.height;
   };
-  const main = app.querySelector('.xp-main');
+  const base = document.createElement('canvas'); // ảnh ghép chưa có chữ, để kéo chữ cho mượt
+  const paint = () => {
+    const cv = view.firstElementChild;
+    if (cur.kind !== 'sheet' || !cv || !base.width) return;
+    const ctx = cv.getContext('2d'), k = cv.width / t.w;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(base, 0, 0);
+    ctx.setTransform(k, 0, 0, k, 0, 0);
+    S.texts.forEach((x) => drawText(ctx, x, t));
+  };
+  let words = null;
   const fit = () => {
     const cv = view.firstElementChild;
     // xoay ngang: dải chọn nằm dọc bên cạnh hình
     const side = getComputedStyle(main).flexDirection === 'row';
-    const W = main.clientWidth - 32 - (side ? 52 + 16 : 0), H = main.clientHeight - 32 - (side ? 0 : 24 + 52);
+    const W = main.clientWidth - 32 - (side && !mode ? 52 + 16 : 0), H = main.clientHeight - 32 - (side || mode ? 0 : 24 + 52);
     if (!cv || W <= 0 || H <= 0) return;
     const hOf = (it) => Math.min(H, W / ratioOf(it));
     // chiều cao theo thứ cao nhất để dải chọn đứng yên khi đổi
-    view.style.height = Math.max(...items.map(hOf)) + 'px';
+    view.style.height = (mode ? hOf(cur) : Math.max(...items.map(hOf))) + 'px';
     const h = hOf(cur), w = h * ratioOf(cur);
     cv.style.width = w + 'px';
     cv.style.height = h + 'px';
     if (cur.kind === 'clip') return; // playPreview tự vẽ
     const dpr = canvasDpr();
     cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
-    const ctx = cv.getContext('2d');
-    if (cur.kind === 'sheet') renderComposite(ctx, { ...S, selText: -1 }, { scale: cv.width / t.w, quality: 'preview' });
-    else { ctx.imageSmoothingQuality = 'high'; ctx.drawImage(slots[cur.i].photo.preview, 0, 0, cv.width, cv.height); }
+    if (cur.kind === 'sheet') {
+      base.width = cv.width; base.height = cv.height;
+      renderComposite(base.getContext('2d'), { ...S, texts: [], selText: -1 }, { scale: cv.width / t.w, quality: 'preview' });
+      paint();
+      const ly = view.querySelector('.tx-layer');
+      ly.style.width = w + 'px'; ly.style.height = h + 'px';
+      words.draw();
+    } else {
+      const ctx = cv.getContext('2d');
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(slots[cur.i].photo.preview, 0, 0, cv.width, cv.height);
+    }
   };
   const select = (it) => {
     cur = it;
     if (stopPreview) { stopPreview(); stopPreview = null; }
-    view.innerHTML = `<canvas class="k-${it.kind}"></canvas>`;
+    view.innerHTML = `<canvas class="k-${it.kind}"></canvas>${it.kind === 'sheet' ? '<div class="tx-layer"></div>' : ''}`;
     const cv = view.querySelector('canvas');
     app.querySelectorAll('.xp-it').forEach((b) => {
       const on = items[+b.dataset.k] === it;
@@ -418,29 +457,160 @@ function renderExport() {
       b.setAttribute('aria-pressed', on);
       if (on) { const st = b.parentNode; const l = b.offsetLeft - st.offsetLeft; if (l < st.scrollLeft || l + b.offsetWidth > st.scrollLeft + st.clientWidth) st.scrollLeft = l - 16; }
     });
-    q('save').querySelector('span:last-child').textContent = it.kind === 'clip' ? 'Lưu clip' : 'Lưu ảnh';
+    q('save').firstElementChild.textContent = it.kind === 'clip' ? 'Lưu clip' : 'Lưu ảnh';
+    if (it.kind === 'sheet') {
+      words = wordLayer(view.querySelector('.tx-layer'), {
+        texts: () => S.texts, tpl: () => t, sel: () => sel, editing: () => mode === 'text',
+        icons: { x: mico('times', 14), scale: mico('scale', 18) },
+        select: (i) => { sel = i; words.draw(); drawTextPanel(); },
+        change: paint,
+        edit: (i) => editText(i),
+        open: (i) => { sel = i; setMode('text'); },
+        remove: (i) => { S.texts.splice(i, 1); sel = S.texts.length - 1; if (sel < 0) leave(true); else { words.draw(); paint(); drawTextPanel(); } },
+      });
+      cv.onclick = (e) => { // chạm vào một ô để xem ảnh lẻ đó
+        if (mode) return;
+        const r = cv.getBoundingClientRect();
+        const x = (e.clientX - r.left) / r.width * t.w, y = (e.clientY - r.top) / r.height * t.h;
+        const i = t.slots.findIndex((s) => x >= s.x && x <= s.x + s.w && y >= s.y && y <= s.y + s.h);
+        const one = items.find((k) => k.kind === 'one' && k.i === i);
+        if (one) select(one);
+      };
+    }
     fit();
     if (it.kind === 'clip') stopPreview = playPreview(view, clips);
-    if (it.kind === 'sheet') cv.onclick = (e) => { // chạm vào một ô để xem ảnh lẻ đó
-      const r = cv.getBoundingClientRect();
-      const x = (e.clientX - r.left) / r.width * t.w, y = (e.clientY - r.top) / r.height * t.h;
-      const i = t.slots.findIndex((s) => x >= s.x && x <= s.x + s.w && y >= s.y && y <= s.y + s.h);
-      const one = items.find((k) => k.kind === 'one' && k.i === i);
-      if (one) select(one);
+  };
+
+  // ----- đổi khung, chữ: mở / đóng bảng bên dưới -----
+  const snapshot = () => ({ tpl: S.tpl, texts: S.texts.map((x) => ({ ...x })) });
+  const setMode = (m, before = snapshot()) => {
+    undo = before;
+    mode = m;
+    if (cur.kind !== 'sheet') select(items[0]);
+    scr.classList.toggle('m-frame', m === 'frame');
+    scr.classList.toggle('m-text', m === 'text');
+    if (m === 'frame') drawFrames();
+    if (m === 'text') drawTextPanel(true);
+    fit();
+  };
+  const leave = (keep) => { // keep: nút ✓ giữ thay đổi, nút quay lại thì trả về như trước
+    if (!keep) { S.tpl = undo.tpl; S.texts = undo.texts; t = tplNow(); }
+    mode = ''; sel = -1; undo = null;
+    scr.classList.remove('m-frame', 'm-text');
+    app.querySelector('.xp-it.k-sheet img').src = mini(S.tpl, 120);
+    fit();
+  };
+
+  // ----- bảng khung: các khung cùng số ảnh, thêm nút tải khung lên -----
+  const useFrame = (id) => {
+    S.tpl = id;
+    t = tplNow();
+    S.texts.forEach((x) => { if (!x.moved) place(x, t); });
+    drawFrames();
+    fit();
+    track('export_frame', { id: t.mine ? 'mine' : id });
+  };
+  const drawFrames = () => {
+    const row = app.querySelector('.xp-frames'), sc = row.scrollLeft;
+    const list = TEMPLATES.filter((x) => x.slots.length === n).sort((a, b) => (a.mine ? 1 : 0) - (b.mine ? 1 : 0));
+    row.innerHTML = list.map((x) => `<button class="xp-fr ${x.id === S.tpl ? 'on' : ''}" data-id="${x.id}" aria-pressed="${x.id === S.tpl}" aria-label="${x.mine ? esc(x.name) : 'Khung trắng'}"><img src="${mini(x.id, 160, [])}" alt="" style="${x.w > x.h ? 'width' : 'height'}:49px"></button>`).join('')
+      + `<button class="xp-fr up" data-up aria-label="Tải khung lên">${mico('inbox')}</button>`;
+    row.scrollLeft = sc;
+    row.querySelectorAll('[data-id]').forEach((b) => (b.onclick = () => { if (b.dataset.id !== S.tpl) useFrame(b.dataset.id); }));
+    const inp = app.querySelector('.p-frame input');
+    row.querySelector('[data-up]').onclick = () => { inp.value = ''; inp.click(); };
+    inp.onchange = async () => {
+      const f = inp.files[0];
+      if (!f) return;
+      showBusy('Đang đọc khung…');
+      try {
+        const id = await addFrame(f, n), k = resolveTemplate(id).slots.length;
+        thumbCache.clear();
+        if (k !== n) { await removeFrame(id).catch(() => {}); toast(`Khung này có ${k} ảnh, cần khung ${n} ảnh`); } else useFrame(id);
+      } catch (e) { toast(FRAME_ERR[e.message] || 'Không thêm được khung này'); } finally { hideBusy(); }
     };
   };
+
+  // ----- bảng chữ: màu và font -----
+  const drawTextPanel = (show) => {
+    const x = S.texts[sel];
+    if (!x) return;
+    const cs = app.querySelector('.xp-colors'), fs = app.querySelector('.xp-fonts');
+    cs.innerHTML = COLORS.map((c) => `<button class="${c === x.color ? 'on' : ''}" data-c="${c}" style="background:${c}" aria-label="Màu ${c}"></button>`).join('');
+    if (!fs.children.length) fs.innerHTML = Object.entries(FONTS).map(([k, f]) => `<button data-f="${k}" style="font-family:${f.css.replace(/"/g, "'")};font-weight:${f.weight}">Coong</button>`).join('');
+    cs.querySelectorAll('button').forEach((b) => (b.onclick = () => { x.color = b.dataset.c; drawTextPanel(); paint(); }));
+    fs.querySelectorAll('button').forEach((b) => {
+      const on = b.dataset.f === x.font;
+      b.classList.toggle('on', on);
+      if (on && show) fs.scrollLeft = b.offsetLeft - fs.offsetLeft - 60;
+      b.onclick = async () => {
+        x.font = b.dataset.f;
+        drawTextPanel();
+        await ensureFonts([x]);
+        shrink(x, t); words.move(); paint();
+      };
+    });
+  };
+  const lightAt = (x) => { // nền chỗ đặt chữ sáng hay tối
+    const k = base.width / t.w, b = boxOf(x, t);
+    try {
+      const d = base.getContext('2d').getImageData(Math.max(0, b.x * k), Math.max(0, b.y * k), Math.max(1, b.w * k), Math.max(1, b.h * k)).data;
+      let a = 0, c = 0;
+      for (let i = 0; i < d.length; i += 64) { a += d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11; c++; }
+      return a / c > 140;
+    } catch (e) { return true; }
+  };
+  const editText = async (i) => {
+    const x = S.texts[i], v = await askText(app, x, mico('check'));
+    if (!view.isConnected) return;
+    if (!v) { S.texts.splice(i, 1); sel = S.texts.length - 1; if (sel < 0) { leave(true); return; } } else {
+      x.text = v;
+      await ensureFonts([x]);
+      if (!x.moved) place(x, t);
+      shrink(x, t);
+    }
+    words.draw(); paint(); drawTextPanel();
+  };
+  q('text').onclick = async () => {
+    const last = S.texts[S.texts.length - 1];
+    const x = { text: '', font: last ? last.font : 'pac', color: '#ffffff', x: 0.5, y: 0.5, size: 0.1 };
+    const ask = askText(app, x, mico('check')); // gọi trước mọi việc khác để bật được bàn phím
+    const v = await ask;
+    if (!v || !view.isConnected) return;
+    if (cur.kind !== 'sheet') select(items[0]);
+    const before = snapshot();
+    x.text = v;
+    await ensureFonts([x]);
+    place(x, t);
+    if (S.texts.length) x.y = clamp01(x.y - 0.08 * S.texts.length); // chữ thêm sau không đè lên chữ trước
+    x.color = lightAt(x) ? '#000000' : '#ffffff';
+    S.texts.push(x);
+    sel = S.texts.length - 1;
+    setMode('text', before);
+    track('export_text');
+  };
+  q('frame').onclick = () => setMode('frame');
+  q('ok').onclick = () => leave(true);
+
   app.querySelectorAll('.xp-it').forEach((b) => (b.onclick = () => select(items[+b.dataset.k])));
   xpWatch = new ResizeObserver(fit);
   xpWatch.observe(main);
   select(cur);
-  ensureFonts().then(() => { if (view.isConnected && cur.kind === 'sheet') fit(); });
+  if (S.texts.length) ensureFonts(S.texts).then(() => { if (view.isConnected && cur.kind === 'sheet') fit(); });
   if (items.some((it) => it.kind === 'clip')) setTimeout(() => { if (view.isConnected) clipFor(clips); }, 600);
 
-  // ----- đóng: chụp lại hoặc bắt đầu bộ mới -----
-  q('close').onclick = async () => {
-    const v = await sheet(`<div class="fr-ask"><b>Bạn muốn làm gì tiếp?</b><p>Chụp bộ mới sẽ xoá các ảnh vừa chụp trên app.</p><div class="fr-n"><button class="btn" data-v="again">Chụp lại</button><button class="btn y" data-v="new">Chụp bộ mới</button></div></div>`);
-    if (v === 'again') { camTarget(cur.kind === 'one' ? cur.i : Math.max(0, firstEmpty())); go('camera'); }
-    if (v === 'new') { S.slots = []; clipJob = null; ensureSlots(); camTarget(0); go('home'); }
+  // ----- quay lại: về màn chụp để chụp lại (đang mở bảng thì bỏ thay đổi, đóng bảng) -----
+  q('back').onclick = () => {
+    if (mode) { leave(false); return; }
+    camTarget(cur.kind === 'one' ? cur.i : Math.max(0, firstEmpty()));
+    go('camera');
+  };
+  // ----- +: chọn khung và chụp bộ mới -----
+  q('new').onclick = async () => {
+    const v = await sheet('<div class="fr-ask"><b>Chụp bộ mới?</b><p>Ảnh vừa chụp sẽ bị xoá khỏi app. Nhớ lưu ảnh trước nhé.</p><div class="fr-n"><button class="btn" data-v="">Huỷ</button><button class="btn y" data-v="new">Chụp bộ mới</button></div></div>');
+    if (v !== 'new') return;
+    S.slots = []; S.texts = []; clipJob = null;
+    ensureSlots(); camTarget(0); go('home');
   };
 
   // ----- file của thứ đang chọn -----
@@ -465,15 +635,16 @@ function renderExport() {
     } finally { hideBusy(); }
   };
   const run = async (how) => {
+    if (how === 'print' && cur.kind === 'clip') select(items[0]); // clip không in được
     const it = cur;
     try {
       const f = await makeFile(it);
-      const ok = how === 'save' ? await saveFile(f) : await shareFile(f, 'Chỉnh chuẩn màu, in liền tay · coonglab.web.app');
+      const ok = how === 'save' ? await saveFile(f) : await printFile(f, ratioOf(it) > 1);
       if (ok) track(it.kind === 'clip' ? `export_clip_${how}` : `export_${how}`, { tpl: t.id, kind: it.kind });
     } catch (e) { toast(it.kind === 'clip' ? 'Tạo clip lỗi, thử lại nhé' : 'Xuất ảnh lỗi, thử lại nhé'); }
   };
   q('save').onclick = () => run('save');
-  q('share').onclick = () => run('share');
+  q('print').onclick = () => run('print');
 }
 export const openExport = () => go('export');
 

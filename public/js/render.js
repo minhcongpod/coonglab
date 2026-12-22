@@ -2,10 +2,14 @@
 import { resolveTemplate, YELLOW } from './templates.js';
 import { buildLook, getLooked } from './imageproc.js';
 
+// Font chữ ghép lên ảnh: đều có đủ dấu tiếng Việt. lh: độ cao dòng
 export const FONTS = {
-  sans: { label: 'Không chân', css: '"Space Grotesk", sans-serif', weight: 700 },
-  hand: { label: 'Viết tay', css: '"Patrick Hand", cursive', weight: 400 },
-  type: { label: 'Máy chữ', css: '"Space Mono", monospace', weight: 400 },
+  sans: { css: '"Space Grotesk", sans-serif', weight: 700, lh: 1.25 },
+  hand: { css: '"Patrick Hand", cursive', weight: 400, lh: 1.25 },
+  dance: { css: '"Dancing Script", cursive', weight: 700, lh: 1.3 },
+  pac: { css: '"Pacifico", cursive', weight: 400, lh: 1.7 },
+  play: { css: '"Playfair Display", serif', weight: 700, lh: 1.35 },
+  type: { css: '"Space Mono", monospace', weight: 700, lh: 1.4 },
 };
 
 export function newSlot(photo = null) {
@@ -105,40 +109,26 @@ function drawPlaceholder(ctx, r, n) {
   ctx.restore();
 }
 
+// Chữ: { text, font, color, x, y (tâm, 0..1), size (phần của bề ngang khung) }
 export function textMetrics(ctx, t, tpl) {
   const f = FONTS[t.font] || FONTS.sans;
-  const size = t.size * tpl.w;
+  const size = t.size * tpl.w, lh = size * f.lh;
   ctx.font = `${f.weight} ${size}px ${f.css}`;
   const lines = String(t.text || ' ').split('\n');
-  const lh = size * 1.18;
-  const w = Math.max(...lines.map((l) => ctx.measureText(l).width));
-  const pad = t.bg ? size * 0.35 : size * 0.12;
-  const bw = w + pad * 2;
-  const bh = lh * lines.length + pad * 2 - (lh - size);
-  const cx = t.x * tpl.w;
-  const cy = t.y * tpl.h;
-  return { lines, size, lh, w, pad, box: { x: cx - bw / 2, y: cy - bh / 2, w: bw, h: bh }, f };
+  const ms = lines.map((l) => ctx.measureText(l));
+  const w = Math.max(...ms.map((m) => m.width)), h = lh * lines.length;
+  const asc = ms[0].fontBoundingBoxAscent || size * 0.95, desc = ms[0].fontBoundingBoxDescent || size * 0.25;
+  return { lines, lh, base: (lh - asc - desc) / 2 + asc, box: { x: t.x * tpl.w - w / 2, y: t.y * tpl.h - h / 2, w, h } };
 }
-
-function drawText(ctx, t, tpl) {
-  const m = textMetrics(ctx, t, tpl);
-  const { box, pad, lines, size, lh, f } = m;
+export function drawText(ctx, t, tpl) {
   ctx.save();
-  if (t.bg) {
-    ctx.fillStyle = t.bg;
-    const rr = Math.min(size * 0.3, box.h / 2);
-    ctx.beginPath();
-    ctx.roundRect ? ctx.roundRect(box.x, box.y, box.w, box.h, rr) : ctx.rect(box.x, box.y, box.w, box.h);
-    ctx.fill();
-  }
+  const m = textMetrics(ctx, t, tpl);
   ctx.fillStyle = t.color;
-  ctx.font = `${f.weight} ${size}px ${f.css}`;
-  ctx.textBaseline = 'top';
-  ctx.textAlign = t.align;
-  const x = t.align === 'left' ? box.x + pad : t.align === 'right' ? box.x + box.w - pad : box.x + box.w / 2;
-  lines.forEach((l, i) => ctx.fillText(l, x, box.y + pad + i * lh - size * 0.05));
+  ctx.textBaseline = 'alphabetic';
+  ctx.textAlign = 'center';
+  m.lines.forEach((l, i) => ctx.fillText(l, t.x * tpl.w, m.box.y + i * m.lh + m.base));
   ctx.restore();
-  return box;
+  return m.box;
 }
 
 // st: trạng thái app. opt: { scale, quality: 'preview'|'full'|'thumb', guides, sample }
@@ -190,22 +180,16 @@ export function renderComposite(ctx, st, opt = {}) {
   return { tpl, boxes };
 }
 
-export async function ensureFonts() {
+// Tải font đúng những chữ đang dùng (Google chia font theo bộ ký tự)
+export async function ensureFonts(texts = []) {
   if (!document.fonts) return;
   try {
-    await Promise.all([
-      document.fonts.load('700 40px "Space Grotesk"'),
-      document.fonts.load('500 40px "Space Grotesk"'),
-      document.fonts.load('400 40px "Patrick Hand"', 'Cà phê'),
-      document.fonts.load('400 40px "Space Mono"', 'Cà phê'),
-    ]);
-  } catch (e) {
-    /* vẫn vẽ bằng font dự phòng */
-  }
+    await Promise.all(texts.map((t) => { const f = FONTS[t.font] || FONTS.sans; return document.fonts.load(`${f.weight} 40px ${f.css}`, t.text || 'a'); }));
+  } catch (e) { /* vẫn vẽ bằng font dự phòng */ }
 }
 
 export async function exportBlob(st, type = 'image/jpeg') {
-  await ensureFonts();
+  await ensureFonts(st.texts);
   const tpl = resolveTemplate(st.tpl, st.ratio);
   const c = document.createElement('canvas');
   c.width = tpl.w;
