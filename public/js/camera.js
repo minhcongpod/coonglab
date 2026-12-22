@@ -236,7 +236,7 @@ export function openCamera() {
     <div class="cx-row2">
       <div class="cx-side"><button class="cx-left photo" data-a="left" aria-label="Chọn ảnh từ máy"></button></div>
       <button class="cx-shutter" data-a="shoot" aria-label="Chụp"><i></i></button>
-      <div class="cx-side end"><button class="cbtn clear" data-a="reset" aria-label="Đưa chỉnh về 0">${img('rotateLeft', 24, 24)}</button></div>
+      <div class="cx-side end"><button class="cbtn clear" data-a="reset" aria-label="Đưa chỉnh về 0">${mico('rotateLeft', 28)}</button></div>
     </div>
     <div class="flashfx"></div>
   </div>`;
@@ -347,7 +347,7 @@ export function openCamera() {
   };
   const drawBar = () => {
     const lp = [...S.slots.slice(0, n)].reverse().find((x) => x && x.photo);
-    q('left').innerHTML = lp ? `<img src="${photoThumb(lp.photo)}" alt="">` : mico('image');
+    q('left').innerHTML = lp ? `<img src="${photoThumb(lp.photo)}" alt="">` : mico('image', 28);
     drawSlots();
     requestAnimationFrame(layoutGuide);
   };
