@@ -14,7 +14,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 
 export const S = {
   view: 'home',
-  tpl: 'polaroid-4',
+  tpl: 'basic-4',
   ratio: '4x6',
   slots: [],
   sel: 0,
@@ -153,18 +153,19 @@ export const getCamSlot = () => camSlot;
 // ======== TRANG CHỦ (Figma 644:1968): logo, tab lọc, lưới khung, nút "Dùng khung này" ========
 const sizeShort = (t) => t.size.replace(/\s*cm$/, '').replace(/\s*×\s*/, 'x');
 function renderHome() {
-  const cats = CATEGORIES.filter((c) => c.id !== 'mine' || myFrames().length);
+  // chưa có khung tự tải lên thì chỉ có một nhóm, không cần tab lọc
+  const cats = myFrames().length ? CATEGORIES : CATEGORIES.slice(0, 1);
   if (!cats.some((c) => c.id === S.tplCat)) S.tplCat = 'all';
   const list = TEMPLATES.filter((t) => inCategory(t, S.tplCat));
   app.innerHTML = `
   <div class="screen hm">
     <div class="hm-top"><span class="hm-logo"><svg viewBox="0 0.7 93 25.75" width="89" height="26" fill="#fff">${COONG_SVG}</svg><b>lab</b></span><button class="hm-up" data-act="frames" aria-label="Tải khung của bạn lên">${ic('share')}</button></div>
-    <div class="hm-tabs">${cats.map((c) => `<button class="hm-tab ${S.tplCat === c.id ? 'on' : ''}" data-cat="${c.id}">${c.label}</button>`).join('')}</div>
+    ${cats.length > 1 ? `<div class="hm-tabs">${cats.map((c) => `<button class="hm-tab ${S.tplCat === c.id ? 'on' : ''}" data-cat="${c.id}">${c.label}</button>`).join('')}</div>` : ''}
     <div class="hm-grid">
       ${list.map((t) => `<button class="hm-card ${S.tpl === t.id ? 'on' : ''}" data-tpl="${t.id}">
         <span class="hm-pv"><img src="${tplThumb(t.id)}" alt=""></span>
         <span class="hm-name"><b>${esc(t.name)}</b>${S.tpl === t.id ? ic('check', 'hm-ck') : ''}</span>
-        <small>${t.slots.length} ảnh · ${sizeShort(t)}</small>
+        <small>${t.mine ? `${t.slots.length} ảnh · ` : ''}${sizeShort(t)} cm</small>
       </button>`).join('')}
     </div>
     <button class="hm-use" data-act="use">Dùng khung này</button>
@@ -264,7 +265,7 @@ function renderFrames() {
     const v = await sheet(`<div class="fr-ask"><b>Xoá khung này khỏi máy?</b><div class="fr-n"><button class="btn" data-v="">Giữ lại</button><button class="btn y" data-v="1">Xoá</button></div></div>`);
     if (!v) return;
     try { await removeFrame(id); } catch (e) { toast('Chưa xoá được, thử lại nhé'); return; }
-    if (S.tpl === id) { S.tpl = 'polaroid-4'; ensureSlots(); }
+    if (S.tpl === id) { S.tpl = 'basic-4'; ensureSlots(); }
     renderFrames();
   }));
 }

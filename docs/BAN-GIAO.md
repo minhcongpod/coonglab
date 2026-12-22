@@ -32,7 +32,8 @@ npx firebase-tools deploy --only hosting
 |---|---|
 | `main.js` | Trạng thái `S`, điều hướng, Trang chủ, Chọn khung, Editor (5 tab Khung/Màu/Chỉnh/Cắt/Chữ), cử chỉ kéo/chụm/xoay, sheet Xuất |
 | `camera.js` | Camera trong app: khung ngắm theo tỉ lệ ô đang chụp, đổi camera, flash (đèn torch nếu có, không thì nháy màn hình), lật gương selfie, xem lại Chụp lại/Dùng ảnh, chụp lần lượt từng ô |
-| `templates.js` | Định nghĩa khung (kích thước = pixel in 300dpi), vẽ nền/viền/chữ của khung, logo `drawLogo` (chữ "coong" là vector gốc của Coong Nợ + chữ "lab" vàng) |
+| `templates.js` | 4 bố cục và 4 khung cơ bản (kích thước = pixel in 300dpi) |
+| `custom.js` | Khung người dùng tự tải lên, lưu trong máy họ |
 | `imageproc.js` | Preset màu, thông số chỉnh, xử lý pixel (LUT + bão hoà + sắc nét + hạt phim), bộ nhớ đệm ảnh đã áp màu |
 | `render.js` | Vẽ thành phẩm lên canvas (dùng chung cho xem trước và xuất), `slotGeom` giữ ảnh luôn phủ kín ô khi kéo/xoay, xuất JPG |
 | `beauty.js` | Làm đẹp trực tiếp trên camera: MediaPipe Face Landmarker (tải từ jsDelivr + model từ storage.googleapis.com, chỉ khi bật) tìm 478 điểm mặt; WebGL pass 1 chỉnh dáng (thon mặt, gò má, quai hàm, cằm, mũi, mắt to), pass 2–3 box blur nửa độ phân giải, pass 4 mịn + trắng da theo thuật toán GPUPixel (mean/variance + LUT `public/img/beauty/`). Xem trước 1280px, lúc chụp vẽ lại 1920px |
@@ -43,15 +44,16 @@ Thêm khung mới: thêm một phần tử vào `TEMPLATES` trong `templates.js`
 
 ## 4a. Luồng 3 trang (từ 18/12/2026, bỏ màn chỉnh sửa)
 
-1. **Trang chủ** (`renderHome` trong `main.js`, thiết kế Figma `644:1968`): logo, tab lọc **Tất cả / Giáng sinh / Cơ bản** (Cơ bản = mọi khung không phải mùa lễ, xem `inCategory` trong `templates.js`), lưới thẻ khung (chạm để chọn, thẻ đang chọn viền vàng + dấu tích), nút **Dùng khung này** mở màn chụp. Không còn nút Ghép ảnh riêng: chọn ảnh có sẵn bằng ảnh tròn ở màn chụp.
+1. **Trang chủ** (`renderHome` trong `main.js`, thiết kế Figma `644:1968`): logo, icon tải khung lên, lưới thẻ khung (chạm để chọn, thẻ đang chọn viền vàng + dấu tích), nút **Dùng khung này** mở màn chụp. Tab lọc Tất cả / Cơ bản / Của tôi chỉ hiện khi máy có khung tự tải lên. Chọn ảnh có sẵn bằng ảnh tròn ở màn chụp.
 2. **Chụp ảnh** (`camera.js`): xem mục 4b. Nút Back (bên trái logo), logo và nút khung (Polaroid trắng) đều đưa về trang chủ, giữ ảnh đã chụp.
 3. **Xuất** (`renderExport` trong `main.js`): ảnh ghép (chạm vào ô để quay lại chụp ô đó), Lưu ảnh / Chia sẻ, **Clip hậu trường** (xem trước, Lưu clip / Chia sẻ clip), In lấy liền (sắp có), Chụp bộ mới (xoá ảnh, mở camera).
 - Ảnh ghép không áp thêm preset màu (`S.preset = 'none'`); màu và làm đẹp đã chỉnh trên camera.
 - **Clip hậu trường** (`clip.js`): khi camera mở, cứ 1/12 giây giữ một khung hình 640px của khung ngắm (đã làm đẹp, đúng vùng cắt) trong bộ nhớ, chỉ giữ ~2 giây gần nhất. Mỗi lần chụp, 2 giây đó được nén JPEG và gắn vào ô (`S.slots[i].clip`). Ở trang Xuất, các đoạn ghép theo thứ tự ô; Lưu/Chia sẻ thì quay lại thành video bằng MediaRecorder (MP4 H.264 trên Safari/Chrome mới, WebM nếu không có MP4), mất đúng bằng độ dài clip (4 ảnh ≈ 8 giây). Ảnh chọn từ máy không có clip.
 - `tools/smoke.py` và phần editor cũ (`renderEditor`, các panel) đã bỏ khỏi `main.js`; `imageproc.js`/`render.js` vẫn dùng để ghép ảnh và xuất.
 
-- **Khung Giáng sinh** (`XMAS` trong `templates.js`, cat `xmas`): Noel đỏ (1 ảnh 4x6), Noel thông (4 ảnh 4x6, nền xanh thông), Photostrip Noel (3 ảnh 2x6), Polaroid tuyết (1 ảnh). Hoa tuyết vẽ bằng code, vị trí cố định theo seed, tránh ô ảnh; chữ dùng font Patrick Hand. Hết mùa lễ thì xoá `...XMAS` khỏi `TEMPLATES` (và tab Giáng sinh trong `CATEGORIES`).
-- **Khung tối giản** (`minimalFrame` trong `templates.js`, mục lọc "Tối giản"): nền trắng hoặc đen, không chữ; 2 / 4 / 6 / 8 ảnh xếp 2 cột (khổ 4x6 dọc; riêng 2 ảnh là 6x4 ngang). Lề trái = trên = phải = 48px, lề dưới 192px, khe giữa các ảnh 24px cùng màu nền; khe trục giữa 96px để cắt đôi chia 2 người (mỗi nửa còn lề 48px hai bên). Thứ tự ô: trái → phải, trên → dưới.
+- **Khung cơ bản** (`TEMPLATES` trong `templates.js`): chỉ 4 khung 1 / 2 / 4 / 6 ảnh, nền trắng, không chữ, không logo. Giấy luôn 10 × 15 cm (1200 × 1800 px; khung 2 ảnh nằm ngang 1800 × 1200). Mọi ô tỉ lệ 4:5, toạ độ nằm trong `layout(n)`: lề trên/hai bên 48px (4 mm), khe giữa các hàng 24px, khe trục giữa = 2 × lề bên để cắt đôi chia 2 người; khung 6 ảnh lề trên = dưới = 48px, hai bên 79px. Khung Giáng sinh sẽ thiết kế sau; 10 kiểu khung cũ trên 4 bố cục này (gồm Noel) còn trong git, commit `238bc76`.
+- **Khung tự tải lên** (`custom.js`, trang `/khung` = `renderFrames` trong `main.js`, mở từ icon tải lên cùng hàng logo): PNG/JPG/WebP tỉ lệ 2:3 hoặc 3:2 (lệch tối đa 3%), đưa về 1200 × 1800 hoặc 1800 × 1200. Chỉ lưu trong IndexedDB của trình duyệt (`coonglab` / `frames`), không gửi lên máy chủ; trình duyệt có thể tự dọn. Ô ảnh dò từ vùng trong suốt: khớp bố cục mẫu thì dùng toạ độ mẫu, không thì mỗi mảng trong suốt là một ô (tối đa 8), khung vẽ đè lên ảnh. File không có vùng trong suốt: hỏi 1/4/6 ảnh (ngang = 2), ảnh đặt lên trên theo toạ độ mẫu. Khung hiện ở tab Của tôi.
+- **Khung mẫu để thiết kế**: `public/khung-mau/coonglab-{1,2,4,6}-anh.png|svg`. Đổi `layout(n)` thì phải làm lại các file này.
 
 ## 4b. Màn chụp ảnh (thiết kế Figma mới nhất: section node `644:1900`)
 
