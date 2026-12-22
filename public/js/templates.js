@@ -10,11 +10,11 @@ export function todayLabel() {
 
 export const CATEGORIES = [
   { id: 'all', label: 'Tất cả' },
+  { id: 'mine', label: 'Của tôi' }, // khung tự tải lên (custom.js), chỉ hiện khi có
   { id: '1', label: '1 ảnh' }, // lọc theo số ảnh trong khung
   { id: '2', label: '2 ảnh' },
   { id: '4', label: '4 ảnh' },
   { id: '6', label: '6 ảnh' },
-  { id: 'mine', label: 'Của tôi' }, // khung tự tải lên (custom.js), chỉ hiện khi có
 ];
 export const inCategory = (t, cat) => cat === 'all' || (cat === 'mine' ? !!t.mine : t.slots.length === +cat);
 

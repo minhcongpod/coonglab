@@ -69,7 +69,7 @@ function tplThumb(id, ratio = '3:4') {
   const sc = 435 / Math.max(t.w, t.h); // đủ nét cho màn hình 3x
   c.width = Math.round(t.w * sc);
   c.height = Math.round(t.h * sc);
-  renderComposite(c.getContext('2d'), { ...S, tpl: id, ratio, slots: [], texts: [], preset: 'coong', intensity: 80, adj: NEUTRAL }, { scale: sc, sample: true, quality: 'thumb' });
+  renderComposite(c.getContext('2d'), { ...S, tpl: id, ratio, slots: [], texts: [], preset: 'coong', intensity: 80, adj: NEUTRAL }, { scale: sc, gray: true, quality: 'thumb' });
   const url = c.toDataURL('image/jpeg', 0.85);
   thumbCache.set(key, url);
   return url;
@@ -250,8 +250,7 @@ function renderFrames() {
     cv.style.width = t.w * k + 'px'; cv.style.height = t.h * k + 'px';
     cv.width = Math.round(t.w * k * dpr); cv.height = Math.round(t.h * k * dpr);
     const ctx = cv.getContext('2d'), sc = cv.width / t.w;
-    renderComposite(ctx, { ...S, tpl: t.id, slots: [], texts: [] }, { scale: sc, sample: true, quality: 'preview' });
-    if (!mine) { ctx.fillStyle = '#8d8d8d'; t.slots.forEach((r) => ctx.fillRect(r.x * sc, r.y * sc, r.w * sc, r.h * sc)); }
+    renderComposite(ctx, { ...S, tpl: t.id, slots: [], texts: [] }, { scale: sc, gray: !mine, sample: true, quality: 'preview' });
   };
   if (xpWatch) xpWatch.disconnect();
   xpWatch = new ResizeObserver(draw);
@@ -480,6 +479,6 @@ ensureSlots();
 render();
 const refresh = () => { if (S.view === 'home' || S.view === 'frames') render(); };
 loadMyFrames().then(() => { if (myFrames().length) refresh(); });
-loadSample().then(() => { thumbCache.clear(); refresh(); });
+loadSample().then(() => { if (S.view === 'frames') render(); });
 // dùng cho camera.js
 export { makePhoto, scaleTo, newSlot, hasPhotos };

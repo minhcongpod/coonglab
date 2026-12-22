@@ -44,7 +44,7 @@ Thêm khung mới: thêm một phần tử vào `TEMPLATES` trong `templates.js`
 
 ## 4a. Luồng 3 trang (từ 18/12/2026, bỏ màn chỉnh sửa)
 
-1. **Trang chủ** (`renderHome`, Figma `653:885`, `653:963`): logo, nút tròn tải khung, tab Tất cả / 1 / 2 / 4 / 6 ảnh (thêm Của tôi khi máy có khung tự tải), lưới thẻ chỉ có hình khung, thẻ đang chọn viền vàng, nút **Chụp với khung này**. Chạm lại vào khung của mình đang chọn thì mở trang khung để xem to hoặc xoá.
+1. **Trang chủ** (`renderHome`, Figma `653:885`, `653:963`): logo, nút tròn tải khung, tab Tất cả / Của tôi (chỉ khi máy có khung tự tải) / 1 / 2 / 4 / 6 ảnh, lưới thẻ chỉ có hình khung với ô ảnh xám, thẻ đang chọn viền vàng, nút **Chụp với khung này**. Chạm lại vào khung của mình đang chọn thì mở trang khung để xem to hoặc xoá.
 2. **Chụp ảnh** (`camera.js`): xem mục 4b. Nút Back đưa về trang chủ, giữ ảnh đã chụp.
 3. **Xuất** (`renderExport` trong `main.js`, thiết kế Figma `662:1520`): xem to một thứ, dải chọn 52px bên dưới gồm ảnh ghép, clip hậu trường (nếu có) và từng ảnh lẻ; Lưu / Chia sẻ áp dụng cho thứ đang chọn. Chạm một ô trên ảnh ghép thì xem ảnh lẻ đó. Nút X hỏi **Chụp lại** (về camera, giữ ảnh) hoặc **Chụp bộ mới** (xoá ảnh, về trang chủ). Clip được quay sẵn ở nền khi mở trang (`clipFor`) để bấm Lưu không phải chờ. iPhone đòi thao tác chạm mới cho mở bảng chia sẻ, nên nếu tạo file lâu quá thì hiện thêm nút xác nhận (`nativeShare`).
 - Ảnh ghép không áp thêm preset màu (`S.preset = 'none'`); màu và làm đẹp đã chỉnh trên camera.
@@ -53,7 +53,7 @@ Thêm khung mới: thêm một phần tử vào `TEMPLATES` trong `templates.js`
 
 - **Khung cơ bản** (`TEMPLATES` trong `templates.js`): chỉ 4 khung 1 / 2 / 4 / 6 ảnh, nền trắng, không chữ, không logo. Giấy luôn 10 × 15 cm (1200 × 1800 px; khung 2 ảnh nằm ngang 1800 × 1200). Mọi ô tỉ lệ 4:5, toạ độ nằm trong `layout(n)`: lề trên/hai bên 48px (4 mm), khe giữa các hàng 24px, khe trục giữa = 2 × lề bên để cắt đôi chia 2 người; khung 6 ảnh lề trên = dưới = 48px, hai bên 79px. Khung Giáng sinh sẽ thiết kế sau; 10 kiểu khung cũ trên 4 bố cục này (gồm Noel) còn trong git, commit `238bc76`.
 - **Trang khung** (`/khung`, `renderFrames`, Figma `663:1893` và `644:3354`): chọn số ảnh, xem khung mẫu to, tải mẫu PNG/SVG, tải khung lên. Tải xong thì hiện khung đó ghép ảnh mẫu: Chụp với khung này, Chọn file khác (thay khung vừa tải), thùng rác. `custom.js`: nhận PNG/JPG/WebP tỉ lệ 2:3 hoặc 3:2 (lệch tối đa 3%), chỉ lưu trong IndexedDB của trình duyệt (`coonglab` / `frames`), không gửi lên máy chủ. Ô ảnh dò từ vùng trong suốt: khớp bố cục mẫu thì dùng toạ độ mẫu, không thì mỗi mảng trong suốt là một ô (tối đa 8). File không có vùng trong suốt: số ảnh theo tab đang chọn, đổi tab để đổi lại.
-- **Ảnh mẫu** trong khung: `public/img/mau.jpg` (lấy từ Figma `566:3209`).
+- **Ảnh mẫu** ở màn sau khi tải khung lên: `public/img/mau.jpg` (lấy từ Figma `566:3209`).
 - **Khung mẫu để thiết kế**: `public/khung-mau/coonglab-{1,2,4,6}-anh.png|svg`. Đổi `layout(n)` thì phải làm lại các file này.
 
 ## 4b. Màn chụp ảnh (thiết kế Figma mới nhất: section `644:2243`, các màn `655:1181`, `655:1286`, `655:1387`, `655:1491`)

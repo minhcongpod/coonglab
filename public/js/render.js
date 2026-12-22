@@ -154,6 +154,9 @@ export function renderComposite(ctx, st, opt = {}) {
     const s = st.slots[i];
     if (s && s.photo) {
       drawImageInSlot(ctx, r, s, getLooked(s.photo, which, look));
+    } else if (opt.gray) {
+      ctx.fillStyle = '#8e8e8e';
+      ctx.fillRect(r.x, r.y, r.w, r.h);
     } else if (opt.sample) {
       drawImageInSlot(ctx, r, newSlot(), samplePhoto());
     } else if (opt.guides) {
