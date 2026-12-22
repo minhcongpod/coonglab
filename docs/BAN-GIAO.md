@@ -70,7 +70,7 @@ Thêm khung mới: thêm một phần tử vào `TEMPLATES` trong `templates.js`
   - Cột trái 52px: sơ đồ ô của khung, dưới là dải ô dọc 52×52 (ô đang chụp viền vàng, chạm để chụp lại ô đó). Mép dải mờ dần 52px ở phía còn ô bị khuất.
   - Khung 1 ảnh cũng có cột trái như các khung khác (22/12/2026, người dùng đổi lại).
   - Hàng nút dưới (Figma 652:872): nút ảnh và nút đưa về 0 cỡ 52px, nằm giữa hai bên nút chụp.
-  - Thẻ bộ lọc có 3 trạng thái: thường, đang chọn, đang bấm (Figma 567:3372).
+  - Thẻ bộ lọc có 3 trạng thái (Figma 567:3372): chưa chỉnh = trắng; đang chọn = chữ vàng, viền vàng, nền vàng mờ; đã chỉnh khác 0 = chữ vàng kể cả khi chọn thẻ khác.
   - Chụp không tự lưu ảnh vào máy, chỉ lưu ở màn Xuất.
   - Khung ngắm bo góc 16px, đúng tỉ lệ ô đang chụp, chiếm phần còn lại bên phải.
   - Dưới khung ngắm **luôn hiện** thanh trượt và hàng thẻ chỉnh 64×76 (cuộn ngang, thẻ đang chọn viền vàng 2px, nền vàng 16%, icon và chữ vàng; Tự động đang bật chỉ có icon và chữ vàng): Tự động, Mịn da, Sáng da, Son, Mắt, Phơi sáng, Tương phản, Bão hòa, Sắc nét, Hạt phim. Mục hai chiều có vạch ở giữa. Thẻ Vùng sáng, Vùng tối, Nhiệt độ trong Figma chỉ là minh hoạ, app không có.

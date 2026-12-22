@@ -331,7 +331,9 @@ export function openCamera() {
   const drawAdjust = () => {
     const items = [{ key: 'auto', label: 'Tự động' }].concat(PARAMS());
     adjRow.innerHTML = items.map((it) => {
-      const cls = it.key === 'auto' ? (autoOn ? 'auto' : '') : it.key === curKey ? 'on' : '';
+      // on: đang chọn · set: đã chỉnh khác 0 (chữ vàng, kể cả khi chọn thẻ khác)
+      const set = it.key === 'auto' ? autoOn : !!(beauty && beauty.params[it.key]);
+      const cls = `${it.key === curKey ? 'on' : ''} ${set ? 'set' : ''}`;
       return `<button class="cx-adj ${cls}" data-k="${it.key}">${adjSvg(it.key)}<b>${it.label}</b></button>`;
     }).join('');
     adjRow.querySelectorAll('[data-k]').forEach((b) => (b.onclick = () => {

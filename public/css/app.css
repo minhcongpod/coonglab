@@ -266,8 +266,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:99px;ba
 .cx-adj b{font:500 10px/12px var(--font);white-space:nowrap}
 .cx-adj .adj-ic{width:24px;height:24px;display:block}
 .cx-adj.on{background:rgba(255,204,0,.16);box-shadow:inset 0 0 0 2px var(--yellow)}
-.cx-adj.on,.cx-adj.auto{color:var(--yellow)}
-.cx-adj:active{background:#141414;color:var(--yellow);box-shadow:none} /* đang bấm (Figma 673:7243) */
+.cx-adj.on,.cx-adj.set{color:var(--yellow)} /* set: đã chỉnh */
 
 /* Trang Xuất (Figma 662:1520): xem to + dải chọn */
 .xp{padding-top:var(--sat)}
