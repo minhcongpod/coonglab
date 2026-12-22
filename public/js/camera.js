@@ -67,7 +67,7 @@ const RING_C = 2 * Math.PI * 19.25;
 function ringSvg(v) {
   const f = Math.min(1, Math.abs(v));
   const flip = v < 0 ? ' transform="translate(40 0) scale(-1 1)"' : '';
-  return `<svg class="ring" viewBox="0 0 40 40"><circle cx="20" cy="20" r="19.5" fill="none" stroke="rgba(255,255,255,.1)"/>${f > 0.005 ? `<g${flip}><circle cx="20" cy="20" r="19.25" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="${(f * RING_C).toFixed(2)} ${RING_C.toFixed(2)}" transform="rotate(-90 20 20)"/></g>` : ''}</svg>`;
+  return `<svg class="ring" viewBox="0 0 40 40"><circle cx="20" cy="20" r="19.6" fill="none" stroke="rgba(255,255,255,.16)" stroke-width=".77"/>${f > 0.005 ? `<g${flip}><circle cx="20" cy="20" r="19.25" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="${(f * RING_C).toFixed(2)} ${RING_C.toFixed(2)}" transform="rotate(-90 20 20)"/></g>` : ''}</svg>`;
 }
 
 export function closeCamera() {
@@ -119,35 +119,40 @@ export function openCamera() {
   const n = t.slots.length;
   for (let i = 0; i < n; i++) if (!S.slots[i]) S.slots[i] = newSlot();
   let idx = Math.min(getCamSlot(), n - 1);
-  const lastPhoto = [...S.slots.slice(0, n)].reverse().find((s) => s && s.photo);
 
   app.innerHTML = `
   <div class="screen camx">
     <div class="cx-top">
       <div class="cx-lead"><button class="cx-back" data-a="back" aria-label="Quay lại"><svg class="ic"><use href="#i-back"/></svg></button>
-      <button class="cx-logo" data-a="home" aria-label="Trang chủ"><svg viewBox="0 0.7 93 25.75" width="75.5" height="22" fill="#fff">${COONG_SVG}</svg><span>lab</span></button></div>
-      <div class="cx-acts">
-        <button class="cx-ib" data-a="timer" aria-label="Hẹn giờ"></button>
-        <button class="cx-ib ${facing === 'environment' ? 'on' : ''}" data-a="switch" aria-label="Đổi camera trước/sau">${mico('flip')}</button>
-        <button class="cx-ib ${flash ? 'on' : ''}" data-a="flash" aria-label="Flash">${mico('bolt')}</button>
-        <button class="cx-export" data-a="export">Xuất</button>
+      <button class="cx-logo" data-a="home" aria-label="Trang chủ"><svg viewBox="0 0.7 93 25.75" width="89.4" height="26.1" fill="#fff">${COONG_SVG}</svg><span>lab</span></button></div>
+      <button class="cx-export" data-a="export">Xuất</button>
+    </div>
+    <div class="cx-main">
+      <div class="cx-row">
+        <div class="cx-lcol">
+          <div class="cx-lgrp">
+            <button class="cx-ib cx-cb" data-a="tpl" aria-label="Đổi khung">${img('polaroid', 32, 32)}</button>
+            <button class="cx-ib cx-cb ${flash ? 'on' : ''}" data-a="flash" aria-label="Flash">${mico('bolt')}</button>
+            <button class="cx-ib cx-cb ${facing === 'environment' ? 'on' : ''}" data-a="switch" aria-label="Đổi camera trước/sau">${mico('camSwitch')}</button>
+            <button class="cx-ib cx-cb" data-a="timer" aria-label="Hẹn giờ"></button>
+          </div>
+          <button class="cx-cb cx-reset" data-a="reset" aria-label="Đưa chỉnh về 0">${img('resetFlip', 20, 21)}</button>
+        </div>
+        <div class="cx-vf">
+          <video playsinline muted autoplay></video>
+          <div class="cx-guide full"></div>
+          <div class="cx-count" hidden></div>
+          <div class="cx-slider" hidden><div class="cx-track"><i class="cx-fill"></i><i class="cx-mid"></i><i class="cx-thumb"></i></div></div>
+          <div class="err" hidden><p></p><button class="btn y sm" data-a="pick2">Chọn ảnh</button></div>
+        </div>
+        <div class="cx-rcol">${n > 1 ? '<div class="cx-map"></div>' : ''}<div class="cx-strip"></div></div>
       </div>
     </div>
-    <div class="cx-vf">
-      <video playsinline muted autoplay></video>
-      <div class="cx-guide"></div>
-      ${n > 1 ? '<div class="cx-map"></div>' : ''}
-      <div class="cx-count" hidden></div>
-      <div class="cx-slider" hidden><div class="cx-track"><i class="cx-fill"></i><i class="cx-mid"></i><i class="cx-thumb"></i></div></div>
-      <div class="err" hidden><p></p><button class="btn y sm" data-a="pick2">Chọn ảnh</button></div>
-    </div>
-    <div class="cx-bar">
-      <div class="cx-row1"></div>
-      <div class="cx-row2">
-        <div class="cx-side"><button class="cx-left" data-a="left"></button></div>
-        <button class="cx-shutter" data-a="shoot" aria-label="Chụp">${img('shutter', 72, 73)}</button>
-        <div class="cx-side end"><button class="cx-right" data-a="right"></button></div>
-      </div>
+    <div class="cx-adjrow" hidden></div>
+    <div class="cx-row2">
+      <div class="cx-side"><button class="cx-left photo" data-a="left" aria-label="Chọn ảnh từ máy"></button></div>
+      <button class="cx-shutter" data-a="shoot" aria-label="Chụp">${img('shutter', 72, 73)}</button>
+      <div class="cx-side end"><button class="cx-right" data-a="right"></button></div>
     </div>
     <div class="flashfx"></div>
   </div>`;
@@ -157,31 +162,38 @@ export function openCamera() {
   const video = vf.querySelector('video');
   const guide = vf.querySelector('.cx-guide');
   const errBox = vf.querySelector('.err');
-  const row1 = app.querySelector('.cx-row1');
+  const strip = app.querySelector('.cx-strip');
+  const adjRow = app.querySelector('.cx-adjrow');
   const sliderEl = vf.querySelector('.cx-slider');
+  const mid = app.querySelector('.cx-main');
+  const rowEl = app.querySelector('.cx-row');
 
-  // ---- khung cắt đúng tỉ lệ ô (phần ngoài khung tối đi) ----
+  // ---- khung ngắm có đúng tỉ lệ ô, nằm giữa 2 cột nút ----
   const slotAspect = () => { const r = t.slots[idx] || t.slots[0]; return r.w / r.h; };
   const guideRect = () => {
-    const W = vf.clientWidth, H = vf.clientHeight, a = slotAspect();
-    let w = W, h = W / a;
-    if (h > H) { h = H; w = H * a; }
-    return { x: (W - w) / 2, y: (H - h) / 2, w, h, W, H };
+    const W = vf.clientWidth, H = vf.clientHeight;
+    return { x: 0, y: 0, w: W, h: H, W, H };
   };
   const layoutGuide = () => {
-    const g = guideRect();
-    Object.assign(guide.style, { left: g.x + 'px', top: g.y + 'px', width: g.w + 'px', height: g.h + 'px' });
-    guide.classList.toggle('full', g.w >= g.W - 1 && g.h >= g.H - 1);
+    const availW = mid.clientWidth - 32 - 40 * 2 - 20;
+    const availH = mid.clientHeight - 32;
+    if (availW <= 0 || availH <= 0) return;
+    const a = slotAspect();
+    let w = availW, h = w / a;
+    if (h > availH) { h = availH; w = h * a; }
+    vf.style.width = Math.floor(w) + 'px';
+    vf.style.height = Math.floor(h) + 'px';
+    rowEl.style.height = Math.min(availH, Math.max(Math.floor(h), 232)) + 'px';
   };
 
-  // ---- sơ đồ các ô của khung ----
+  // ---- sơ đồ các ô của khung (cột phải) ----
   const drawMap = () => {
-    const m = vf.querySelector('.cx-map');
+    const m = app.querySelector('.cx-map');
     if (!m) return;
     const xs = t.slots.map((r) => r.x), ys = t.slots.map((r) => r.y);
     const x0 = Math.min(...xs), y0 = Math.min(...ys);
     const x1 = Math.max(...t.slots.map((r) => r.x + r.w)), y1 = Math.max(...t.slots.map((r) => r.y + r.h));
-    const k = 72 / Math.max(x1 - x0, (y1 - y0) * 0.75);
+    const k = Math.min(40 / (x1 - x0), 64 / (y1 - y0));
     m.style.width = (x1 - x0) * k + 'px';
     m.style.height = (y1 - y0) * k + 'px';
     m.innerHTML = t.slots.map((r, i) => {
@@ -190,33 +202,42 @@ export function openCamera() {
     }).join('');
   };
 
-  // ---- thanh dưới ----
+  // ---- dải ô ảnh dọc (cột phải) ----
   const drawSlots = () => {
-    row1.className = 'cx-row1 slots';
-    row1.innerHTML = `<button class="cx-tpl" data-a="tpl" aria-label="Đổi khung">${img('polaroid', 52, 52)}</button>
-      <div class="cx-strip">${t.slots.map((_, i) => {
-        const ph = S.slots[i] && S.slots[i].photo;
-        return `<button class="cx-slot ${i === idx ? 'cur' : ''}" data-slot="${i}">${ph ? `<img src="${photoThumb(ph)}" alt="">` : `<span>${i + 1}</span>`}</button>`;
-      }).join('')}</div>`;
-    row1.querySelector('[data-a=tpl]').onclick = () => { keepAdjust = true; go('home'); };
-    row1.querySelectorAll('[data-slot]').forEach((b) => (b.onclick = () => {
+    strip.innerHTML = t.slots.map((_, i) => {
+      const ph = S.slots[i] && S.slots[i].photo;
+      return `<button class="cx-slot ${i === idx ? 'cur' : ''}" data-slot="${i}">${ph ? `<img src="${photoThumb(ph)}" alt="">` : `<span>${i + 1}</span>`}</button>`;
+    }).join('');
+    strip.querySelectorAll('[data-slot]').forEach((b) => (b.onclick = () => {
       idx = +b.dataset.slot;
       camTarget(idx);
       drawSlots(); drawMap(); layoutGuide();
     }));
-    const cur = row1.querySelector('.cx-slot.cur');
-    if (cur) cur.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+    const cur = strip.querySelector('.cx-slot.cur');
+    if (cur) { // chỉ cuộn trong dải ô (scrollIntoView sẽ cuộn cả khung app)
+      const top = cur.offsetTop - strip.offsetTop, bot = top + cur.offsetHeight;
+      if (top < strip.scrollTop) strip.scrollTop = top;
+      else if (bot > strip.scrollTop + strip.clientHeight) strip.scrollTop = bot - strip.clientHeight;
+    }
   };
+  q('tpl').onclick = () => { keepAdjust = true; go('home'); };
+  q('reset').onclick = () => {
+    if (!beauty) return;
+    beauty.reset();
+    autoOn = false; autoPrev = null;
+    if (mode === 'adjust' && !curKey) curKey = 'smooth';
+    afterChange();
+  };
+
   const PARAMS = () => (window.CoongBeauty ? window.CoongBeauty.PARAMS : []);
   const drawAdjust = () => {
-    row1.className = 'cx-row1 adjust';
     const items = [{ key: 'auto', label: 'Tự động' }].concat(PARAMS().map((p) => ({ key: p.key, label: p.label })));
-    row1.innerHTML = items.map((it) => {
-      const v = it.key === 'auto' ? (autoOn ? 1 : 0) : (beauty ? beauty.params[it.key] || 0 : 0);
+    adjRow.innerHTML = items.map((it) => {
+      const v = it.key === 'auto' ? 0 : (beauty ? beauty.params[it.key] || 0 : 0);
       const on = it.key === 'auto' ? autoOn : it.key === curKey;
-      return `<button class="cx-adj ${on ? 'on' : ''}" data-k="${it.key}"><span class="cx-ring">${ringSvg(it.key === 'auto' ? 0 : v)}${adjSvg(it.key)}</span><b>${it.label}</b></button>`;
+      return `<button class="cx-adj ${on ? 'on' : ''}" data-k="${it.key}"><span class="cx-ring">${ringSvg(v)}${adjSvg(it.key)}</span><b>${it.label}</b></button>`;
     }).join('');
-    row1.querySelectorAll('[data-k]').forEach((b) => (b.onclick = () => {
+    adjRow.querySelectorAll('[data-k]').forEach((b) => (b.onclick = () => {
       const k = b.dataset.k;
       if (k === 'auto') { toggleAuto(); if (autoOn) curKey = null; else if (!curKey) curKey = 'smooth'; drawAdjust(); drawSlider(); return; }
       curKey = k;
@@ -225,30 +246,24 @@ export function openCamera() {
   };
   const drawBar = () => {
     const left = q('left'), right = q('right');
+    const lp = [...S.slots.slice(0, n)].reverse().find((x) => x && x.photo);
+    left.innerHTML = lp ? `<img src="${photoThumb(lp.photo)}" alt="">` : '<svg class="ic"><use href="#i-image"/></svg>';
     if (mode === 'slots') {
-      drawSlots();
-      left.className = 'cx-left photo';
-      left.setAttribute('aria-label', 'Chọn ảnh từ máy');
-      left.innerHTML = lastPhoto ? `<img src="${photoThumb(lastPhoto.photo)}" alt="">` : '<svg class="ic"><use href="#i-image"/></svg>';
-      right.innerHTML = img('sliders', 28, 28);
+      adjRow.hidden = true;
+      right.innerHTML = img('sliders24', 24, 24);
       right.setAttribute('aria-label', 'Chỉnh ảnh');
       sliderEl.hidden = true;
     } else {
+      adjRow.hidden = false;
       drawAdjust();
-      left.className = 'cx-left';
-      left.setAttribute('aria-label', 'Đặt lại');
-      left.innerHTML = img('reset', 28, 28);
-      right.innerHTML = img('collapse', 28, 28);
+      right.innerHTML = img('collapseY', 24, 24);
       right.setAttribute('aria-label', 'Thu gọn');
       drawSlider();
     }
+    drawSlots();
+    requestAnimationFrame(layoutGuide);
   };
-  q('left').onclick = () => {
-    if (mode === 'slots') { pickPhotos(idx, 'camera'); return; }
-    if (!beauty) return;
-    applyAutoDefault();
-    afterChange();
-  };
+  q('left').onclick = () => pickPhotos(idx, 'camera');
   q('right').onclick = async () => {
     if (mode === 'slots') {
       const ok = await ensureBeauty();
@@ -452,13 +467,13 @@ export function openCamera() {
       camTarget(idx);
     }
     refreshLast();
-    if (mode === 'slots') drawSlots();
+    drawSlots();
     drawMap(); layoutGuide();
     return nx >= 0;
   }
   function refreshLast() {
     const lp = [...S.slots.slice(0, n)].reverse().find((s) => s && s.photo);
-    if (mode === 'slots' && lp) q('left').innerHTML = `<img src="${photoThumb(lp.photo)}" alt="">`;
+    if (lp) q('left').innerHTML = `<img src="${photoThumb(lp.photo)}" alt="">`;
   }
 
   // ---- clip hậu trường: liên tục giữ ~2 giây khung hình gần nhất (đúng như khung ngắm, đã làm đẹp) ----

@@ -266,3 +266,33 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:99px;ba
 
 .cx-lead{display:flex;align-items:center;gap:4px;margin-left:-8px}
 .cx-back{width:32px;height:32px;display:flex;align-items:center;justify-content:center;padding:0;color:#fff}
+
+/* ===== Màn chụp v2 (Figma 644:1900): khung ngắm bo góc giữa 2 cột nút ===== */
+.camx .cx-top{padding:32px 16px 16px}
+.camx .cx-logo{gap:8px;height:34px}
+.camx .cx-logo span{font:700 25.28px/33px var(--font);letter-spacing:-.5px}
+.camx .cx-export{height:36px;padding:0 24px}
+.cx-main{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:16px}
+.cx-row{display:flex;align-items:center;gap:10px;height:100%}
+.cx-lcol{width:40px;height:100%;flex:none;display:flex;flex-direction:column;justify-content:space-between;align-items:center}
+.cx-lgrp{display:flex;flex-direction:column;gap:8px}
+.cx-ib.cx-cb,.cx-cb{width:40px;height:40px;border-radius:100px;background:rgba(255,255,255,.1);display:flex;align-items:center;justify-content:center;padding:0;flex:none}
+.cx-cb img{display:block}
+.cx-reset{background:rgba(255,204,0,.16)}
+.camx .cx-vf{flex:none;border-radius:16px;overflow:hidden;background:rgba(255,255,255,.1);width:258px;height:365px}
+.cx-rcol{width:40px;height:100%;flex:none;display:flex;flex-direction:column;gap:12px;overflow:hidden}
+.cx-rcol .cx-map{position:relative;left:auto;top:auto;flex:none}
+.cx-rcol .cx-map i{border-radius:2px;background:rgba(255,255,255,.1);outline:none}
+.cx-rcol .cx-map i.cur{outline:none;box-shadow:inset 0 0 0 1px var(--yellow)}
+.cx-rcol .cx-strip{flex:1;min-height:0;display:flex;flex-direction:column;gap:3px;overflow-y:auto;padding:0;scrollbar-width:none}
+.cx-rcol .cx-strip::-webkit-scrollbar{display:none}
+.cx-rcol .cx-slot{width:40px;height:40px;border-radius:10px;font-size:12px}
+.cx-rcol .cx-slot.cur::after{border-radius:10px}
+.cx-adjrow{display:flex;gap:8px;padding:16px 16px 8px;overflow-x:auto;scrollbar-width:none;flex:none}
+.cx-adjrow[hidden]{display:none}
+.cx-adjrow::-webkit-scrollbar{display:none}
+.cx-adjrow .cx-adj{gap:6px;font-size:11px;line-height:12px}
+.cx-adjrow .adj-ic{width:18.5px;height:18.5px}
+.camx .cx-row2{padding:16px 16px 24px}
+.camx .cx-left.photo{width:44px;height:44px}
+.camx .cx-bar{display:none}

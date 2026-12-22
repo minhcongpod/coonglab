@@ -52,7 +52,16 @@ Thêm khung mới: thêm một phần tử vào `TEMPLATES` trong `templates.js`
 
 - **Khung tối giản** (`minimalFrame` trong `templates.js`, mục lọc "Tối giản"): nền trắng hoặc đen, không chữ; 2 / 4 / 6 / 8 ảnh xếp 2 cột (khổ 4x6 dọc; riêng 2 ảnh là 6x4 ngang). Lề trái = trên = phải = 48px, lề dưới 192px, khe giữa các ảnh 24px cùng màu nền; khe trục giữa 96px để cắt đôi chia 2 người (mỗi nửa còn lề 48px hai bên). Thứ tự ô: trái → phải, trên → dưới.
 
-## 4b. Màn chụp ảnh (thiết kế Figma, section node `627:2392`)
+## 4b. Màn chụp ảnh (thiết kế Figma mới nhất: section node `644:1900`)
+
+- Bố cục v2 (22/12/2026): thanh trên chỉ có Back + logo và nút Xuất. Khung ngắm bo góc 16px, đúng tỉ lệ ô đang chụp, nằm giữa 2 cột 40px:
+  - Cột trái (trên xuống): Đổi khung (về trang chủ), Flash, Đổi camera trước/sau (icon máy ảnh), Hẹn giờ; dưới cùng là nút vàng **đưa mọi chỉnh về 0**.
+  - Cột phải: sơ đồ ô của khung, dưới là dải ô dọc 40×40 (ô đang chụp viền vàng, chạm để chụp lại ô đó).
+  - Hàng dưới: ảnh tròn 44px (chọn ảnh từ máy cho ô), nút chụp, nút Chỉnh (khi mở dải chỉnh thì thành mũi tên thu gọn màu vàng). Dải chỉnh hiện giữa khung ngắm và hàng nút.
+- Icon mới từ Figma: `img/cam/camSwitch.svg`, `resetFlip.svg`, `sliders24.svg`, `collapseY.svg`.
+- Mô tả bên dưới là bản trước (section `627:2392`); logic chụp, hẹn giờ, làm đẹp, clip giữ nguyên.
+
+### Bản trước
 
 - `camera.js` dựng theo thiết kế: thanh trên (logo về trang chủ, hẹn giờ tắt → 3s → 5s, đổi camera trước/sau, flash, **Xuất** sang trang Xuất; nút đang bật chỉ đổi icon sang vàng), khung ngắm tràn màn hình (phần ngoài tỉ lệ ô được tối đi, ảnh chụp cắt đúng vùng sáng), sơ đồ ô của khung ở góc trên trái.
 - Thanh dưới 2 trạng thái:
