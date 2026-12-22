@@ -33,9 +33,6 @@
     { key: 'eye',      group: 'beauty', label: 'Mắt',        min: -1, max: 1, def: 0 },
     { key: 'exposure', group: 'color',  label: 'Phơi sáng',  min: -1, max: 1, def: 0 },
     { key: 'contrast', group: 'color',  label: 'Tương phản', min: -1, max: 1, def: 0 },
-    { key: 'high',     group: 'color',  label: 'Vùng sáng',  min: -1, max: 1, def: 0 },
-    { key: 'shadow',   group: 'color',  label: 'Vùng tối',   min: -1, max: 1, def: 0 },
-    { key: 'warmth',   group: 'color',  label: 'Nhiệt độ',   min: -1, max: 1, def: 0 },
     { key: 'sat',      group: 'color',  label: 'Bão hòa',    min: -1, max: 1, def: 0 },
     { key: 'sharp',    group: 'color',  label: 'Sắc nét',    min: 0,  max: 1, def: 0 },
     { key: 'grain',    group: 'color',  label: 'Hạt phim',   min: 0,  max: 1, def: 0 }
@@ -218,7 +215,7 @@
   // Màu kiểu iPhone: Phơi sáng, Độ sáng, Tương phản, Bão hoà (GPUPixel),
   // Độ ấm (white balance của GPUPixel, có cả chiều lạnh), Độ nét (unsharp mask 3x3)
   var FS_COLOR = HEAD + [
-    'uniform float uExposure, uBright, uContrast, uSat, uWarm, uSharp, uGrain, uSeed, uHigh, uShadow;',
+    'uniform float uExposure, uBright, uContrast, uSat, uWarm, uSharp, uGrain, uSeed;',
     'float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }',
     'void main(){',
     '  vec3 rgb = T(vUv).rgb;',
@@ -233,8 +230,6 @@
     '  rgb = (rgb - 0.5) * uContrast + 0.5;',
     '  float lum = dot(rgb, vec3(0.2125, 0.7154, 0.0721));',
     '  rgb = mix(vec3(lum), rgb, uSat);',
-    '  rgb *= 1.0 + uHigh * 0.35 * smoothstep(0.35, 0.95, lum);', // Vùng sáng
-    '  rgb *= 1.0 + uShadow * (uShadow > 0.0 ? 0.8 : 0.55) * (1.0 - smoothstep(0.0, 0.55, lum));', // Vùng tối
     '  if (uWarm != 0.0) {',
     '    vec3 f = uWarm > 0.0 ? vec3(0.93, 0.54, 0.0) : vec3(0.0, 0.62, 0.93);',
     '    vec3 c = clamp(rgb, 0.0, 1.0);',
@@ -476,8 +471,6 @@
       gl.uniform1f(u.uContrast, 1 + (pr.contrast || 0) * 0.5);
       gl.uniform1f(u.uSat, 1 + (pr.sat || 0));
       gl.uniform1f(u.uWarm, (pr.warmth || 0) * 0.3);
-      gl.uniform1f(u.uHigh, pr.high || 0);
-      gl.uniform1f(u.uShadow, pr.shadow || 0);
       gl.uniform1f(u.uSharp, (pr.sharp || 0) * 1.5);
       gl.uniform1f(u.uGrain, pr.grain || 0);
       gl.uniform1f(u.uSeed, Math.floor(performance.now() / 42) % 997);

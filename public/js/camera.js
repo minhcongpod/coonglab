@@ -1,4 +1,4 @@
-// Màn chụp ảnh (thiết kế Figma 644:672): cột trái = sơ đồ + dải ô, giữa = khung ngắm, cột phải = nút;
+// Màn chụp ảnh (thiết kế Figma 644:672): thanh trên = Back, flash, đổi camera, hẹn giờ, Xuất; cột trái = sơ đồ + dải ô, bên phải = khung ngắm;
 // dưới là thanh trượt + thẻ chỉnh (luôn hiện), hàng cuối = ảnh tròn, nút chụp, đưa chỉnh về 0.
 import { S, go, tplNow, getCamSlot, camTarget, firstEmpty, pickPhotos, makePhoto, newSlot, hasPhotos, openExport } from './main.js';
 
@@ -48,7 +48,6 @@ function saveStore() {
 
 // Icon chỉnh (24px, nét 1.5, tự vẽ theo phong cách bộ icon trong file Figma)
 const ADJ_ICONS = {
-  auto: '<path d="M4.2 19.8L14.6 9.4M12.7 7.5l3.8 3.8M4.2 19.8a1.35 1.35 0 0 1 0-1.9L15.1 7a1.35 1.35 0 0 1 1.9 1.9L6.1 19.8a1.35 1.35 0 0 1-1.9 0z" /><path d="M18.5 2.75v3M20 4.25h-3M8.5 3.75v3M10 5.25H7M19.5 13.5v3M21 15h-3"/>',
   smooth: '<circle cx="12" cy="12" r="8.25"/><path d="M8.9 14c1.7 1.6 4.5 1.6 6.2 0"/><path d="M9.4 9.9h.01M14.6 9.9h.01" stroke-width="2"/>',
   eye: '<path d="M2.75 12S6.2 6.25 12 6.25 21.25 12 21.25 12 17.8 17.75 12 17.75 2.75 12 2.75 12z"/><circle cx="12" cy="12" r="2.75"/>',
   white: '<circle cx="10.25" cy="13.5" r="6.75"/><path d="M7.7 15.2c1.4 1.3 3.7 1.3 5.1 0"/><path d="M8.2 11.9h.01M12.3 11.9h.01" stroke-width="2"/><path d="M18.75 2.75v5M21.25 5.25h-5"/>',
@@ -58,7 +57,7 @@ const ADJ_ICONS = {
   grain: '<circle cx="12" cy="12" r="8.25"/><g fill="currentColor" stroke="none"><circle cx="9" cy="8.6" r=".95"/><circle cx="14.4" cy="9.2" r=".95"/><circle cx="11.6" cy="12.2" r=".95"/><circle cx="8.2" cy="13.9" r=".95"/><circle cx="15.6" cy="13.4" r=".95"/><circle cx="12.4" cy="16" r=".95"/></g>',
 };
 // Icon lấy thẳng từ Figma
-const ADJ_FILES = { exposure: 'sun', contrast: 'contrast', high: 'sparkle', shadow: 'moon', warmth: 'thermometer' };
+const ADJ_FILES = { auto: 'sparkle', exposure: 'sun', contrast: 'contrast' };
 const adjSvg = (k) => ADJ_FILES[k] ? mico(ADJ_FILES[k], 24) : `<svg class="adj-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${ADJ_ICONS[k]}</svg>`;
 export function closeCamera() {
   freshOpen = true;
@@ -113,8 +112,12 @@ export function openCamera() {
   app.innerHTML = `
   <div class="screen camx">
     <div class="cx-top">
-      <div class="cx-lead"><button class="cx-back" data-a="back" aria-label="Quay lại"><svg class="ic"><use href="#i-back"/></svg></button>
-      <button class="cx-logo" data-a="home" aria-label="Trang chủ"><svg viewBox="0 0.7 93 25.75" width="89.4" height="26.1" fill="#fff">${COONG_SVG}</svg><span>lab</span></button></div>
+      <button class="cx-back" data-a="back" aria-label="Về trang chủ"><svg class="ic"><use href="#i-back"/></svg></button>
+      <div class="cx-acts">
+        <button class="cx-cb ${flash ? 'on' : ''}" data-a="flash" aria-label="Flash">${mico('bolt')}</button>
+        <button class="cx-cb ${facing === 'environment' ? 'on' : ''}" data-a="switch" aria-label="Đổi camera trước/sau">${mico('camSwitch')}</button>
+        <button class="cx-cb" data-a="timer" aria-label="Hẹn giờ"></button>
+      </div>
       <button class="cx-export" data-a="export">Xuất</button>
     </div>
     <div class="cx-main">
@@ -125,12 +128,6 @@ export function openCamera() {
           <div class="cx-guide full"></div>
           <div class="cx-count" hidden></div>
           <div class="err" hidden><p></p><button class="btn y sm" data-a="pick2">Chọn ảnh</button></div>
-        </div>
-        <div class="cx-bcol">
-          <button class="cx-cb" data-a="tpl" aria-label="Đổi khung">${img('polaroid', 32, 32)}</button>
-          <button class="cx-cb ${flash ? 'on' : ''}" data-a="flash" aria-label="Flash">${mico('bolt')}</button>
-          <button class="cx-cb ${facing === 'environment' ? 'on' : ''}" data-a="switch" aria-label="Đổi camera trước/sau">${mico('camSwitch')}</button>
-          <button class="cx-cb" data-a="timer" aria-label="Hẹn giờ"></button>
         </div>
       </div>
     </div>
@@ -157,14 +154,14 @@ export function openCamera() {
   const mid = app.querySelector('.cx-main');
   const rowEl = app.querySelector('.cx-row');
 
-  // ---- khung ngắm có đúng tỉ lệ ô, nằm giữa 2 cột nút ----
+  // ---- khung ngắm có đúng tỉ lệ ô, nằm bên phải cột ô ảnh ----
   const slotAspect = () => { const r = t.slots[idx] || t.slots[0]; return r.w / r.h; };
   const guideRect = () => {
     const W = vf.clientWidth, H = vf.clientHeight;
     return { x: 0, y: 0, w: W, h: H, W, H };
   };
   const layoutGuide = () => {
-    const availW = mid.clientWidth - 32 - 40 * 2 - 20;
+    const availW = mid.clientWidth - 32 - 52 - 10;
     const availH = mid.clientHeight - 32;
     if (availW <= 0 || availH <= 0) return;
     const a = slotAspect();
@@ -172,22 +169,28 @@ export function openCamera() {
     if (h > availH) { h = availH; w = h * a; }
     vf.style.width = Math.floor(w) + 'px';
     vf.style.height = Math.floor(h) + 'px';
-    rowEl.style.height = Math.min(availH, Math.max(Math.floor(h), 184)) + 'px';
+    rowEl.style.height = Math.min(availH, Math.max(Math.floor(h), 164)) + 'px';
   };
 
   // ---- sơ đồ các ô của khung (cột trái) ----
   const drawMap = () => {
     const m = app.querySelector('.cx-map');
     if (!m) return;
-    const xs = t.slots.map((r) => r.x), ys = t.slots.map((r) => r.y);
-    const x0 = Math.min(...xs), y0 = Math.min(...ys);
-    const x1 = Math.max(...t.slots.map((r) => r.x + r.w)), y1 = Math.max(...t.slots.map((r) => r.y + r.h));
-    const k = Math.min(40 / (x1 - x0), 64 / (y1 - y0));
-    m.style.width = (x1 - x0) * k + 'px';
-    m.style.height = (y1 - y0) * k + 'px';
-    m.innerHTML = t.slots.map((r, i) => {
+    let cells;
+    if (t.mine) { // khung tự tải lên: đúng vị trí thật
+      const x0 = Math.min(...t.slots.map((r) => r.x)), y0 = Math.min(...t.slots.map((r) => r.y));
+      const x1 = Math.max(...t.slots.map((r) => r.x + r.w)), y1 = Math.max(...t.slots.map((r) => r.y + r.h));
+      const k = Math.min(52 / (x1 - x0), 96 / (y1 - y0));
+      cells = t.slots.map((r) => ({ x: (r.x - x0) * k, y: (r.y - y0) * k, w: r.w * k, h: r.h * k }));
+    } else { // khung cơ bản: lưới khít 2 cột như thiết kế
+      const w = 25.7, h = w / slotAspect(), g = 0.6;
+      cells = t.slots.map((_, i) => ({ x: (i % 2) * (w + g), y: Math.floor(i / 2) * (h + g), w, h }));
+    }
+    m.style.width = Math.max(...cells.map((c) => c.x + c.w)) + 'px';
+    m.style.height = Math.max(...cells.map((c) => c.y + c.h)) + 'px';
+    m.innerHTML = cells.map((c, i) => {
       const ph = S.slots[i] && S.slots[i].photo;
-      return `<i class="${i === idx ? 'cur' : ''}" style="left:${(r.x - x0) * k}px;top:${(r.y - y0) * k}px;width:${r.w * k}px;height:${r.h * k}px">${ph ? `<img src="${photoThumb(ph)}" alt="">` : ''}</i>`;
+      return `<i style="left:${c.x}px;top:${c.y}px;width:${c.w}px;height:${c.h}px">${ph ? `<img src="${photoThumb(ph)}" alt="">` : ''}</i>`;
     }).join('');
   };
 
@@ -209,7 +212,6 @@ export function openCamera() {
       else if (bot > strip.scrollTop + strip.clientHeight) strip.scrollTop = bot - strip.clientHeight;
     }
   };
-  q('tpl').onclick = () => { keepAdjust = true; go('home'); };
   q('reset').onclick = () => {
     if (!beauty) return;
     beauty.reset();
@@ -366,7 +368,6 @@ export function openCamera() {
     applyMirror();
     startStream(video, errBox).then(applyMirror);
   };
-  q('home').onclick = () => { keepAdjust = true; go('home'); };
   q('back').onclick = () => { keepAdjust = true; go('home'); };
   q('export').onclick = () => {
     if (!hasPhotos()) return;

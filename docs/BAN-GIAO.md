@@ -45,7 +45,7 @@ Thêm khung mới: thêm một phần tử vào `TEMPLATES` trong `templates.js`
 ## 4a. Luồng 3 trang (từ 18/12/2026, bỏ màn chỉnh sửa)
 
 1. **Trang chủ** (`renderHome` trong `main.js`, thiết kế Figma `644:1968`): logo, icon tải khung lên, lưới thẻ khung (chạm để chọn, thẻ đang chọn viền vàng + dấu tích), nút **Dùng khung này** mở màn chụp. Tab lọc: Tất cả / 1 ảnh / 2 ảnh / 4 ảnh / 6 ảnh (lọc theo số ô); thêm tab Của tôi khi máy có khung tự tải lên. Chọn ảnh có sẵn bằng ảnh tròn ở màn chụp.
-2. **Chụp ảnh** (`camera.js`): xem mục 4b. Nút Back (bên trái logo), logo và nút khung (Polaroid trắng) đều đưa về trang chủ, giữ ảnh đã chụp.
+2. **Chụp ảnh** (`camera.js`): xem mục 4b. Nút Back đưa về trang chủ, giữ ảnh đã chụp.
 3. **Xuất** (`renderExport` trong `main.js`): ảnh ghép (chạm vào ô để quay lại chụp ô đó), Lưu ảnh / Chia sẻ, **Clip hậu trường** (xem trước, Lưu clip / Chia sẻ clip), In lấy liền (sắp có), Chụp bộ mới (xoá ảnh, mở camera).
 - Ảnh ghép không áp thêm preset màu (`S.preset = 'none'`); màu và làm đẹp đã chỉnh trên camera.
 - **Clip hậu trường** (`clip.js`): khi camera mở, cứ 1/12 giây giữ một khung hình 640px của khung ngắm (đã làm đẹp, đúng vùng cắt) trong bộ nhớ, chỉ giữ ~2 giây gần nhất. Mỗi lần chụp, 2 giây đó được nén JPEG và gắn vào ô (`S.slots[i].clip`). Ở trang Xuất, các đoạn ghép theo thứ tự ô; Lưu/Chia sẻ thì quay lại thành video bằng MediaRecorder (MP4 H.264 trên Safari/Chrome mới, WebM nếu không có MP4), mất đúng bằng độ dài clip (4 ảnh ≈ 8 giây). Ảnh chọn từ máy không có clip.
@@ -57,10 +57,10 @@ Thêm khung mới: thêm một phần tử vào `TEMPLATES` trong `templates.js`
 
 ## 4b. Màn chụp ảnh (thiết kế Figma mới nhất: `644:672`)
 
-- Bố cục v3 (22/12/2026): thanh trên có Back + logo và nút Xuất. Khung ngắm bo góc 16px, đúng tỉ lệ ô đang chụp, nằm giữa 2 cột 40px sát mép:
-  - Cột trái: sơ đồ ô của khung, dưới là dải ô dọc 40×40 (ô đang chụp viền vàng, chạm để chụp lại ô đó).
-  - Cột phải: Đổi khung (về trang chủ), Flash, Đổi camera trước/sau, Hẹn giờ. Nút đang bật thì icon vàng.
-  - Dưới khung ngắm **luôn hiện** thanh trượt và hàng thẻ chỉnh 64×76 (cuộn ngang, thẻ đang chọn nền trắng): Tự động, Mịn da, Sáng da, Son, Mắt, Phơi sáng, Tương phản, Vùng sáng, Vùng tối, Nhiệt độ, Bão hòa, Sắc nét, Hạt phim. Mục hai chiều có vạch ở giữa.
+- Bố cục v3 (22/12/2026): thanh trên có Back (về trang chủ, cũng là chỗ đổi khung), Flash, Đổi camera trước/sau, Hẹn giờ, Xuất. Nút đang bật thì icon vàng. Không có logo.
+  - Cột trái 52px: sơ đồ ô của khung, dưới là dải ô dọc 52×52 (ô đang chụp viền vàng, chạm để chụp lại ô đó).
+  - Khung ngắm bo góc 16px, đúng tỉ lệ ô đang chụp, chiếm phần còn lại bên phải.
+  - Dưới khung ngắm **luôn hiện** thanh trượt và hàng thẻ chỉnh 64×76 (cuộn ngang, thẻ đang chọn nền trắng): Tự động, Mịn da, Sáng da, Son, Mắt, Phơi sáng, Tương phản, Bão hòa, Sắc nét, Hạt phim. Mục hai chiều có vạch ở giữa. Thẻ Vùng sáng, Vùng tối, Nhiệt độ trong Figma chỉ là minh hoạ, app không có.
   - Hàng cuối: ảnh tròn 44px (chọn ảnh từ máy cho ô), nút chụp, nút vàng **đưa mọi chỉnh về 0**.
 - Máy không chạy được bộ lọc (không có WebGL) thì ẩn cả thanh trượt và thẻ chỉnh.
 - Chụp xong ảnh vào ô luôn (không có bước xem lại), tự nhảy sang ô trống kế tiếp.
@@ -68,7 +68,7 @@ Thêm khung mới: thêm một phần tử vào `TEMPLATES` trong `templates.js`
 - Giữ ngón tay trên khung ngắm để xem ảnh gốc chưa chỉnh (như iPhone), thả tay là trở lại. Màn chụp không hiện thông báo (toast) nào.
 - **Tự động** = Mịn da 30% + Sáng da 20%. Mỗi lần vào màn chụp đều bật Tự động (đi đổi khung rồi quay lại thì giữ chỉnh đang có). Bật thì chỉ icon và chữ Tự động sáng vàng; bấm lại để tắt hết; kéo tay bất kỳ thanh nào thì Tự động tắt.
 - Thông số chỉ giữ trong phiên chụp (không lấy lại thông số cũ khi mở camera). Bộ nhận diện khuôn mặt (~13MB) chỉ tải khi dùng Mắt hoặc Son.
-- Icon lấy từ Figma đặt ở `public/img/cam/` (shutter, bolt, polaroid, timer3, timer5, timerOff, camSwitch, rotateLeft, sun, contrast, sparkle, moon, thermometer). Icon các mục còn lại vẽ riêng trong `ADJ_ICONS` của `camera.js`.
+- Icon lấy từ Figma đặt ở `public/img/cam/` (shutter, bolt, timer3, timer5, timerOff, camSwitch, rotateLeft, sun, contrast, sparkle). Icon các mục còn lại vẽ riêng trong `ADJ_ICONS` của `camera.js`.
 - `beauty-panel.js` (bảng chỉnh kiểu cũ) không còn được dùng.
 
 ## 5. Thiết kế
