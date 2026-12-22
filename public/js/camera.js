@@ -86,7 +86,7 @@ function parkStream() {
   stream = null;
 }
 
-// ----- đèn flash (torch) của camera sau -----
+// ----- đèn flash (torch) của camera sau: chỉ lóe lúc chụp -----
 let torchOn = false;
 function torchable() {
   const tr = videoTrack();
@@ -106,9 +106,9 @@ async function setTorch(on) {
   const a = await send(full), b = a || await send(bare);
   if (run !== torchRun) return torchOn;
   if (!b) torchOn = false;
-  if (on) [300, 1000].forEach((ms, i) => setTimeout(() => {
+  [300, 1000].forEach((ms, i) => setTimeout(() => {
     if (run !== torchRun || tr !== videoTrack() || tr.readyState !== 'live') return;
-    send(i ? bare : full).then((ok) => { if (ok && run === torchRun) torchOn = true; });
+    send(i ? bare : full).then((ok) => { if (ok && run === torchRun) torchOn = on; });
   }, ms));
   return torchOn;
 }
@@ -212,8 +212,8 @@ export function openCamera() {
     <div class="cx-top">
       <button class="cbtn clear" data-a="back" aria-label="Về trang chủ"><svg class="ic"><use href="#i-back"/></svg></button>
       <div class="cx-acts">
-        <button class="cx-cb ${flash ? 'on' : ''}" data-a="flash" aria-label="Flash">${mico('bolt')}</button>
-        <button class="cx-cb ${facing === 'environment' ? 'on' : ''}" data-a="switch" aria-label="Đổi camera trước/sau">${mico('camSwitch')}</button>
+        <button class="cx-cb" data-a="flash" aria-label="Flash">${mico(flash ? 'bolt' : 'boltSlash')}</button>
+        <button class="cx-cb" data-a="switch" aria-label="Đổi camera trước/sau">${mico('camSwitch')}</button>
         <button class="cx-cb" data-a="timer" aria-label="Hẹn giờ"></button>
       </div>
       <button class="cx-export" data-a="export">Xuất</button>
@@ -469,19 +469,18 @@ export function openCamera() {
     timer = timer === 0 ? 3 : timer === 3 ? 5 : 0;
     drawTimer();
   };
-  // Camera sau: bấm là đèn sáng ngay. Camera trước: màn hình lóe trắng lúc chụp.
+  // Bật flash: chỉ lóe lúc chụp. Camera sau dùng đèn máy, camera trước dùng màn hình trắng.
   const syncFlash = async () => {
     const b = q('flash');
     if (!b) return;
     const back = facing === 'environment';
-    b.classList.toggle('on', flash);
+    b.innerHTML = mico(flash ? 'bolt' : 'boltSlash');
     b.setAttribute('aria-pressed', flash);
-    await setTorch(flash && back);
     if (back && !torchable()) await wait(600); // Android báo khả năng đèn chậm hơn hình một chút
     if (b.isConnected) b.classList.toggle('off', facing === 'environment' && alive() && !torchable()); // máy không có đèn
   };
   q('flash').onclick = () => { flash = !flash; syncFlash(); };
-  const ready = () => { applyMirror(); q('switch')?.classList.toggle('on', facing === 'environment'); return syncFlash(); };
+  const ready = () => { applyMirror(); return syncFlash(); };
   q('switch').onclick = async () => {
     if (opening) return;
     // chỉ đổi khi camera kia đã mở xong; máy chỉ có một camera thì giữ nguyên, không lật hình
@@ -534,15 +533,21 @@ export function openCamera() {
     }
     stopRun();
   };
-  async function capture() {
+  let shooting = null; // đang chờ flash thì bấm thêm không chụp chồng
+  const capture = () => shooting || (shooting = takeShot().finally(() => { shooting = null; }));
+  async function takeShot() {
     const fx = app.querySelector('.flashfx');
-    if (flash && facing === 'environment') {
-      if (!torchOn && await setTorch(true)) await wait(350);
+    const lamp = flash && facing === 'environment';
+    if (lamp) {
+      await setTorch(true);
+      await wait(700); // đèn sáng hẳn và camera cân lại sáng
     } else if (flash) { fx.classList.add('on'); await wait(500); } // chờ camera bắt sáng theo màn hình trắng
+    if (!video.isConnected || !alive()) { setTorch(false); return false; }
     const shotAt = performance.now();
     let src = video;
     if (beautyOn() && beauty.renderFrame(beauty.opts.captureSide)) src = beauty.canvas;
     const shot = grab(src, video, guideRect(), facing === 'user' && mirror);
+    if (lamp) setTorch(false);
     fx.classList.remove('on');
     if (!flash) { fx.classList.add('on'); requestAnimationFrame(() => fx.classList.remove('on')); }
     S.slots[idx] = newSlot(makePhoto(shot));

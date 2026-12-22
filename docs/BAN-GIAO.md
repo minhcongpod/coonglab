@@ -66,7 +66,7 @@ Thêm khung mới: thêm một phần tử vào `TEMPLATES` trong `templates.js`
 
 ## 4b. Màn chụp ảnh (thiết kế Figma mới nhất: section `644:2243`, các màn `655:1181`, `655:1286`, `655:1387`, `655:1491`)
 
-- Bố cục v3 (22/12/2026): thanh trên có Back (về trang chủ, cũng là chỗ đổi khung), Flash, Đổi camera trước/sau, Hẹn giờ, Xuất. Nút đang bật thì icon vàng. Không có logo.
+- Bố cục v3 (22/12/2026): thanh trên có Back (về trang chủ, cũng là chỗ đổi khung), Flash, Đổi camera trước/sau, Hẹn giờ, Xuất. Flash bật/tắt đổi icon tia sét / tia sét gạch chéo, màu trắng; nút đổi camera luôn trắng; hẹn giờ đang bật thì vàng (Figma 673:7254). Không có logo.
   - Cột trái 52px: sơ đồ ô của khung, dưới là dải ô dọc 52×52 (ô đang chụp viền vàng, chạm để chụp lại ô đó). Mép dải mờ dần 52px ở phía còn ô bị khuất.
   - Khung 1 ảnh cũng có cột trái như các khung khác (22/12/2026, người dùng đổi lại).
   - Hàng nút dưới (Figma 652:872): nút ảnh và nút đưa về 0 cỡ 52px, nằm giữa hai bên nút chụp.
@@ -104,7 +104,7 @@ Camera chỉ chạy trên https hoặc localhost.
 
 ## Cập nhật 22/12/2026: camera, flash, clip, màn Xuất
 
-- **Flash** (`setTorch` trong `camera.js`): camera sau bật đèn máy ngay khi bấm, giữ sáng tới khi tắt; camera trước lóe trắng màn hình 0,5 giây lúc chụp. Máy không cho web bật đèn thì nút mờ đi.
+- **Flash** (`setTorch` trong `camera.js`): chỉ lóe lúc chụp: camera sau bật đèn máy 0,7 giây rồi chụp và tắt; camera trước lóe trắng màn hình 0,5 giây lúc chụp. Máy không cho web bật đèn thì nút mờ đi.
 - **Đổi camera** (`openSide`): xin đích danh camera sau. Hình chỉ lật gương khi camera trước đã thật sự lên hình. Máy một camera thì giữ nguyên.
 - **Quyền camera**: iPhone không nhớ quyền cho app ghim ra màn hình chính (WebKit 215884), nên tối đa còn 1 lần hỏi mỗi lần mở app. Để không hỏi thêm: `KEEP` giữ camera khi rời màn chụp, `main.js go()` không đổi địa chỉ khi `STANDALONE`.
 - **Màn chưa cấp quyền** (Figma 655:1491): nút "Vào cài đặt" xin lại quyền, nếu vẫn bị chặn thì hiện 3 bước hướng dẫn. Web không tự mở được Cài đặt của máy.
