@@ -1,9 +1,10 @@
-// Coong Lab · 3 trang: Trang chủ (chọn khung) → Chụp ảnh → Xuất (ảnh + clip hậu trường)
+// Coong Lab · Trang chủ (chọn khung) → Chụp ảnh → Xuất (ảnh + clip hậu trường). Trang phụ /khung: tải khung lên, lấy khung mẫu
 import { TEMPLATES, CATEGORIES, inCategory, resolveTemplate, todayLabel } from './templates.js';
 import { NEUTRAL, loadFile, makePhoto, scaleTo } from './imageproc.js';
 import { renderComposite, newSlot, ensureFonts, exportBlob } from './render.js';
 import { openCamera, closeCamera, COONG_SVG } from './camera.js';
 import { track } from './firebase.js';
+import { addFrame, removeFrame, loadMyFrames, myFrames } from './custom.js';
 import { collectClips, playPreview, encodeClip, canEncode } from './clip.js';
 
 const app = document.getElementById('app');
@@ -13,7 +14,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 
 export const S = {
   view: 'home',
-  tpl: 'polaroid',
+  tpl: 'polaroid-4',
   ratio: '4x6',
   slots: [],
   sel: 0,
@@ -76,12 +77,14 @@ function tplThumb(id, ratio = '3:4') {
 export function go(view) {
   if (S.view === 'camera' && view !== 'camera') closeCamera();
   S.view = view;
+  try { history.replaceState(null, '', view === 'frames' ? '/khung' : '/'); } catch (e) { /* bỏ qua */ }
   render();
 }
 
 export function render() {
   if (S.view === 'camera') openCamera();
   else if (S.view === 'export') renderExport();
+  else if (S.view === 'frames') renderFrames();
   else renderHome();
 }
 
@@ -148,19 +151,20 @@ export function camTarget(i) {
 export const getCamSlot = () => camSlot;
 
 // ======== TRANG CHỦ (Figma 644:1968): logo, tab lọc, lưới khung, nút "Dùng khung này" ========
-const sizeShort = (t) => (t.free ? 'tuỳ tỉ lệ' : t.size.replace(/\s*in$/, '').replace(/\s*×\s*/, 'x'));
+const sizeShort = (t) => t.size.replace(/\s*cm$/, '').replace(/\s*×\s*/, 'x');
 function renderHome() {
-  if (!CATEGORIES.some((c) => c.id === S.tplCat)) S.tplCat = 'all';
+  const cats = CATEGORIES.filter((c) => c.id !== 'mine' || myFrames().length);
+  if (!cats.some((c) => c.id === S.tplCat)) S.tplCat = 'all';
   const list = TEMPLATES.filter((t) => inCategory(t, S.tplCat));
   app.innerHTML = `
   <div class="screen hm">
-    <div class="hm-top"><span class="hm-logo"><svg viewBox="0 0.7 93 25.75" width="89" height="26" fill="#fff">${COONG_SVG}</svg><b>lab</b></span></div>
-    <div class="hm-tabs">${CATEGORIES.map((c) => `<button class="hm-tab ${S.tplCat === c.id ? 'on' : ''}" data-cat="${c.id}">${c.label}</button>`).join('')}</div>
+    <div class="hm-top"><span class="hm-logo"><svg viewBox="0 0.7 93 25.75" width="89" height="26" fill="#fff">${COONG_SVG}</svg><b>lab</b></span><button class="hm-up" data-act="frames" aria-label="Tải khung của bạn lên">${ic('share')}</button></div>
+    <div class="hm-tabs">${cats.map((c) => `<button class="hm-tab ${S.tplCat === c.id ? 'on' : ''}" data-cat="${c.id}">${c.label}</button>`).join('')}</div>
     <div class="hm-grid">
       ${list.map((t) => `<button class="hm-card ${S.tpl === t.id ? 'on' : ''}" data-tpl="${t.id}">
         <span class="hm-pv"><img src="${tplThumb(t.id)}" alt=""></span>
         <span class="hm-name"><b>${esc(t.name)}</b>${S.tpl === t.id ? ic('check', 'hm-ck') : ''}</span>
-        <small>${t.free ? '1 ảnh' : t.slots.length + ' ảnh'} · ${sizeShort(t)}</small>
+        <small>${t.slots.length} ảnh · ${sizeShort(t)}</small>
       </button>`).join('')}
     </div>
     <button class="hm-use" data-act="use">Dùng khung này</button>
@@ -177,11 +181,92 @@ function renderHome() {
     track('template_select', { id: S.tpl });
     renderHome();
   })));
+  app.querySelector('[data-act=frames]').onclick = () => go('frames');
   app.querySelector('[data-act=use]').onclick = () => {
     ensureSlots();
     camTarget(Math.max(0, firstEmpty()));
     go('camera');
   };
+}
+
+// ======== TRANG KHUNG CỦA BẠN (/khung): tải khung lên máy, lấy khung mẫu để thiết kế ========
+const SAMPLES = [
+  { n: 1, note: 'Giấy dọc, không cắt' },
+  { n: 2, note: 'Giấy ngang, cắt đôi thành 2 tấm 7,5 × 10 cm' },
+  { n: 4, note: 'Giấy dọc, cắt đôi thành 2 dải 5 × 15 cm' },
+  { n: 6, note: 'Giấy dọc, cắt đôi thành 2 dải 5 × 15 cm' },
+];
+const FRAME_ERR = {
+  decode: 'Không mở được ảnh này. Hãy dùng file PNG.',
+  ratio: 'Khung phải đúng tỉ lệ 10 × 15 cm',
+  empty: 'File này trong suốt hoàn toàn, chưa có khung',
+  store: 'Máy không cho lưu khung. Thử tắt chế độ ẩn danh.',
+};
+function sheet(html) {
+  const d = document.createElement('div');
+  d.className = 'scrim';
+  d.innerHTML = `<div class="sheet"><div class="grab"></div>${html}</div>`;
+  app.appendChild(d);
+  return new Promise((ok) => {
+    d.onclick = (e) => {
+      const b = e.target.closest('[data-v]');
+      if (!b && e.target !== d) return;
+      d.remove();
+      ok(b ? b.dataset.v : '');
+    };
+  });
+}
+const askCount = async () => {
+  hideBusy();
+  return +(await sheet(`<div class="fr-ask"><b>Khung này có mấy ảnh?</b><p>File không có ô trong suốt nên ảnh sẽ được đặt lên trên, đúng vị trí của khung mẫu.</p><div class="fr-n">${[1, 4, 6].map((n) => `<button class="btn" data-v="${n}">${n} ảnh</button>`).join('')}</div></div>`));
+};
+function renderFrames() {
+  const mine = myFrames();
+  app.innerHTML = `
+  <div class="screen fr">
+    <div class="topbar"><button class="ib clear" data-a="back" aria-label="Về trang chủ">${ic('back')}</button><div class="ttl">Khung của bạn</div></div>
+    <div class="fr-body">
+      <button class="btn y fr-up" data-a="up">${ic('share')} Tải khung lên</button>
+      <p class="fr-note">Khung chỉ lưu trong trình duyệt trên máy này, không gửi lên hệ thống. Xoá dữ liệu trình duyệt thì khung mất, nhớ giữ file gốc.</p>
+      <input type="file" accept="image/png,image/jpeg,image/webp" hidden>
+      ${mine.length ? `<div class="fr-list">${mine.map((t) => `<div class="fr-row"><span class="fr-th"><img src="${tplThumb(t.id)}" alt=""></span><span class="grow"><b>${esc(t.name)}</b><small>${t.slots.length} ảnh · ${t.size}</small></span><button class="ib clear" data-del="${t.id}" aria-label="Xoá khung ${esc(t.name)}">${ic('trash')}</button></div>`).join('')}</div>` : ''}
+      <h2>Khung mẫu để thiết kế</h2>
+      <ol class="fr-how">
+        <li>Tải khung mẫu: PNG cho Canva, Photoshop; SVG cho Figma, Illustrator.</li>
+        <li>Trang trí phần nền, giữ các ô ảnh trong suốt.</li>
+        <li>Xuất PNG nền trong suốt, đúng 1200 × 1800 px (khung 2 ảnh: 1800 × 1200 px).</li>
+        <li>Gửi vào điện thoại dạng file, đừng gửi dạng ảnh qua Zalo hay Messenger vì sẽ mất nền trong suốt. Rồi bấm Tải khung lên.</li>
+      </ol>
+      <div class="fr-list">${SAMPLES.map(({ n, note }) => `<div class="fr-row"><span class="fr-th fr-chk"><img src="/khung-mau/coonglab-${n}-anh.png" alt=""></span><span class="grow"><b>${n} ảnh</b><small>${note}</small><span class="fr-dl"><a class="btn sm" href="/khung-mau/coonglab-${n}-anh.png" download>PNG</a><a class="btn sm" href="/khung-mau/coonglab-${n}-anh.svg" download>SVG</a></span></span></div>`).join('')}</div>
+    </div>
+  </div>`;
+  app.querySelector('[data-a=back]').onclick = () => go('home');
+  const inp = app.querySelector('.fr input');
+  app.querySelector('[data-a=up]').onclick = () => { inp.value = ''; inp.click(); };
+  inp.onchange = async () => {
+    const f = inp.files[0];
+    if (!f) return;
+    showBusy('Đang đọc khung…');
+    try {
+      S.tpl = await addFrame(f, askCount);
+      hideBusy();
+      ensureSlots();
+      S.tplCat = 'mine';
+      track('frame_upload', { slots: nSlots() });
+      go('home');
+    } catch (e) {
+      hideBusy();
+      if (e.message !== 'cancel') toast(FRAME_ERR[e.message] || 'Không thêm được khung này');
+    }
+  };
+  app.querySelectorAll('[data-del]').forEach((b) => (b.onclick = async () => {
+    const id = b.dataset.del;
+    const v = await sheet(`<div class="fr-ask"><b>Xoá khung này khỏi máy?</b><div class="fr-n"><button class="btn" data-v="">Giữ lại</button><button class="btn y" data-v="1">Xoá</button></div></div>`);
+    if (!v) return;
+    try { await removeFrame(id); } catch (e) { toast('Chưa xoá được, thử lại nhé'); return; }
+    if (S.tpl === id) { S.tpl = 'polaroid-4'; ensureSlots(); }
+    renderFrames();
+  }));
 }
 
 // ======== TRANG XUẤT: ảnh vừa tạo + clip hậu trường ========
@@ -302,8 +387,11 @@ function renderExport() {
 export const openExport = () => go('export');
 
 // ------- khởi động -------
+if (location.pathname.replace(/\/$/, '') === '/khung') S.view = 'frames';
 ensureSlots();
 render();
-ensureFonts().then(() => { thumbCache.clear(); if (S.view === 'home') renderHome(); });
+const refresh = () => { if (S.view === 'home' || S.view === 'frames') render(); };
+loadMyFrames().then(() => { if (myFrames().length) refresh(); });
+ensureFonts().then(() => { thumbCache.clear(); refresh(); });
 // dùng cho camera.js
 export { makePhoto, scaleTo, newSlot, hasPhotos };
