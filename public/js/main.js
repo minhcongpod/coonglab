@@ -10,6 +10,7 @@ import { collectClips, playPreview, encodeClip, canEncode } from './clip.js';
 
 const app = document.getElementById('app');
 const fileInput = document.getElementById('file');
+document.addEventListener('touchstart', () => {}, { passive: true }); // iPhone cần dòng này mới hiện trạng thái đang bấm (:active)
 const ic = (id, cls = 'ic') => `<svg class="${cls}"><use href="#i-${id}"/></svg>`;
 // Icon từ Figma (img/cam), tô theo màu chữ
 const mico = (name, s = 24) => `<span class="mico" style="width:${s}px;height:${s}px;-webkit-mask-image:url(/img/cam/${name}.svg);mask-image:url(/img/cam/${name}.svg)"></span>`;

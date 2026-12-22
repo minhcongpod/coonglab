@@ -94,10 +94,22 @@ function torchable() {
   const c = tr.getCapabilities().torch;
   return c === true || (Array.isArray(c) && c.includes(true));
 }
+let torchRun = 0;
+// iPhone có lúc nhận lệnh mà đèn không sáng (camera vừa mở, khai báo thiếu) nên gửi lại vài lần, theo 2 cách
 async function setTorch(on) {
-  const tr = videoTrack();
-  if (!tr || on === torchOn) return torchOn; // vài máy khai báo thiếu khả năng này nên cứ thử bật
-  try { await tr.applyConstraints({ advanced: [{ torch: on }] }); torchOn = on; } catch (e) { torchOn = false; }
+  const run = ++torchRun, tr = videoTrack();
+  if (!tr || (!on && !torchOn)) return torchOn;
+  const send = async (c) => { try { await tr.applyConstraints(c); return true; } catch (e) { return false; } };
+  const keep = tr.getConstraints ? tr.getConstraints() : {};
+  const full = { ...keep, advanced: [{ torch: on }] }, bare = { advanced: [{ torch: on }] };
+  torchOn = on;
+  const a = await send(full), b = a || await send(bare);
+  if (run !== torchRun) return torchOn;
+  if (!b) torchOn = false;
+  if (on) [300, 1000].forEach((ms, i) => setTimeout(() => {
+    if (run !== torchRun || tr !== videoTrack() || tr.readyState !== 'live') return;
+    send(i ? bare : full).then((ok) => { if (ok && run === torchRun) torchOn = true; });
+  }, ms));
   return torchOn;
 }
 
@@ -207,7 +219,7 @@ export function openCamera() {
       <button class="cx-export" data-a="export">Xuất</button>
     </div>
     <div class="cx-main">
-      <div class="cx-row ${n > 1 ? '' : 'solo'}">
+      <div class="cx-row">
         <div class="cx-scol">${n > 1 ? '<div class="cx-map"></div>' : ''}<div class="cx-strip"></div></div>
         <div class="cx-vf">
           <video playsinline muted autoplay></video>
@@ -247,7 +259,7 @@ export function openCamera() {
     return { x: 0, y: 0, w: W, h: H, W, H };
   };
   const layoutGuide = () => {
-    const availW = mid.clientWidth - 32 - (n > 1 ? 52 + 10 : 0); // khung 1 ảnh không có cột ô ảnh
+    const availW = mid.clientWidth - 32 - 52 - 10; // cột ô ảnh bên trái
     const availH = mid.clientHeight - 32;
     if (availW <= 0 || availH <= 0) return;
     const a = slotAspect();
