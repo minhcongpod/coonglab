@@ -10,10 +10,13 @@ export function todayLabel() {
 
 export const CATEGORIES = [
   { id: 'all', label: 'Tất cả' },
-  { id: 'basic', label: 'Cơ bản' },
+  { id: '1', label: '1 ảnh' }, // lọc theo số ảnh trong khung
+  { id: '2', label: '2 ảnh' },
+  { id: '4', label: '4 ảnh' },
+  { id: '6', label: '6 ảnh' },
   { id: 'mine', label: 'Của tôi' }, // khung tự tải lên (custom.js), chỉ hiện khi có
 ];
-export const inCategory = (t, cat) => cat === 'all' || t.cat === cat;
+export const inCategory = (t, cat) => cat === 'all' || (cat === 'mine' ? !!t.mine : t.slots.length === +cat);
 
 // ===== 4 bố cục dùng chung, giấy 10 × 15 cm (1200 × 1800 px, 12 px = 1 mm) =====
 // Mọi ô ảnh tỉ lệ 4:5. Khung 2, 4, 6 ảnh có khe trục giữa = 2 × lề bên: cắt đôi ở giữa thì mỗi nửa có 2 lề bên bằng nhau.

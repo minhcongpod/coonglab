@@ -44,7 +44,7 @@ Thêm khung mới: thêm một phần tử vào `TEMPLATES` trong `templates.js`
 
 ## 4a. Luồng 3 trang (từ 18/12/2026, bỏ màn chỉnh sửa)
 
-1. **Trang chủ** (`renderHome` trong `main.js`, thiết kế Figma `644:1968`): logo, icon tải khung lên, lưới thẻ khung (chạm để chọn, thẻ đang chọn viền vàng + dấu tích), nút **Dùng khung này** mở màn chụp. Tab lọc Tất cả / Cơ bản / Của tôi chỉ hiện khi máy có khung tự tải lên. Chọn ảnh có sẵn bằng ảnh tròn ở màn chụp.
+1. **Trang chủ** (`renderHome` trong `main.js`, thiết kế Figma `644:1968`): logo, icon tải khung lên, lưới thẻ khung (chạm để chọn, thẻ đang chọn viền vàng + dấu tích), nút **Dùng khung này** mở màn chụp. Tab lọc: Tất cả / 1 ảnh / 2 ảnh / 4 ảnh / 6 ảnh (lọc theo số ô); thêm tab Của tôi khi máy có khung tự tải lên. Chọn ảnh có sẵn bằng ảnh tròn ở màn chụp.
 2. **Chụp ảnh** (`camera.js`): xem mục 4b. Nút Back (bên trái logo), logo và nút khung (Polaroid trắng) đều đưa về trang chủ, giữ ảnh đã chụp.
 3. **Xuất** (`renderExport` trong `main.js`): ảnh ghép (chạm vào ô để quay lại chụp ô đó), Lưu ảnh / Chia sẻ, **Clip hậu trường** (xem trước, Lưu clip / Chia sẻ clip), In lấy liền (sắp có), Chụp bộ mới (xoá ảnh, mở camera).
 - Ảnh ghép không áp thêm preset màu (`S.preset = 'none'`); màu và làm đẹp đã chỉnh trên camera.

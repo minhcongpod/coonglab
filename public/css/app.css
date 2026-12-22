@@ -305,7 +305,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:99px;ba
 .hm-logo b{font:700 24px/30px var(--font);letter-spacing:-.48px;color:var(--yellow)}
 .hm-tabs{display:flex;gap:4px;flex:none;overflow-x:auto;scrollbar-width:none}
 .hm-tabs::-webkit-scrollbar{display:none}
-.hm-tab{height:32px;padding:0 16px;border-radius:100px;font:700 16px/20px var(--font);color:rgba(255,255,255,.3);background:transparent;flex:none;white-space:nowrap}
+.hm-tab{height:32px;padding:0 12px;border-radius:100px;font:700 16px/20px var(--font);color:rgba(255,255,255,.3);background:transparent;flex:none;white-space:nowrap}
 .hm-tab.on{background:#141414;color:#fff}
 .hm-grid{flex:1;min-height:0;overflow-y:auto;display:grid;grid-template-columns:1fr 1fr;gap:12px;align-content:start;scrollbar-width:none;overscroll-behavior:contain}
 .hm-grid::-webkit-scrollbar{display:none}
