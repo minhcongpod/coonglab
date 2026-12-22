@@ -273,120 +273,174 @@ function renderFrames() {
   }));
 }
 
-// ======== TRANG XUẤT: ảnh vừa tạo + clip hậu trường ========
+// ======== TRANG XUẤT (Figma 662:1520): xem to một thứ, dải chọn gồm ảnh ghép, clip hậu trường, từng ảnh lẻ ========
+const mico = (name, s = 22) => `<span class="mico" style="width:${s}px;height:${s}px;-webkit-mask-image:url(/img/cam/${name}.svg);mask-image:url(/img/cam/${name}.svg)"></span>`;
+const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const canShareFile = (f) => !!(navigator.canShare && navigator.canShare({ files: [f] }));
+
+// Mở bảng chia sẻ của máy. Nếu tạo file lâu quá, trình duyệt đòi chạm lại thì hỏi thêm một lần chạm.
+async function nativeShare(data) {
+  try { await navigator.share(data); return true; } catch (e) {
+    if (e && e.name === 'AbortError') return false; // người dùng tự đóng
+    if (e && e.name === 'NotAllowedError') {
+      const v = await sheet('<div class="fr-ask"><b>File đã sẵn sàng</b><div class="fr-n"><button class="btn y" data-v="1">Mở để lưu hoặc chia sẻ</button></div></div>');
+      if (!v) return false;
+      try { await navigator.share(data); return true; } catch (e2) { if (e2 && e2.name === 'AbortError') return false; throw e2; }
+    }
+    throw e;
+  }
+}
+async function saveFile(file) {
+  // iPhone: bảng chia sẻ có nút "Lưu hình ảnh / Lưu video" vào app Ảnh
+  if (isIOS && canShareFile(file)) return nativeShare({ files: [file] });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(file);
+  a.download = file.name;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+  toast('Đã lưu');
+  return true;
+}
+async function shareFile(file, text) {
+  if (canShareFile(file)) return nativeShare({ files: [file], title: 'Coong Lab', text });
+  toast('Trình duyệt này chưa hỗ trợ chia sẻ, hãy dùng nút Lưu');
+  return false;
+}
+
+// Clip được quay sẵn ở nền ngay khi mở trang (mất đúng bằng độ dài clip) để lúc bấm Lưu không phải chờ
+let clipJob = null; // { clips, promise, p }
+function clipFor(clips) {
+  if (clipJob && clipJob.clips.length === clips.length && clipJob.clips.every((c, i) => c === clips[i])) return clipJob;
+  const job = { clips, p: 0 };
+  job.promise = encodeClip(clips, (p) => { job.p = p; });
+  job.promise.catch(() => { if (clipJob === job) clipJob = null; });
+  clipJob = job;
+  return job;
+}
+
 let stopPreview = null;
+let xpWatch = null;
 function renderExport() {
   if (stopPreview) { stopPreview(); stopPreview = null; }
+  if (xpWatch) { xpWatch.disconnect(); xpWatch = null; }
   if (!hasPhotos()) { go('home'); return; }
   const t = tplNow();
-  const clips = collectClips(S.slots.slice(0, t.slots.length));
+  const slots = S.slots.slice(0, t.slots.length);
+  const clips = collectClips(slots);
+  const clipSlot = slots.findIndex((s) => s && s.clip && s.clip === clips[0]);
+  const items = [{ kind: 'sheet', label: 'Ảnh ghép' }];
+  if (clips.length && canEncode()) items.push({ kind: 'clip', label: 'Clip hậu trường' });
+  slots.forEach((s, i) => { if (s && s.photo) items.push({ kind: 'one', i, label: `Ảnh ${i + 1}` }); });
+  let cur = items[0];
+
+  const small = document.createElement('canvas');
+  const ks = 120 / Math.max(t.w, t.h);
+  small.width = Math.round(t.w * ks); small.height = Math.round(t.h * ks);
+  renderComposite(small.getContext('2d'), { ...S, selText: -1 }, { scale: ks, quality: 'thumb' });
+  const thumbSrc = (i) => slots[i].photo.thumb.toDataURL('image/jpeg', 0.8);
+
   app.innerHTML = `
   <div class="screen xp">
-    <div class="topbar"><button class="ib clear" data-a="back" aria-label="Quay lại chụp">${ic('back')}</button><div class="ttl">Xuất ảnh<small>${esc(t.name)} · ${t.size}</small></div></div>
-    <div class="xp-body">
-      <div class="xp-pv"><canvas></canvas></div>
-      <p class="xp-hint">Chạm vào ảnh cần chụp lại</p>
-      <div class="xp-row"><button class="btn" data-a="save">${ic('download')} Lưu ảnh</button><button class="btn y" data-a="share">${ic('share')} Chia sẻ</button></div>
-      ${clips.length ? `<div class="clipbox">
-        <div class="clip-hd"><b>Clip hậu trường</b><small>${clips.length} đoạn · 2 giây trước mỗi lần chụp</small></div>
-        <div class="clip-pv"><canvas></canvas></div>
-        <div class="clip-act"><button class="btn" data-a="clipsave">${ic('download')} Lưu clip</button><button class="btn y" data-a="clipshare">${ic('share')} Chia sẻ clip</button></div>
-      </div>` : ''}
-      <button class="opt" disabled><span class="oi">${ic('print')}</span><span class="grow"><b>In lấy liền tại quầy</b><small>Gửi lệnh in sang máy in Coong Cafe</small></span><span class="badge">Sắp có</span></button>
-      <button class="btn xp-new" data-a="new">${ic('camera')} Chụp bộ mới</button>
+    <div class="xp-top"><span class="hm-logo"><svg viewBox="0 0.7 93 25.75" width="89" height="26" fill="#fff">${COONG_SVG}</svg><b>lab</b></span><button class="xp-x" data-a="close" aria-label="Đóng">${mico('times', 24)}</button></div>
+    <div class="xp-main">
+      <div class="xp-view"><canvas></canvas></div>
+      <div class="xp-strip">${items.map((it, k) => `<button class="xp-it k-${it.kind}" data-k="${k}" aria-label="${it.label}">${it.kind === 'sheet' ? `<img src="${small.toDataURL('image/jpeg', 0.85)}" alt="">` : `<img src="${thumbSrc(it.kind === 'clip' ? clipSlot : it.i)}" alt="">${it.kind === 'clip' ? `<i>${mico('play', 12)}</i>` : ''}`}</button>`).join('')}</div>
     </div>
+    <div class="xp-act"><button class="btn" data-a="save">${mico('download')}<span></span></button><button class="btn y" data-a="share">${ic('share')}<span>Chia sẻ</span></button></div>
   </div>`;
   const q = (s) => app.querySelector(`[data-a=${s}]`);
+  const view = app.querySelector('.xp-view');
 
-  // ảnh ghép
-  const cv = app.querySelector('.xp-pv canvas');
-  const drawPv = () => {
-    const box = app.querySelector('.xp-pv');
-    const maxW = box.clientWidth, maxH = Math.min(window.innerHeight * 0.52, 560);
-    const s = Math.min(maxW / t.w, maxH / t.h);
-    const cw = Math.floor(t.w * s), ch = Math.floor(t.h * s);
+  // ----- xem trước thứ đang chọn -----
+  const ratioOf = () => {
+    if (cur.kind === 'sheet') return t.w / t.h;
+    if (cur.kind === 'clip') return t.slots[clipSlot].w / t.slots[clipSlot].h;
+    const f = slots[cur.i].photo.full;
+    return f.width / f.height;
+  };
+  const fit = () => {
+    const cv = view.querySelector('canvas');
+    const a = ratioOf();
+    let w = view.clientWidth, h = w / a;
+    if (h > view.clientHeight) { h = view.clientHeight; w = h * a; }
+    if (w <= 0 || h <= 0) return;
+    cv.style.width = Math.floor(w) + 'px';
+    cv.style.height = Math.floor(h) + 'px';
+    if (cur.kind === 'clip') return; // playPreview tự vẽ
     const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
-    cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr);
-    cv.style.width = cw + 'px'; cv.style.height = ch + 'px';
-    renderComposite(cv.getContext('2d'), { ...S, selText: -1 }, { scale: cv.width / t.w, quality: 'preview' });
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    const ctx = cv.getContext('2d');
+    if (cur.kind === 'sheet') renderComposite(ctx, { ...S, selText: -1 }, { scale: cv.width / t.w, quality: 'preview' });
+    else { ctx.imageSmoothingQuality = 'high'; ctx.drawImage(slots[cur.i].photo.preview, 0, 0, cv.width, cv.height); }
   };
-  drawPv();
-  ensureFonts().then(drawPv);
-  cv.onclick = (e) => {
-    const r = cv.getBoundingClientRect();
-    const x = (e.clientX - r.left) / r.width * t.w, y = (e.clientY - r.top) / r.height * t.h;
-    const i = t.slots.findIndex((s) => x >= s.x && x <= s.x + s.w && y >= s.y && y <= s.y + s.h);
-    if (i < 0) return;
-    camTarget(i);
-    go('camera');
+  const select = (it) => {
+    cur = it;
+    if (stopPreview) { stopPreview(); stopPreview = null; }
+    view.innerHTML = `<canvas class="k-${it.kind}"></canvas>`;
+    const cv = view.querySelector('canvas');
+    app.querySelectorAll('.xp-it').forEach((b) => {
+      const on = items[+b.dataset.k] === it;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on);
+      if (on) { const st = b.parentNode; const l = b.offsetLeft - st.offsetLeft; if (l < st.scrollLeft || l + b.offsetWidth > st.scrollLeft + st.clientWidth) st.scrollLeft = l - 16; }
+    });
+    q('save').querySelector('span:last-child').textContent = it.kind === 'clip' ? 'Lưu clip' : 'Lưu ảnh';
+    fit();
+    if (it.kind === 'clip') stopPreview = playPreview(cv, clips);
+    if (it.kind === 'sheet') cv.onclick = (e) => { // chạm vào một ô để xem ảnh lẻ đó
+      const r = cv.getBoundingClientRect();
+      const x = (e.clientX - r.left) / r.width * t.w, y = (e.clientY - r.top) / r.height * t.h;
+      const i = t.slots.findIndex((s) => x >= s.x && x <= s.x + s.w && y >= s.y && y <= s.y + s.h);
+      const one = items.find((k) => k.kind === 'one' && k.i === i);
+      if (one) select(one);
+    };
+  };
+  app.querySelectorAll('.xp-it').forEach((b) => (b.onclick = () => select(items[+b.dataset.k])));
+  xpWatch = new ResizeObserver(fit);
+  xpWatch.observe(view);
+  select(cur);
+  ensureFonts().then(() => { if (view.isConnected && cur.kind === 'sheet') fit(); });
+  if (items.some((it) => it.kind === 'clip')) setTimeout(() => { if (view.isConnected) clipFor(clips); }, 600);
+
+  // ----- đóng: chụp lại hoặc bắt đầu bộ mới -----
+  q('close').onclick = async () => {
+    const v = await sheet(`<div class="fr-ask"><b>Bạn muốn làm gì tiếp?</b><p>Chụp bộ mới sẽ xoá các ảnh vừa chụp trên app.</p><div class="fr-n"><button class="btn" data-v="again">Chụp lại</button><button class="btn y" data-v="new">Chụp bộ mới</button></div></div>`);
+    if (v === 'again') { camTarget(cur.kind === 'one' ? cur.i : Math.max(0, firstEmpty())); go('camera'); }
+    if (v === 'new') { S.slots = []; clipJob = null; ensureSlots(); camTarget(0); go('home'); }
   };
 
-  q('back').onclick = () => { camTarget(Math.max(0, firstEmpty())); go('camera'); };
-  q('new').onclick = () => { S.slots = []; ensureSlots(); camTarget(0); go('camera'); };
-
-  const fname = () => `CoongLab-${t.id}-${Date.now().toString(36)}.jpg`;
-  const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  const saveFile = async (file) => {
-    if (ios && navigator.canShare && navigator.canShare({ files: [file] })) {
-      // iPhone: bảng chia sẻ có nút "Lưu hình ảnh / Lưu video" vào app Ảnh
-      try { await navigator.share({ files: [file] }); } catch (e) { /* đóng bảng */ }
-    } else {
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(file);
-      a.download = file.name;
-      document.body.appendChild(a);
-      a.click();
-      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
-      toast('Đã lưu');
+  // ----- file của thứ đang chọn -----
+  const stamp = () => Date.now().toString(36);
+  const makeFile = async (it) => {
+    if (it.kind === 'clip') {
+      const job = clipFor(clips);
+      const say = () => { const b = document.getElementById('busy'); if (b) b.textContent = `Đang tạo clip… ${Math.round(job.p * 100)}%`; };
+      showBusy('Đang tạo clip…');
+      const iv = setInterval(say, 200);
+      try {
+        const m = await job.promise;
+        return new File([m.blob], `CoongLab-hautruong-${stamp()}.${m.ext}`, { type: m.type });
+      } finally { clearInterval(iv); hideBusy(); }
     }
-  };
-  const shareFile = async (file, text) => {
-    if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      try { await navigator.share({ files: [file], title: 'Coong Lab', text }); } catch (e) { /* đóng bảng */ }
-      return true;
-    }
-    toast('Trình duyệt này chưa hỗ trợ chia sẻ, hãy dùng nút Lưu');
-    return false;
-  };
-  const photoFile = async () => {
     showBusy('Đang xuất ảnh…');
     try {
-      const { blob } = await exportBlob(S);
-      return new File([blob], fname(), { type: 'image/jpeg' });
+      const blob = it.kind === 'sheet'
+        ? (await exportBlob(S)).blob
+        : await new Promise((ok, no) => slots[it.i].photo.full.toBlob((b) => (b ? ok(b) : no(new Error('blob'))), 'image/jpeg', 0.95));
+      return new File([blob], it.kind === 'sheet' ? `CoongLab-${t.id}-${stamp()}.jpg` : `CoongLab-anh${it.i + 1}-${stamp()}.jpg`, { type: 'image/jpeg' });
     } finally { hideBusy(); }
   };
-  q('save').onclick = async () => {
-    try { await saveFile(await photoFile()); track('export_save', { tpl: t.id }); } catch (e) { toast('Xuất ảnh lỗi, thử lại nhé'); }
+  const run = async (how) => {
+    const it = cur;
+    try {
+      const f = await makeFile(it);
+      const ok = how === 'save' ? await saveFile(f) : await shareFile(f, 'Chỉnh chuẩn màu, in liền tay · coonglab.web.app');
+      if (ok) track(it.kind === 'clip' ? `export_clip_${how}` : `export_${how}`, { tpl: t.id, kind: it.kind });
+    } catch (e) { toast(it.kind === 'clip' ? 'Tạo clip lỗi, thử lại nhé' : 'Xuất ảnh lỗi, thử lại nhé'); }
   };
-  q('share').onclick = async () => {
-    try { if (await shareFile(await photoFile(), 'Chỉnh chuẩn màu, in liền tay · coonglab.web.app')) track('export_share', { tpl: t.id }); } catch (e) { toast('Không chia sẻ được, thử lại nhé'); }
-  };
-
-  // clip hậu trường
-  if (clips.length) {
-    stopPreview = playPreview(app.querySelector('.clip-pv canvas'), clips);
-    let made = null;
-    const make = async () => {
-      if (made) return made;
-      if (!canEncode()) throw new Error('no-recorder');
-      showBusy('Đang tạo clip… 0%');
-      try {
-        made = await encodeClip(clips, (p) => {
-          const b = document.getElementById('busy');
-          if (b) b.textContent = `Đang tạo clip… ${Math.round(p * 100)}%`;
-        });
-      } finally { hideBusy(); }
-      return made;
-    };
-    const clipFile = async () => { const m = await make(); return new File([m.blob], `CoongLab-hautruong-${t.id}-${Date.now().toString(36)}.${m.ext}`, { type: m.type }); };
-    const clipErr = (e) => toast(e.message === 'no-recorder' ? 'Trình duyệt này chưa tạo được video' : 'Tạo clip lỗi, thử lại nhé');
-    q('clipsave').onclick = async () => {
-      try { await saveFile(await clipFile()); track('export_clip_save', { tpl: t.id, n: clips.length }); } catch (e) { clipErr(e); }
-    };
-    q('clipshare').onclick = async () => {
-      try { if (await shareFile(await clipFile(), 'Hậu trường · coonglab.web.app')) track('export_clip_share', { tpl: t.id }); } catch (e) { clipErr(e); }
-    };
-  }
+  q('save').onclick = () => run('save');
+  q('share').onclick = () => run('share');
 }
 export const openExport = () => go('export');
 
