@@ -55,27 +55,20 @@ Thêm khung mới: thêm một phần tử vào `TEMPLATES` trong `templates.js`
 - **Khung tự tải lên** (`custom.js`, trang `/khung` = `renderFrames` trong `main.js`, mở từ icon tải lên cùng hàng logo): PNG/JPG/WebP tỉ lệ 2:3 hoặc 3:2 (lệch tối đa 3%), đưa về 1200 × 1800 hoặc 1800 × 1200. Chỉ lưu trong IndexedDB của trình duyệt (`coonglab` / `frames`), không gửi lên máy chủ; trình duyệt có thể tự dọn. Ô ảnh dò từ vùng trong suốt: khớp bố cục mẫu thì dùng toạ độ mẫu, không thì mỗi mảng trong suốt là một ô (tối đa 8), khung vẽ đè lên ảnh. File không có vùng trong suốt: hỏi 1/4/6 ảnh (ngang = 2), ảnh đặt lên trên theo toạ độ mẫu. Khung hiện ở tab Của tôi.
 - **Khung mẫu để thiết kế**: `public/khung-mau/coonglab-{1,2,4,6}-anh.png|svg`. Đổi `layout(n)` thì phải làm lại các file này.
 
-## 4b. Màn chụp ảnh (thiết kế Figma mới nhất: section node `644:1900`)
+## 4b. Màn chụp ảnh (thiết kế Figma mới nhất: `644:672`)
 
-- Bố cục v2 (22/12/2026): thanh trên chỉ có Back + logo và nút Xuất. Khung ngắm bo góc 16px, đúng tỉ lệ ô đang chụp, nằm giữa 2 cột 40px:
-  - Cột trái (trên xuống): Đổi khung (về trang chủ), Flash, Đổi camera trước/sau (icon máy ảnh), Hẹn giờ; dưới cùng là nút vàng **đưa mọi chỉnh về 0**.
-  - Cột phải: sơ đồ ô của khung, dưới là dải ô dọc 40×40 (ô đang chụp viền vàng, chạm để chụp lại ô đó).
-  - Hàng dưới: ảnh tròn 44px (chọn ảnh từ máy cho ô), nút chụp, nút Chỉnh (khi mở dải chỉnh thì thành mũi tên thu gọn màu vàng). Dải chỉnh hiện giữa khung ngắm và hàng nút.
-- Icon mới từ Figma: `img/cam/camSwitch.svg`, `resetFlip.svg`, `sliders24.svg`, `collapseY.svg`.
-- Mô tả bên dưới là bản trước (section `627:2392`); logic chụp, hẹn giờ, làm đẹp, clip giữ nguyên.
-
-### Bản trước
-
-- `camera.js` dựng theo thiết kế: thanh trên (logo về trang chủ, hẹn giờ tắt → 3s → 5s, đổi camera trước/sau, flash, **Xuất** sang trang Xuất; nút đang bật chỉ đổi icon sang vàng), khung ngắm tràn màn hình (phần ngoài tỉ lệ ô được tối đi, ảnh chụp cắt đúng vùng sáng), sơ đồ ô của khung ở góc trên trái.
-- Thanh dưới 2 trạng thái:
-  - **Ô ảnh**: nút đổi khung (Polaroid trắng) → trang chủ để chọn khung; dải ô (ô đang chụp viền vàng, chạm ô để chụp lại ô đó); ảnh tròn bên trái = chọn ảnh từ máy cho ô đang chọn (ở lại camera); nút chụp; nút chỉnh (sliders).
-  - **Chỉnh**: dải Tự động, Mịn da, Sáng da, Son, Mắt, Phơi sáng, Tương phản, Bão hòa, Sắc nét, Hạt phim; vòng tròn quanh icon thể hiện mức chỉnh (âm thì ngược chiều); thanh trượt nằm trên khung ngắm (hai chiều có vạch giữa với các mục âm/dương). Nút trái = Đặt lại (Mịn da 30%), nút phải = thu gọn.
+- Bố cục v3 (22/12/2026): thanh trên có Back + logo và nút Xuất. Khung ngắm bo góc 16px, đúng tỉ lệ ô đang chụp, nằm giữa 2 cột 40px sát mép:
+  - Cột trái: sơ đồ ô của khung, dưới là dải ô dọc 40×40 (ô đang chụp viền vàng, chạm để chụp lại ô đó).
+  - Cột phải: Đổi khung (về trang chủ), Flash, Đổi camera trước/sau, Hẹn giờ. Nút đang bật thì icon vàng.
+  - Dưới khung ngắm **luôn hiện** thanh trượt và hàng thẻ chỉnh 64×76 (cuộn ngang, thẻ đang chọn nền trắng): Tự động, Mịn da, Sáng da, Son, Mắt, Phơi sáng, Tương phản, Vùng sáng, Vùng tối, Nhiệt độ, Bão hòa, Sắc nét, Hạt phim. Mục hai chiều có vạch ở giữa.
+  - Hàng cuối: ảnh tròn 44px (chọn ảnh từ máy cho ô), nút chụp, nút vàng **đưa mọi chỉnh về 0**.
+- Máy không chạy được bộ lọc (không có WebGL) thì ẩn cả thanh trượt và thẻ chỉnh.
 - Chụp xong ảnh vào ô luôn (không có bước xem lại), tự nhảy sang ô trống kế tiếp.
 - Hẹn giờ: **Tắt** = chụp thủ công (bấm là chụp 1 ảnh). **3s / 5s** = chụp tự động: bấm nút 1 lần, mỗi ảnh đếm ngược 3s (5s) giữa màn hình rồi chụp, chuyển sang ô kế tiếp và đếm tiếp cho đến khi kín các ô. Bấm nút chụp lần nữa để dừng.
 - Giữ ngón tay trên khung ngắm để xem ảnh gốc chưa chỉnh (như iPhone), thả tay là trở lại. Màn chụp không hiện thông báo (toast) nào.
-- **Tự động** = Mịn da 30% + Sáng da 20%. Mỗi lần vào màn chụp đều bật Tự động (đi đổi khung rồi quay lại thì giữ chỉnh đang có). Bật thì chỉ icon và chữ Tự động sáng vàng; bấm lại để tắt hết; kéo tay bất kỳ thanh nào thì Tự động tắt. Nút Đặt lại = về Tự động.
+- **Tự động** = Mịn da 30% + Sáng da 20%. Mỗi lần vào màn chụp đều bật Tự động (đi đổi khung rồi quay lại thì giữ chỉnh đang có). Bật thì chỉ icon và chữ Tự động sáng vàng; bấm lại để tắt hết; kéo tay bất kỳ thanh nào thì Tự động tắt.
 - Thông số chỉ giữ trong phiên chụp (không lấy lại thông số cũ khi mở camera). Bộ nhận diện khuôn mặt (~13MB) chỉ tải khi dùng Mắt hoặc Son.
-- Icon thiết kế lấy từ Figma đặt ở `public/img/cam/` (shutter, sliders, bolt, flip, reset, collapse, polaroid, timer3, timer5, timerOff). Icon 10 mục chỉnh vẽ riêng trong `ADJ_ICONS` của `camera.js` (nét 1.5px, 24px).
+- Icon lấy từ Figma đặt ở `public/img/cam/` (shutter, bolt, polaroid, timer3, timer5, timerOff, camSwitch, rotateLeft, sun, contrast, sparkle, moon, thermometer). Icon các mục còn lại vẽ riêng trong `ADJ_ICONS` của `camera.js`.
 - `beauty-panel.js` (bảng chỉnh kiểu cũ) không còn được dùng.
 
 ## 5. Thiết kế

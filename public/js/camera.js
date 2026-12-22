@@ -1,6 +1,5 @@
-// Màn chụp ảnh (theo thiết kế Figma "Home" 621:1365 / 621:1887):
-// thanh trên (logo, hẹn giờ, lật camera, flash, Xuất), khung ngắm tràn màn hình kèm sơ đồ ô,
-// thanh dưới 2 trạng thái: dải ô ảnh + nút chụp, hoặc dải chỉnh (làm đẹp + màu) + nút chụp.
+// Màn chụp ảnh (thiết kế Figma 644:672): cột trái = sơ đồ + dải ô, giữa = khung ngắm, cột phải = nút;
+// dưới là thanh trượt + thẻ chỉnh (luôn hiện), hàng cuối = ảnh tròn, nút chụp, đưa chỉnh về 0.
 import { S, go, tplNow, getCamSlot, camTarget, firstEmpty, pickPhotos, makePhoto, newSlot, hasPhotos, openExport } from './main.js';
 
 import { CLIP_MS, CLIP_FPS } from './clip.js';
@@ -17,7 +16,6 @@ let facing = 'user';
 const mirror = true; // selfie luôn lật gương để chữ trên ảnh không bị ngược
 let flash = false;
 let timer = 0; // 0 | 3 | 5 giây
-let mode = 'slots'; // 'slots' | 'adjust'
 let curKey = 'smooth';
 let countdown = null; // { id, cancel }
 let clipTimer = null; // vòng ghi 2 giây gần nhất cho clip hậu trường
@@ -50,26 +48,18 @@ function saveStore() {
 
 // Icon chỉnh (24px, nét 1.5, tự vẽ theo phong cách bộ icon trong file Figma)
 const ADJ_ICONS = {
-  auto: '<path d="M12 3.9c.28 0 .52.18.6.45l.65 2.27c.58 2.02 2.13 3.57 4.15 4.15l2.27.65a.63.63 0 0 1 0 1.2l-2.27.65c-2.02.58-3.57 2.13-4.15 4.15l-.65 2.27a.63.63 0 0 1-1.2 0l-.65-2.27c-.58-2.02-2.13-3.57-4.15-4.15l-2.27-.65a.63.63 0 0 1 0-1.2l2.27-.65c2.02-.58 3.57-2.13 4.15-4.15l.65-2.27c.08-.27.32-.45.6-.45z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>',
+  auto: '<path d="M4.2 19.8L14.6 9.4M12.7 7.5l3.8 3.8M4.2 19.8a1.35 1.35 0 0 1 0-1.9L15.1 7a1.35 1.35 0 0 1 1.9 1.9L6.1 19.8a1.35 1.35 0 0 1-1.9 0z" /><path d="M18.5 2.75v3M20 4.25h-3M8.5 3.75v3M10 5.25H7M19.5 13.5v3M21 15h-3"/>',
   smooth: '<circle cx="12" cy="12" r="8.25"/><path d="M8.9 14c1.7 1.6 4.5 1.6 6.2 0"/><path d="M9.4 9.9h.01M14.6 9.9h.01" stroke-width="2"/>',
   eye: '<path d="M2.75 12S6.2 6.25 12 6.25 21.25 12 21.25 12 17.8 17.75 12 17.75 2.75 12 2.75 12z"/><circle cx="12" cy="12" r="2.75"/>',
-  white: '<circle cx="12" cy="12" r="4"/><path d="M12 2.75v1.6M12 19.65v1.6M2.75 12h1.6M19.65 12h1.6M5.46 5.46l1.13 1.13M17.41 17.41l1.13 1.13M5.46 18.54l1.13-1.13M17.41 6.59l1.13-1.13"/>',
+  white: '<circle cx="10.25" cy="13.5" r="6.75"/><path d="M7.7 15.2c1.4 1.3 3.7 1.3 5.1 0"/><path d="M8.2 11.9h.01M12.3 11.9h.01" stroke-width="2"/><path d="M18.75 2.75v5M21.25 5.25h-5"/>',
   lipstick: '<path d="M2.75 12.1c1.9-2.6 4.1-4 5.6-4 1.25 0 2.15.75 3.65.75s2.4-.75 3.65-.75c1.5 0 3.7 1.4 5.6 4-1.9 3.3-5 5.15-9.25 5.15S4.65 15.4 2.75 12.1z"/><path d="M2.75 12.1c3 .9 6 1.2 9.25 1.2s6.25-.3 9.25-1.2"/>',
-  exposure: '<rect x="3.75" y="3.75" width="16.5" height="16.5" rx="2.5"/><path d="M4.5 19.5l15-15"/><path d="M7 8.25h3.5M8.75 6.5V10M13.5 15.75H17"/>',
-  contrast: '<circle cx="12" cy="12" r="8.25"/><path d="M12 3.75a8.25 8.25 0 0 1 0 16.5z" fill="currentColor"/>',
   sat: '<path d="M12 3.5s6.25 6.6 6.25 11.1a6.25 6.25 0 0 1-12.5 0C5.75 10.1 12 3.5 12 3.5z"/>',
   sharp: '<path d="M12 4.25l8.25 14.5H3.75z"/>',
   grain: '<circle cx="12" cy="12" r="8.25"/><g fill="currentColor" stroke="none"><circle cx="9" cy="8.6" r=".95"/><circle cx="14.4" cy="9.2" r=".95"/><circle cx="11.6" cy="12.2" r=".95"/><circle cx="8.2" cy="13.9" r=".95"/><circle cx="15.6" cy="13.4" r=".95"/><circle cx="12.4" cy="16" r=".95"/></g>',
 };
-const adjSvg = (k) => `<svg class="adj-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${ADJ_ICONS[k]}</svg>`;
-// Vòng tròn 40px, cung thể hiện mức chỉnh (âm thì vẽ ngược chiều)
-const RING_C = 2 * Math.PI * 19.25;
-function ringSvg(v) {
-  const f = Math.min(1, Math.abs(v));
-  const flip = v < 0 ? ' transform="translate(40 0) scale(-1 1)"' : '';
-  return `<svg class="ring" viewBox="0 0 40 40"><circle cx="20" cy="20" r="19.6" fill="none" stroke="rgba(255,255,255,.16)" stroke-width=".77"/>${f > 0.005 ? `<g${flip}><circle cx="20" cy="20" r="19.25" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="${(f * RING_C).toFixed(2)} ${RING_C.toFixed(2)}" transform="rotate(-90 20 20)"/></g>` : ''}</svg>`;
-}
-
+// Icon lấy thẳng từ Figma
+const ADJ_FILES = { exposure: 'sun', contrast: 'contrast', high: 'sparkle', shadow: 'moon', warmth: 'thermometer' };
+const adjSvg = (k) => ADJ_FILES[k] ? mico(ADJ_FILES[k], 24) : `<svg class="adj-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${ADJ_ICONS[k]}</svg>`;
 export function closeCamera() {
   freshOpen = true;
   if (clipTimer) clearInterval(clipTimer);
@@ -129,30 +119,29 @@ export function openCamera() {
     </div>
     <div class="cx-main">
       <div class="cx-row">
-        <div class="cx-lcol">
-          <div class="cx-lgrp">
-            <button class="cx-ib cx-cb" data-a="tpl" aria-label="Đổi khung">${img('polaroid', 32, 32)}</button>
-            <button class="cx-ib cx-cb ${flash ? 'on' : ''}" data-a="flash" aria-label="Flash">${mico('bolt')}</button>
-            <button class="cx-ib cx-cb ${facing === 'environment' ? 'on' : ''}" data-a="switch" aria-label="Đổi camera trước/sau">${mico('camSwitch')}</button>
-            <button class="cx-ib cx-cb" data-a="timer" aria-label="Hẹn giờ"></button>
-          </div>
-          <button class="cx-cb cx-reset" data-a="reset" aria-label="Đưa chỉnh về 0">${img('resetFlip', 20, 21)}</button>
-        </div>
+        <div class="cx-scol">${n > 1 ? '<div class="cx-map"></div>' : ''}<div class="cx-strip"></div></div>
         <div class="cx-vf">
           <video playsinline muted autoplay></video>
           <div class="cx-guide full"></div>
           <div class="cx-count" hidden></div>
-          <div class="cx-slider" hidden><div class="cx-track"><i class="cx-fill"></i><i class="cx-mid"></i><i class="cx-thumb"></i></div></div>
           <div class="err" hidden><p></p><button class="btn y sm" data-a="pick2">Chọn ảnh</button></div>
         </div>
-        <div class="cx-rcol">${n > 1 ? '<div class="cx-map"></div>' : ''}<div class="cx-strip"></div></div>
+        <div class="cx-bcol">
+          <button class="cx-cb" data-a="tpl" aria-label="Đổi khung">${img('polaroid', 32, 32)}</button>
+          <button class="cx-cb ${flash ? 'on' : ''}" data-a="flash" aria-label="Flash">${mico('bolt')}</button>
+          <button class="cx-cb ${facing === 'environment' ? 'on' : ''}" data-a="switch" aria-label="Đổi camera trước/sau">${mico('camSwitch')}</button>
+          <button class="cx-cb" data-a="timer" aria-label="Hẹn giờ"></button>
+        </div>
       </div>
     </div>
-    <div class="cx-adjrow" hidden></div>
+    <div class="cx-tools">
+      <div class="cx-slider"><div class="cx-track"><i class="cx-mid"></i><i class="cx-fill"></i><i class="cx-thumb"></i></div></div>
+      <div class="cx-adjrow"></div>
+    </div>
     <div class="cx-row2">
       <div class="cx-side"><button class="cx-left photo" data-a="left" aria-label="Chọn ảnh từ máy"></button></div>
       <button class="cx-shutter" data-a="shoot" aria-label="Chụp">${img('shutter', 72, 73)}</button>
-      <div class="cx-side end"><button class="cx-right" data-a="right"></button></div>
+      <div class="cx-side end"><button class="cx-right" data-a="reset" aria-label="Đưa chỉnh về 0">${img('rotateLeft', 24, 24)}</button></div>
     </div>
     <div class="flashfx"></div>
   </div>`;
@@ -164,7 +153,7 @@ export function openCamera() {
   const errBox = vf.querySelector('.err');
   const strip = app.querySelector('.cx-strip');
   const adjRow = app.querySelector('.cx-adjrow');
-  const sliderEl = vf.querySelector('.cx-slider');
+  const sliderEl = app.querySelector('.cx-slider');
   const mid = app.querySelector('.cx-main');
   const rowEl = app.querySelector('.cx-row');
 
@@ -183,10 +172,10 @@ export function openCamera() {
     if (h > availH) { h = availH; w = h * a; }
     vf.style.width = Math.floor(w) + 'px';
     vf.style.height = Math.floor(h) + 'px';
-    rowEl.style.height = Math.min(availH, Math.max(Math.floor(h), 232)) + 'px';
+    rowEl.style.height = Math.min(availH, Math.max(Math.floor(h), 184)) + 'px';
   };
 
-  // ---- sơ đồ các ô của khung (cột phải) ----
+  // ---- sơ đồ các ô của khung (cột trái) ----
   const drawMap = () => {
     const m = app.querySelector('.cx-map');
     if (!m) return;
@@ -202,7 +191,7 @@ export function openCamera() {
     }).join('');
   };
 
-  // ---- dải ô ảnh dọc (cột phải) ----
+  // ---- dải ô ảnh dọc (cột trái) ----
   const drawSlots = () => {
     strip.innerHTML = t.slots.map((_, i) => {
       const ph = S.slots[i] && S.slots[i].photo;
@@ -225,67 +214,47 @@ export function openCamera() {
     if (!beauty) return;
     beauty.reset();
     autoOn = false; autoPrev = null;
-    if (mode === 'adjust' && !curKey) curKey = 'smooth';
     afterChange();
   };
 
   const PARAMS = () => (window.CoongBeauty ? window.CoongBeauty.PARAMS : []);
   const drawAdjust = () => {
-    const items = [{ key: 'auto', label: 'Tự động' }].concat(PARAMS().map((p) => ({ key: p.key, label: p.label })));
+    const items = [{ key: 'auto', label: 'Tự động' }].concat(PARAMS());
     adjRow.innerHTML = items.map((it) => {
-      const v = it.key === 'auto' ? 0 : (beauty ? beauty.params[it.key] || 0 : 0);
-      const on = it.key === 'auto' ? autoOn : it.key === curKey;
-      return `<button class="cx-adj ${on ? 'on' : ''}" data-k="${it.key}"><span class="cx-ring">${ringSvg(v)}${adjSvg(it.key)}</span><b>${it.label}</b></button>`;
+      const cls = it.key === 'auto' ? (autoOn ? 'auto' : '') : it.key === curKey ? 'on' : '';
+      return `<button class="cx-adj ${cls}" data-k="${it.key}">${adjSvg(it.key)}<b>${it.label}</b></button>`;
     }).join('');
     adjRow.querySelectorAll('[data-k]').forEach((b) => (b.onclick = () => {
       const k = b.dataset.k;
-      if (k === 'auto') { toggleAuto(); if (autoOn) curKey = null; else if (!curKey) curKey = 'smooth'; drawAdjust(); drawSlider(); return; }
+      if (k === 'auto') { toggleAuto(); return; }
       curKey = k;
+      // thẻ bị khuất một phần thì cuộn vào trong tầm nhìn
+      const l = b.offsetLeft - adjRow.offsetLeft - 16, e = l + b.offsetWidth + 32;
+      const to = l < adjRow.scrollLeft ? l : e > adjRow.scrollLeft + adjRow.clientWidth ? e - adjRow.clientWidth : null;
       drawAdjust(); drawSlider();
+      if (to != null) adjRow.scrollTo({ left: to, behavior: 'smooth' });
     }));
   };
   const drawBar = () => {
-    const left = q('left'), right = q('right');
     const lp = [...S.slots.slice(0, n)].reverse().find((x) => x && x.photo);
-    left.innerHTML = lp ? `<img src="${photoThumb(lp.photo)}" alt="">` : '<svg class="ic"><use href="#i-image"/></svg>';
-    if (mode === 'slots') {
-      adjRow.hidden = true;
-      right.innerHTML = img('sliders24', 24, 24);
-      right.setAttribute('aria-label', 'Chỉnh ảnh');
-      sliderEl.hidden = true;
-    } else {
-      adjRow.hidden = false;
-      drawAdjust();
-      right.innerHTML = img('collapseY', 24, 24);
-      right.setAttribute('aria-label', 'Thu gọn');
-      drawSlider();
-    }
+    q('left').innerHTML = lp ? `<img src="${photoThumb(lp.photo)}" alt="">` : '<svg class="ic"><use href="#i-image"/></svg>';
     drawSlots();
     requestAnimationFrame(layoutGuide);
   };
   q('left').onclick = () => pickPhotos(idx, 'camera');
-  q('right').onclick = async () => {
-    if (mode === 'slots') {
-      const ok = await ensureBeauty();
-      if (!ok) return;
-      mode = 'adjust';
-      if (autoOn) curKey = null;
-    } else mode = 'slots';
-    drawBar();
-  };
 
-  // ---- thanh trượt trên khung ngắm ----
+  // ---- thanh trượt ----
   const meta = (k) => PARAMS().find((p) => p.key === k);
   function drawSlider() {
     const m = meta(curKey);
-    if (!beauty || !m || mode !== 'adjust') { sliderEl.hidden = true; return; }
-    sliderEl.hidden = false;
+    sliderEl.classList.toggle('off', !beauty || !m);
+    if (!beauty || !m) return;
     const v = beauty.params[curKey] || 0;
     const pos = (v - m.min) / (m.max - m.min);
     const base = m.min < 0 ? 0.5 : 0;
     const fill = sliderEl.querySelector('.cx-fill');
-    fill.style.left = Math.min(pos, base) * 100 + '%';
-    fill.style.width = Math.abs(pos - base) * 100 + '%';
+    fill.style.left = base ? Math.min(pos, base) * 100 + '%' : '-12px'; // một chiều: chạy từ đầu vạch
+    fill.style.width = base ? Math.abs(pos - base) * 100 + '%' : `calc(${pos * 100}% + 12px)`;
     sliderEl.querySelector('.cx-mid').hidden = m.min >= 0;
     sliderEl.querySelector('.cx-thumb').style.left = pos * 100 + '%';
   }
@@ -316,7 +285,6 @@ export function openCamera() {
     beauty.reset();
     beauty.setParams(AUTO);
     autoOn = true; autoPrev = null;
-    if (mode === 'adjust') curKey = null;
   }
   function toggleAuto() {
     if (!beauty) return;
@@ -335,7 +303,7 @@ export function openCamera() {
   function afterChange() {
     saveStore();
     syncBeauty();
-    if (mode === 'adjust') { drawAdjust(); drawSlider(); }
+    drawAdjust(); drawSlider();
   }
 
   // ---- làm đẹp trên khung ngắm ----
@@ -378,7 +346,7 @@ export function openCamera() {
   // ---- giữ trên khung ngắm để xem ảnh gốc (giống iPhone) ----
   const showOrig = (on) => vf.classList.toggle('orig', on);
   vf.addEventListener('pointerdown', (e) => {
-    if (e.target.closest('.cx-slider, .err')) return;
+    if (e.target.closest('.err')) return;
     showOrig(true);
   });
   ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => vf.addEventListener(ev, () => showOrig(false)));
@@ -520,6 +488,7 @@ export function openCamera() {
   }
 
   drawBar();
+  drawAdjust(); drawSlider();
   drawMap();
   requestAnimationFrame(layoutGuide);
   window.addEventListener('resize', layoutGuide);
@@ -527,7 +496,9 @@ export function openCamera() {
   startStream(video, errBox).then(applyMirror);
   startClipRing();
   // Làm đẹp bật sẵn (Mịn da 30% mặc định); chỉ tắt khi người dùng đã chỉnh hết về 0
-  ensureBeauty().then((ok) => { if (ok && mode === 'adjust') drawBar(); }).catch(() => {});
+  ensureBeauty().then((ok) => {
+    if (ok) { drawAdjust(); drawSlider(); } else app.querySelector('.cx-tools')?.classList.add('none'); // máy không chạy được bộ lọc
+  }).catch(() => {});
 }
 
 // Cắt đúng vùng khung (toạ độ trên khung ngắm) từ nguồn (video hoặc canvas làm đẹp cùng tỉ lệ video)
