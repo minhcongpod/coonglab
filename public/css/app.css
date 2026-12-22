@@ -296,3 +296,26 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:99px;ba
 .camx .cx-row2{padding:16px 16px 24px}
 .camx .cx-left.photo{width:44px;height:44px}
 .camx .cx-bar{display:none}
+
+/* ===== Trang chủ (Figma 644:1968) ===== */
+.hm{padding:calc(32px + var(--sat)) 24px calc(24px + var(--sab));gap:16px}
+.hm-top{display:flex;align-items:center;flex:none}
+.hm-logo{display:flex;align-items:flex-end;gap:8px;height:30px}
+.hm-logo svg{display:block;flex:none}
+.hm-logo b{font:700 24px/30px var(--font);letter-spacing:-.48px;color:var(--yellow)}
+.hm-tabs{display:flex;gap:4px;flex:none;overflow-x:auto;scrollbar-width:none}
+.hm-tabs::-webkit-scrollbar{display:none}
+.hm-tab{height:32px;padding:0 16px;border-radius:100px;font:700 16px/20px var(--font);color:rgba(255,255,255,.3);background:transparent;flex:none;white-space:nowrap}
+.hm-tab.on{background:#141414;color:#fff}
+.hm-grid{flex:1;min-height:0;overflow-y:auto;display:grid;grid-template-columns:1fr 1fr;gap:12px;align-content:start;scrollbar-width:none;overscroll-behavior:contain}
+.hm-grid::-webkit-scrollbar{display:none}
+.hm-card{background:#141414;border-radius:20px;padding:12px;display:flex;flex-direction:column;gap:4px;text-align:left;border:2px solid transparent;min-width:0}
+.hm-card.on{border-color:var(--yellow)}
+.hm-pv{height:153px;padding-bottom:8px;display:flex;align-items:center;justify-content:center}
+.hm-pv img{max-width:100%;max-height:145px;border-radius:2px;display:block}
+.hm-name{display:flex;align-items:center;gap:8px;min-width:0}
+.hm-name b{font:700 14px/18px var(--font);color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
+.hm-card.on .hm-name b{color:var(--yellow)}
+.hm-ck{width:18px;height:18px;flex:none;stroke:var(--yellow);fill:none;stroke-linecap:round;stroke-linejoin:round}
+.hm-card small{font:500 12px/16px var(--font);color:rgba(255,255,255,.3)}
+.hm-use{height:52px;border-radius:100px;background:var(--yellow);color:#000;font:700 18px/24px var(--font);flex:none;width:100%}

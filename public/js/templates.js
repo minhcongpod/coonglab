@@ -74,12 +74,114 @@ export const RATIOS = [
 
 export const CATEGORIES = [
   { id: 'all', label: 'Tất cả' },
-  { id: 'minimal', label: 'Tối giản' },
-  { id: 'signature', label: 'Coong Signature' },
-  { id: 'booth', label: 'Photobooth' },
-  { id: 'film', label: 'Polaroid & Film' },
-  { id: 'postcard', label: 'Postcard' },
-  { id: 'free', label: 'Ảnh đơn' },
+  { id: 'xmas', label: 'Giáng sinh' },
+  { id: 'basic', label: 'Cơ bản' }, // mọi khung không phải mùa lễ
+];
+export const inCategory = (t, cat) => cat === 'all' || (cat === 'basic' ? t.cat !== 'xmas' : t.cat === cat);
+
+// ===== Khung Giáng sinh =====
+// Hoa tuyết 6 cánh, vị trí cố định theo seed (ảnh in ra lần nào cũng giống nhau)
+function rng(seed) {
+  let a = seed >>> 0;
+  return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+function snowflake(ctx, x, y, r, color, lw) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = lw;
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 6; i++) {
+    ctx.rotate(Math.PI / 3);
+    ctx.beginPath();
+    ctx.moveTo(0, 0); ctx.lineTo(0, -r);
+    ctx.moveTo(0, -r * 0.55); ctx.lineTo(-r * 0.25, -r * 0.78);
+    ctx.moveTo(0, -r * 0.55); ctx.lineTo(r * 0.25, -r * 0.78);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+// rải hoa tuyết, tránh các ô ảnh
+function snowfield(ctx, W, H, { n, seed, color, rMin, rMax, avoid = [], dots = 0 }) {
+  const rnd = rng(seed);
+  const hit = (x, y, pad) => avoid.some((s) => x > s.x - pad && x < s.x + s.w + pad && y > s.y - pad && y < s.y + s.h + pad);
+  let placed = 0;
+  for (let k = 0; k < n * 20 && placed < n; k++) {
+    const r = rMin + (rMax - rMin) * rnd();
+    const x = rnd() * W, y = rnd() * H;
+    if (hit(x, y, r + 6)) continue;
+    snowflake(ctx, x, y, r, color, Math.max(2, r * 0.12));
+    placed++;
+  }
+  ctx.save();
+  ctx.fillStyle = color;
+  for (let k = 0, d = 0; k < dots * 20 && d < dots; k++) {
+    const x = rnd() * W, y = rnd() * H, r = 2 + rnd() * 5;
+    if (hit(x, y, r + 4)) continue;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    d++;
+  }
+  ctx.restore();
+}
+const HAND = '"Patrick Hand", cursive';
+const XMAS = [
+  (() => {
+    const slots = [{ x: 84, y: 84, w: 1032, h: 1290 }];
+    return {
+      id: 'xmas-red', name: 'Noel đỏ', cat: 'xmas', size: '4 × 6 in', w: 1200, h: 1800, slots,
+      bg(ctx, W, H) {
+        const g = ctx.createRadialGradient(W / 2, H * 0.4, 100, W / 2, H * 0.5, H * 0.75);
+        g.addColorStop(0, '#d11a2a'); g.addColorStop(1, '#8e0d18');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      },
+      fg(ctx, W, H, o) {
+        snowfield(ctx, W, H, { n: 26, seed: 11, color: 'rgba(255,255,255,.9)', rMin: 10, rMax: 26, avoid: slots, dots: 40 });
+        text(ctx, 'Merry Christmas', W / 2, 1560, 124, '#fff', { weight: 400, align: 'center', family: HAND });
+        text(ctx, o.date, 84, 1716, 34, 'rgba(255,255,255,.85)', { weight: 700 });
+        drawLogo(ctx, W - 84, 1716, 40, { color: '#fff', accent: YELLOW, align: 'right' });
+      },
+    };
+  })(),
+  (() => {
+    const P = 60, G = 24, cw = (1200 - 2 * P - G) / 2, ch = 600;
+    const slots = [0, 1].flatMap((r) => [0, 1].map((c) => ({ x: P + c * (cw + G), y: P + r * (ch + G), w: cw, h: ch })));
+    return {
+      id: 'xmas-pine', name: 'Noel thông · 4 ảnh', cat: 'xmas', size: '4 × 6 in', w: 1200, h: 1800, slots,
+      bg(ctx, W, H) { ctx.fillStyle = '#0e3b2c'; ctx.fillRect(0, 0, W, H); },
+      fg(ctx, W, H, o) {
+        snowfield(ctx, W, H, { n: 22, seed: 23, color: 'rgba(255,255,255,.85)', rMin: 9, rMax: 22, avoid: slots, dots: 50 });
+        text(ctx, 'Merry Christmas', W / 2, 1490, 132, '#f2c75c', { weight: 400, align: 'center', family: HAND });
+        text(ctx, `Giáng sinh an lành · ${o.date}`, W / 2, 1580, 34, 'rgba(255,255,255,.85)', { weight: 500, align: 'center' });
+        drawLogo(ctx, W / 2, 1720, 48, { color: '#fff', accent: '#f2c75c', align: 'center' });
+      },
+    };
+  })(),
+  (() => {
+    const slots = [0, 1, 2].map((i) => ({ x: 48, y: 48 + i * 444, w: 504, h: 420 }));
+    return {
+      id: 'xmas-strip', name: 'Photostrip Noel', cat: 'xmas', size: '2 × 6 in', w: 600, h: 1800, slots,
+      bg(ctx, W, H) { ctx.fillStyle = '#c8102e'; ctx.fillRect(0, 0, W, H); },
+      fg(ctx, W, H, o) {
+        snowfield(ctx, W, H, { n: 10, seed: 37, color: 'rgba(255,255,255,.9)', rMin: 9, rMax: 20, avoid: slots, dots: 24 });
+        text(ctx, 'Merry Xmas', W / 2, 1520, 96, '#fff', { weight: 400, align: 'center', family: HAND });
+        text(ctx, o.date, W / 2, 1600, 30, 'rgba(255,255,255,.85)', { weight: 700, align: 'center' });
+        drawLogo(ctx, W / 2, 1716, 52, { color: '#fff', accent: YELLOW, align: 'center' });
+      },
+    };
+  })(),
+  (() => {
+    const slots = [{ x: 72, y: 72, w: 936, h: 936 }];
+    return {
+      id: 'xmas-polaroid', name: 'Polaroid tuyết', cat: 'xmas', size: '3.6 × 4.3 in', w: 1080, h: 1300, slots,
+      bg(ctx, W, H) { ctx.fillStyle = '#fbfaf6'; ctx.fillRect(0, 0, W, H); },
+      fg(ctx, W, H, o) {
+        snowfield(ctx, W, H, { n: 14, seed: 41, color: '#b9cbe0', rMin: 8, rMax: 18, avoid: [...slots, { x: 60, y: 1080, w: 960, h: 140 }], dots: 20 });
+        text(ctx, 'Giáng sinh an lành', 84, 1160, 66, '#b3121f', { weight: 400, family: HAND });
+        text(ctx, o.date, 86, 1220, 30, '#555', { weight: 500 });
+        drawLogo(ctx, W - 84, 1210, 36, { color: '#222', align: 'right' });
+      },
+    };
+  })(),
 ];
 
 // Khung tối giản: nền trắng/đen, không chữ. Hai cột, trục giữa rộng gấp đôi lề để cắt đôi chia 2 người
@@ -117,6 +219,7 @@ function minimalFrame(n, dark) {
 const MINIMAL = [false, true].flatMap((dark) => [2, 4, 6, 8].map((n) => minimalFrame(n, dark)));
 
 export const TEMPLATES = [
+  ...XMAS,
   ...MINIMAL,
   {
     id: 'polaroid',

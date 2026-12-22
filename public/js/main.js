@@ -1,8 +1,8 @@
 // Coong Lab · 3 trang: Trang chủ (chọn khung) → Chụp ảnh → Xuất (ảnh + clip hậu trường)
-import { TEMPLATES, CATEGORIES, resolveTemplate, todayLabel } from './templates.js';
+import { TEMPLATES, CATEGORIES, inCategory, resolveTemplate, todayLabel } from './templates.js';
 import { NEUTRAL, loadFile, makePhoto, scaleTo } from './imageproc.js';
 import { renderComposite, newSlot, ensureFonts, exportBlob } from './render.js';
-import { openCamera, closeCamera } from './camera.js';
+import { openCamera, closeCamera, COONG_SVG } from './camera.js';
 import { track } from './firebase.js';
 import { collectClips, playPreview, encodeClip, canEncode } from './clip.js';
 
@@ -147,45 +147,41 @@ export function camTarget(i) {
 }
 export const getCamSlot = () => camSlot;
 
-// ======== TRANG CHỦ: logo, Chụp ảnh, Ghép ảnh, danh sách khung lọc theo loại ========
+// ======== TRANG CHỦ (Figma 644:1968): logo, tab lọc, lưới khung, nút "Dùng khung này" ========
+const sizeShort = (t) => (t.free ? 'tuỳ tỉ lệ' : t.size.replace(/\s*in$/, '').replace(/\s*×\s*/, 'x'));
 function renderHome() {
-  const list = TEMPLATES.filter((t) => S.tplCat === 'all' || t.cat === S.tplCat);
-  const cur = TEMPLATES.find((x) => x.id === S.tpl);
+  if (!CATEGORIES.some((c) => c.id === S.tplCat)) S.tplCat = 'all';
+  const list = TEMPLATES.filter((t) => inCategory(t, S.tplCat));
   app.innerHTML = `
-  <div class="screen home home2">
-    <div class="hd"><svg class="logo" viewBox="0 0 152 27"><use href="#i-logo"/></svg></div>
-    <div class="src">
-      <button class="y" data-act="camera"><span class="bubble">${ic('camera')}</span><span><b>Chụp ảnh</b><small>${esc(cur.name)} · ${cur.free ? 'ảnh đơn' : cur.slots.length + ' ảnh'}</small></span></button>
-      <button data-act="upload"><span class="bubble">${ic('image')}</span><span><b>Ghép ảnh</b><small>Chọn ảnh có sẵn ghép vào khung</small></span></button>
+  <div class="screen hm">
+    <div class="hm-top"><span class="hm-logo"><svg viewBox="0 0.7 93 25.75" width="89" height="26" fill="#fff">${COONG_SVG}</svg><b>lab</b></span></div>
+    <div class="hm-tabs">${CATEGORIES.map((c) => `<button class="hm-tab ${S.tplCat === c.id ? 'on' : ''}" data-cat="${c.id}">${c.label}</button>`).join('')}</div>
+    <div class="hm-grid">
+      ${list.map((t) => `<button class="hm-card ${S.tpl === t.id ? 'on' : ''}" data-tpl="${t.id}">
+        <span class="hm-pv"><img src="${tplThumb(t.id)}" alt=""></span>
+        <span class="hm-name"><b>${esc(t.name)}</b>${S.tpl === t.id ? ic('check', 'hm-ck') : ''}</span>
+        <small>${t.free ? '1 ảnh' : t.slots.length + ' ảnh'} · ${sizeShort(t)}</small>
+      </button>`).join('')}
     </div>
-    <div class="tabs cats">${CATEGORIES.map((c) => `<button class="chip ${S.tplCat === c.id ? 'on' : ''}" data-cat="${c.id}">${c.label}</button>`).join('')}</div>
-    <div class="tgrid">
-      ${list.map((t) => `<button class="tcard ${S.tpl === t.id ? 'on' : ''}" data-tpl="${t.id}"><div class="th"><img src="${tplThumb(t.id)}" alt=""></div><b>${t.name}</b><small>${t.size} · ${t.free ? 'tuỳ tỉ lệ' : t.slots.length + ' ảnh'}</small></button>`).join('')}
-    </div>
+    <button class="hm-use" data-act="use">Dùng khung này</button>
   </div>`;
-  app.querySelector('[data-act=camera]').onclick = () => {
+  const grid = app.querySelector('.hm-grid');
+  const keep = (fn) => { const sc = grid.scrollTop; fn(); app.querySelector('.hm-grid').scrollTop = sc; };
+  app.querySelectorAll('[data-cat]').forEach((b) => (b.onclick = () => {
+    S.tplCat = b.dataset.cat;
+    renderHome();
+  }));
+  app.querySelectorAll('[data-tpl]').forEach((b) => (b.onclick = () => keep(() => {
+    S.tpl = b.dataset.tpl;
+    ensureSlots();
+    track('template_select', { id: S.tpl });
+    renderHome();
+  })));
+  app.querySelector('[data-act=use]').onclick = () => {
     ensureSlots();
     camTarget(Math.max(0, firstEmpty()));
     go('camera');
   };
-  app.querySelector('[data-act=upload]').onclick = () => {
-    S.slots = [];
-    pickPhotos(0, 'export');
-  };
-  app.querySelectorAll('[data-cat]').forEach((b) => (b.onclick = () => {
-    S.tplCat = b.dataset.cat;
-    const sc = app.querySelector('.home2').scrollTop;
-    renderHome();
-    app.querySelector('.home2').scrollTop = sc;
-  }));
-  app.querySelectorAll('[data-tpl]').forEach((b) => (b.onclick = () => {
-    S.tpl = b.dataset.tpl;
-    ensureSlots();
-    track('template_select', { id: S.tpl });
-    const sc = app.querySelector('.home2').scrollTop;
-    renderHome();
-    app.querySelector('.home2').scrollTop = sc;
-  }));
 }
 
 // ======== TRANG XUẤT: ảnh vừa tạo + clip hậu trường ========
