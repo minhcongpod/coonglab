@@ -359,4 +359,4 @@ function render() {
   if (hasClip) setTimeout(() => { if (view.isConnected) clipFor(clips); }, 600);
 }
 
-definePage('export', { render, leave });
+definePage('export', { render, leave, stays: () => app.querySelector('.xp.edit') });

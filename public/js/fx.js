@@ -40,7 +40,7 @@ const BLOCKS = {
   frames: (q) => q('.fr-tabs, .fr-box, .fr-act .btn'),
 };
 // các hàng hiện lần lượt, chạy song song với các khối ở trên
-const LINES = { camera: [['.cx-map i, .cx-slot', 'y'], ['.cx-adj', 'x']] };
+const LINES = { camera: [['.cx-map, .cx-slot', 'y'], ['.cx-adj', 'x']] };
 const LAST = 60 + 12 * STEP + 520;
 function run(view, root, at) {
   popIn(BLOCKS[view]((s) => [...root.querySelectorAll(s)]), 60, at);
@@ -58,13 +58,38 @@ export function resumePage(view, root) {
   if (!OFF && view === seen && at < LAST) run(view, root, at);
 }
 
+// ----- vuốt quay lại (cùng kiểu Coong Nợ): trang chạy theo tay và mờ dần -----
+export function dragPage(page, dx) {
+  page.style.transform = `translateX(${dx * 0.6}px)`;
+  page.style.opacity = 1 - Math.min(dx / 380, 0.6);
+}
+const rest = (page) => { const from = { transform: page.style.transform, opacity: page.style.opacity }; page.style.transform = page.style.opacity = ''; return from; };
+// thả tay giữa chừng, hoặc trang còn ở lại: về chỗ cũ
+export function dropPage(page) {
+  const from = rest(page);
+  if (!OFF) page.animate([from, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.22,1,.36,1)' });
+}
+// Trang này mờ hẳn đi, rồi change() đổi sang trang trước, trang đó hiện dần lên
+export async function swapPage(page, root, change) {
+  const from = rest(page);
+  if (OFF) { change(); return; }
+  page.style.pointerEvents = 'none';
+  const x = parseFloat(from.transform.slice(11)) || 0;
+  const out = page.animate([from, { transform: `translateX(${x + 48}px)`, opacity: 0 }], { duration: 170, easing: 'ease-out', fill: 'forwards' });
+  await out.finished.catch(() => {});
+  change();
+  page.style.pointerEvents = '';
+  out.cancel(); // chưa đổi trang được (tấm đang chụp dở) thì hiện lại
+  root.querySelector('.screen').animate({ opacity: [0, 1] }, { duration: 380, easing: 'ease-out' });
+}
+
 // ----- bấm nút: lún xuống rồi nảy -----
 const PRESS = 'button, a.btn';
 const WIDE = '.btn, .hm-it, .hm-tab, .cx-adj, .xp-fr, .xp-it, .cx-slot, .cx-ftabs button, .xp-fonts button, .hm-321 button';
 const KEYS = ['k', 'n', 'id', 'cat', 'slot', 'c', 'f', 'a', 'tpl'];
 let held = null, hold = null, wait = 0;
 const letGo = () => { clearTimeout(wait); if (hold) hold.cancel(); held = hold = null; };
-export function spring(b) {
+function spring(b) {
   if (OFF) return;
   const w = b.matches(WIDE);
   b.animate({ scale: w ? [0.94, 1.03, 0.99, 1] : [0.84, 1.14, 0.96, 1], offset: [0, 0.4, 0.72, 1] }, { duration: 460, easing: 'ease-out' });

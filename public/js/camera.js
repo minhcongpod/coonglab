@@ -386,4 +386,4 @@ function render() {
   }).catch(() => {});
 }
 
-definePage('camera', { render, leave });
+definePage('camera', { render, leave, stays: hasPhotos });

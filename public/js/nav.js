@@ -6,7 +6,10 @@ import { enterPage, resumePage } from './fx.js';
 
 const pages = {};
 // render(): vẽ trang vào #app. leave(next): dọn stream, observer, canvas tạm khi rời trang.
+// stays(): lúc này nút Quay lại chỉ hỏi lại hoặc đóng bảng, chưa rời trang.
 export const definePage = (name, page) => { pages[name] = page; };
+
+export const backStays = () => !!pages[S.view].stays?.();
 
 export function go(view) {
   pages[S.view].leave?.(view);

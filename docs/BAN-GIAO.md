@@ -47,7 +47,7 @@ Sắp lại ngày 23/12/2026: mỗi trang một file, phần dùng chung tách r
 | `nav.js` | `go(trang)`. Trang tự khai báo bằng `definePage(tên, { render, leave })`; `leave` là nơi dọn stream, observer, canvas |
 | `ui.js` | Icon, logo, toast, màn chờ, bảng hỏi (`sheet`) |
 | `util.js` | Canvas tạm, mở ảnh, `onFrame` (gộp việc theo khung hình khi kéo) |
-| `swipe.js` | Vuốt sang phải (hoặc kéo chuột) để quay lại: bấm hộ nút `data-a=back`. Chỗ kéo ngang có việc khác thì thêm vào `BUSY` |
+| `swipe.js` | Vuốt sang phải (hoặc kéo chuột) để quay lại, kiểu Coong Nợ: trang chạy theo tay 60% và mờ dần, quá 80px thì mờ hẳn, trang trước hiện dần (`dragPage`, `swapPage` trong `fx.js`). Trang khai `stays` nếu lúc đó nút back chỉ hỏi lại hoặc đóng bảng. Chỗ kéo ngang có việc khác thì thêm vào `BUSY` |
 | `fit.js`, `fx.js`, `firebase.js` | Co giãn màn hình; chuyển động (trang mới: thêm khối vào `BLOCKS`; hàng hiện lần lượt trái qua phải hoặc trên xuống: `LINES`, `lineIn`); Analytics |
 
 **Camera**
@@ -122,17 +122,17 @@ Quy ước:
   - Thanh trượt bộ lọc (`SLIDER`, `bindSlider` trong `adjust.js`, dùng chung màn chụp và trang Xuất) có 5 khấc 0, 25, 50, 75, 100%; kéo tới cách khấc 3,5% thì hút vào.
   - Hàng bộ lọc màn chụp (Figma 655:1235) chỉ có 6 thẻ: Auto, Mịn da, Sáng da, Son, Mắt, Reset (`CAM_KEYS`; Reset đưa mọi bộ lọc về 0). Trang Xuất vẫn đủ mọi bộ lọc. Icon thẻ dạng đặc, vẽ trong `ICONS` của `adjust.js`, dùng chung hai nơi.
   - Sơ đồ khung (góc trên cột trái) chỉ để xem, chạm vào không mở gì (23/12/2026). Chọn lại khung bằng hình khung bên phải nút chụp (Figma 668:6663): tab theo số ảnh, hàng khung, nút tải khung lên, nút ✓. Ảnh đã chụp giữ nguyên theo thứ tự ô; khung ít ô hơn thì ảnh dư ẩn đi, chọn lại khung nhiều ô thì hiện lại.
-  - Thẻ bộ lọc có 3 trạng thái (Figma 567:3372): chưa chỉnh = trắng; đang chọn = chữ vàng, viền vàng, nền vàng mờ; đã chỉnh khác 0 = chữ vàng kể cả khi chọn thẻ khác.
+  - Thẻ bộ lọc có 3 trạng thái (Figma 567:3372): chưa chỉnh = trắng; đang chọn = chữ vàng, nền vàng mờ, không viền (23/12/2026); đã chỉnh khác 0 = chữ vàng kể cả khi chọn thẻ khác.
   - Chụp không tự lưu ảnh vào máy, chỉ lưu ở màn Xuất.
   - Khung ngắm bo góc 16px, đúng tỉ lệ ô đang chụp, chiếm phần còn lại bên phải.
-  - Dưới khung ngắm **luôn hiện** thanh trượt và hàng thẻ chỉnh 64×76 (cuộn ngang, thẻ đang chọn viền vàng 2px, nền vàng 16%, icon và chữ vàng; Tự động đang bật chỉ có icon và chữ vàng): Tự động, Mịn da, Sáng da, Son, Mắt, Phơi sáng, Tương phản, Bão hòa, Sắc nét, Hạt phim. Mục hai chiều có vạch ở giữa. Thẻ Vùng sáng, Vùng tối, Nhiệt độ trong Figma chỉ là minh hoạ, app không có.
+  - Dưới khung ngắm **luôn hiện** thanh trượt và hàng thẻ chỉnh 64×76 (cuộn ngang, thẻ đang chọn và Auto đang bật: nền vàng 16%, icon và chữ vàng, không viền): Tự động, Mịn da, Sáng da, Son, Mắt, Phơi sáng, Tương phản, Bão hòa, Sắc nét, Hạt phim. Mục hai chiều có vạch ở giữa. Thẻ Vùng sáng, Vùng tối, Nhiệt độ trong Figma chỉ là minh hoạ, app không có.
   - Hàng cuối: ảnh tròn 44px (chọn ảnh từ máy cho ô), nút chụp, nút vàng **đưa mọi chỉnh về 0**.
 - Máy không chạy được bộ lọc (không có WebGL) thì ẩn cả thanh trượt và thẻ chỉnh.
 - Viền nút chụp (88px) đầy dần theo số ảnh đã chụp, mỗi ảnh 1/n vòng, bắt đầu từ đỉnh, theo chiều kim đồng hồ (`drawRing`).
 - Chụp xong ảnh vào ô luôn (không có bước xem lại), tự nhảy sang ô trống kế tiếp.
 - Hẹn giờ mặc định 3s, bấm để đổi 3s → 5s → Tắt. Icon đổi theo trạng thái được tải sẵn (`WARM` trong `ui.js`), thêm icon kiểu này thì thêm tên vào đó. **Tắt** = chụp thủ công (bấm là chụp 1 ảnh). **3s / 5s** = chụp tự động: bấm nút 1 lần, mỗi ảnh đếm ngược 3s (5s) giữa màn hình rồi chụp, chuyển sang ô kế tiếp và đếm tiếp cho đến khi kín các ô. Bấm nút chụp lần nữa để dừng.
 - Giữ ngón tay trên khung ngắm để xem ảnh gốc chưa chỉnh (như iPhone), thả tay là trở lại. Màn chụp không hiện thông báo (toast) nào.
-- **Tự động** = Mịn da 30% + Sáng da 20% + Son 20%. Son cần nhận diện khuôn mặt nên app tải MediaPipe ngay khi mở camera; son vẽ cho mọi người trong hình (tối đa 4 mặt), chỉnh Mắt chỉ áp dụng cho một mặt. Mỗi lần vào màn chụp đều bật Tự động (đi đổi khung rồi quay lại thì giữ chỉnh đang có). Bật thì chỉ icon và chữ Tự động sáng vàng; bấm lại để tắt hết; kéo tay bất kỳ thanh nào thì Tự động tắt.
+- **Tự động** = Mịn da 30% + Sáng da 20% + Son 20%. Son cần nhận diện khuôn mặt nên app tải MediaPipe ngay khi mở camera; son vẽ cho mọi người trong hình (tối đa 4 mặt), chỉnh Mắt chỉ áp dụng cho một mặt. Mỗi lần vào màn chụp đều bật Tự động (đi đổi khung rồi quay lại thì giữ chỉnh đang có). Bật thì thẻ Auto có nền vàng mờ, icon và chữ vàng; bấm lại để tắt hết; kéo tay bất kỳ thanh nào thì Tự động tắt.
 - Thông số chỉ giữ trong phiên chụp (không lấy lại thông số cũ khi mở camera). Bộ nhận diện khuôn mặt (~13MB) chỉ tải khi dùng Mắt hoặc Son.
 - Icon lấy từ Figma đặt ở `public/img/cam/` (bolt, timer3, timer5, timerOff, camSwitch…). Icon các thẻ bộ lọc vẽ riêng trong `ICONS` của `adjust.js`.
 

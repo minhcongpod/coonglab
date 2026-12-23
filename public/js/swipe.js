@@ -1,6 +1,7 @@
 // Vuốt sang phải để quay lại, bằng ngón tay hoặc kéo chuột. Chỉ bấm hộ nút Quay lại của trang đang mở,
 // nên mọi câu hỏi lại (Bỏ bộ ảnh này?) và việc đóng bảng công cụ giữ nguyên như khi bấm nút.
-import { spring } from './fx.js';
+import { dragPage, dropPage, swapPage } from './fx.js';
+import { backStays } from './nav.js';
 
 const START = 10; // px: đi quá mức này mới biết là vuốt ngang hay cuộn dọc
 const FAR = 80, FLICK = 30, SPEED = 0.3; // kéo xa 80px, hoặc hất nhanh (px/ms) ít nhất 30px
@@ -28,7 +29,7 @@ export function swipeBack(root) {
     }
     s.dx = Math.max(0, dx);
     // trang chủ không có nút Quay lại: vẫn giữ cú vuốt lại, để trình duyệt không thoát khỏi app
-    if (s.back) s.page.style.transform = `translateX(${Math.min(s.dx * 0.35, 64)}px)`; // trang nhích theo tay
+    if (s.back) dragPage(s.page, s.dx);
     return true;
   };
   // at: giờ của sự kiện, để máy đang bận vẽ camera vẫn đo đúng tốc độ tay
@@ -37,11 +38,10 @@ export function swipeBack(root) {
     s = null;
     if (!g || !g.on) return false;
     if (!g.back) return true;
-    const from = g.page.style.transform;
-    g.page.style.transform = '';
     const go = ok && (g.dx > FAR || (g.dx > FLICK && g.dx / (at - g.t) > SPEED));
-    if (g.page.animate) g.page.animate({ transform: [from, 'none'] }, { duration: 220, easing: 'cubic-bezier(.22,1,.36,1)' });
-    if (go && g.back.isConnected) { spring(g.back); g.back.click(); }
+    if (go && !backStays()) { swapPage(g.page, root, () => g.back.click()); return true; }
+    dropPage(g.page);
+    if (go) g.back.click(); // hỏi lại hoặc đóng bảng: vẫn ở trang này
     return true;
   };
 
