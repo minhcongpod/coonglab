@@ -28,7 +28,7 @@ fileInput.addEventListener('change', async () => {
     putPhoto(target, await openPhoto(f));
     track('photo_upload', { count: 1 });
     const next = firstEmpty();
-    camTarget(next >= 0 ? next : target); // còn ô trống thì nhảy sang ô đó
+    camTarget(next); // còn ô trống thì nhảy sang ô đó
     hideBusy();
     go('camera');
   } catch (e) { console.warn('[chọn ảnh]', e); hideBusy(); }

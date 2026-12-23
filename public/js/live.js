@@ -38,6 +38,7 @@ export const live = {
     beauty.start();
     if (!beauty.ready && beauty.needsFace()) beauty.init().catch(() => {});
   },
+  pause() { if (beauty) beauty.stop(); },
   // Vẽ khung hiện tại ở cỡ chụp; trả về canvas hoặc null nếu không làm đẹp được
   shoot: () => (live.active() && beauty.renderFrame(beauty.opts.captureSide) ? beauty.canvas : null),
   // Gắn vào khung ngắm mới. put(canvas): đặt canvas vào trang; trả về false nếu đã rời trang hoặc máy không chạy được

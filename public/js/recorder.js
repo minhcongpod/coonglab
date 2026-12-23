@@ -1,6 +1,6 @@
 // Ghi hậu trường trên màn chụp: liên tục giữ mấy giây khung hình gần nhất, đúng như khung ngắm (đã làm đẹp).
 // Bấm chụp thì cắt đoạn đó gắn vào ô ảnh. Trang Xuất dựng các đoạn thành clip (clip.js).
-import { CLIP_MS, CLIP_FPS, H264Ring, h264Config, clipSize, keepFor } from './clip.js';
+import { CLIP_MS, CLIP_FPS, H264Ring, h264Config, clipSize } from './clip.js';
 import { drawView, grab } from './view.js';
 import { freeCanvas, newCanvas, toBlob } from './util.js';
 
@@ -10,7 +10,6 @@ import { freeCanvas, newCanvas, toBlob } from './util.js';
  * @param {() => HTMLVideoElement|HTMLCanvasElement} o.source hình đang hiện: video hoặc canvas làm đẹp
  * @param {() => {W: number, H: number}} o.view cỡ khung ngắm
  * @param {() => boolean} o.flip lật gương
- * @param {() => number} o.count số ảnh của khung
  * @param {() => boolean} o.idle lâu không ai chạm: ngừng ghi
  */
 export function clipRecorder(o) {
@@ -27,7 +26,6 @@ export function clipRecorder(o) {
     const tick = (now) => {
       if (stopped) { freeCanvas(cv); return; }
       video.requestVideoFrameCallback(tick);
-      h264.keep = keepFor(o.count()); // khách có thể đổi khung ngay trên màn chụp
       if (off() || o.idle()) return;
       try {
         drawView(ctx, o.source(), o.view(), o.flip(), w, h);

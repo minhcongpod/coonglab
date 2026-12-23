@@ -1,15 +1,14 @@
-// Clip hậu trường: luôn dài 12 giây = 10 giây hậu trường + 2 giây ảnh thành phẩm, các đoạn mờ chồng vào nhau.
-// Cách chính (H264Ring): nén H.264 bằng chip ngay khi chụp, mỗi ô giữ vài giây trước lúc bấm (keepFor). Ở trang Xuất, makeClip giải nén,
-// chia thời lượng cho từng đoạn (plan), nén lại thành 12 giây. Lỗi ở bước này thì ghép thẳng các đoạn như cũ.
+// Clip hậu trường: ghép nối tiếp 2 giây trước mỗi lần chụp, cuối cùng là 2 giây ảnh thành phẩm. Cắt thẳng, không hiệu ứng chuyển cảnh.
+// Khung 4 ảnh: 4 × 2 + 2 = 10 giây. Chụp liền tay chưa đủ 2 giây thì đoạn đó ngắn hơn.
+// Cách chính (H264Ring): nén H.264 bằng chip ngay khi chụp. Ở trang Xuất, makeClip giải nén, cắt đúng 2 giây cuối mỗi đoạn, nén lại
+// thành một file. Lỗi ở bước này thì ghép thẳng các đoạn.
 //   S.slots[i].clip = { w, h, desc, color, chunks }
 // Dự phòng cho máy không có WebCodecs: giữ ảnh JPEG rồi quay lại canvas bằng MediaRecorder.
 //   S.slots[i].clip = { frames: [Blob JPEG], fps }
 import { muxMp4 } from './mp4.js';
 import { freeCanvas, newCanvas, sleep } from './util.js';
 
-export const CLIP_MS = 2000; // cách dự phòng: mỗi ô giữ 2 giây
-// Số giây giữ lại trước mỗi lần chụp theo số ảnh của khung: dư hơn phần cần dùng để bù cho đoạn khác bị ngắn
-export const keepFor = (n) => (n <= 1 ? 10500 : n === 2 ? 8000 : n <= 4 ? 5000 : 4000);
+export const CLIP_MS = 2000; // mỗi ô giữ 2 giây trước lúc chụp
 export const CLIP_FPS = 20; // chỉ cho cách dự phòng
 const BITRATE = 6_000_000;
 const KEY_MS = 500; // khoảng cách khung khoá: clip chỉ bắt đầu được từ khung khoá
@@ -121,40 +120,10 @@ async function drawFrame(ctx, blob, w, h) {
   bm.close();
 }
 
-// ===== Dựng clip 12 giây =====
-const FPS = 30, TOTAL = 360, XF = 10; // XF: số khung mờ chồng giữa hai đoạn (1/3 giây)
-const END = 60 + XF; // ảnh thành phẩm: 2 giây + lúc mờ vào
-const FOOT = TOTAL - END; // số khung hậu trường, chưa tính phần đuôi mờ sang ảnh thành phẩm
-const SLOW = 1.5; // thiếu hình thì chiếu chậm tối đa 1,5 lần
-
+// ===== Dựng clip =====
+const FPS = 30;
+const PART = CLIP_MS / 1000 * FPS, END = 2 * FPS; // số khung của mỗi đoạn và của ảnh thành phẩm
 const secs = (c) => c.chunks.reduce((a, x) => a + x.dur, 0) / 1e6;
-// Chia thời lượng: chia đều, đoạn ngắn hụt bao nhiêu thì đoạn dài bù; vẫn thiếu thì chiếu chậm; vẫn thiếu nữa thì phát lại từ đầu.
-// Trả về [{ i: đoạn thứ mấy, n: số khung ra, slow }]. Mỗi đoạn góp n - XF khung vì hai đầu chồng lên đoạn bên cạnh.
-function plan(durs, foot = FOOT) {
-  const ok = durs.map((d, i) => ({ i, d })).filter((x) => Math.floor(x.d * FPS * SLOW) > XF * 2);
-  if (!ok.length) return [];
-  const sum = ok.reduce((a, x) => a + x.d * FPS, 0), need = foot + XF * ok.length;
-  const slow = Math.min(SLOW, Math.max(1, (need + ok.length) / sum));
-  const cap = ok.map((x) => Math.floor(x.d * FPS * slow));
-  const out = [];
-  let left = need;
-  // đoạn ngắn nhất nhận trước, phần còn lại chia đều cho các đoạn dài hơn
-  const order = cap.map((c, k) => k).sort((a, b) => cap[a] - cap[b]), n = [];
-  order.forEach((k, j) => { n[k] = Math.min(cap[k], Math.floor(left / (order.length - j))); left -= n[k]; });
-  ok.forEach((x, k) => out.push({ i: x.i, n: n[k], slow }));
-  let got = out.reduce((a, x) => a + x.n - XF, 0);
-  for (let k = 0; got < foot; k++) { // phát lại
-    const src = out[k % ok.length], miss = foot - got;
-    if (miss <= XF * 2) { // còn thiếu vài khung: kéo dài đoạn cuối bằng cách giữ hình
-      out[out.length - 1] = { ...out[out.length - 1], n: out[out.length - 1].n + miss };
-      break;
-    }
-    const m = Math.min(src.n, miss + XF);
-    out.push({ i: src.i, n: m, slow });
-    got += m - XF;
-  }
-  return out;
-}
 
 // Giải nén một đoạn từ giây start: next(t) trả về khung hình tại giây t (VideoFrame, không được đóng)
 function reader(c, start) {
@@ -242,35 +211,27 @@ async function writer(w, h) {
   };
 }
 
-// Phần hậu trường: trả về { seg, tail } với tail là các khung cuối, để dành mờ sang ảnh thành phẩm
+// Phần hậu trường: 2 giây cuối của từng đoạn, nối thẳng vào nhau
 async function composeFoot(clips, onProgress) {
   if (typeof VideoDecoder === 'undefined') throw new Error('no-decoder');
-  const { w, h } = clips[0], durs = clips.map(secs), list = plan(durs);
-  if (!list.length) throw new Error('short');
-  const cv = newCanvas(w, h), cx = cv.getContext('2d', { alpha: false });
+  const { w, h } = clips[0], cv = newCanvas(w, h), cx = cv.getContext('2d', { alpha: false });
   const out = await writer(w, h);
-  let tail = [], made = 0, src = null;
+  let made = 0, src = null;
   try {
-    for (const p of list) {
-      const c = clips[p.i], start = Math.max(0, durs[p.i] - p.n / FPS / p.slow), next = [];
+    for (const c of clips) {
+      const d = secs(c), n = Math.min(PART, Math.floor(d * FPS)), start = d - n / FPS;
       src = reader(c, start);
-      for (let j = 0; j < p.n; j++) {
-        const f = await src.next(start + j / FPS / p.slow);
+      for (let j = 0; j < n; j++) {
+        const f = await src.next(start + j / FPS);
         if (!f) throw new Error('decode');
-        const keep = j >= p.n - XF;
-        const to = keep ? newCanvas(w, h) : cv, x = keep ? to.getContext('2d', { alpha: false }) : cx;
-        x.drawImage(f, 0, 0, w, h);
-        if (keep) { next.push(to); continue; }
-        if (j < tail.length) { x.globalAlpha = 1 - (j + 1) / (XF + 1); x.drawImage(tail[j], 0, 0); x.globalAlpha = 1; }
+        cx.drawImage(f, 0, 0, w, h);
         await out.add(cv);
-        made++;
-        if (onProgress) onProgress(made / FOOT);
+        if (onProgress) onProgress(++made / (PART * clips.length));
       }
       src.close(); src = null;
-      tail = next;
     }
-    return { seg: await out.end(), tail };
-  } catch (e) { if (src) src.close(); out.abort(); tail.forEach(freeCanvas); throw e; } finally { freeCanvas(cv); }
+    return await out.end();
+  } catch (e) { if (src) src.close(); out.abort(); throw e; } finally { freeCanvas(cv); }
 }
 
 // Ảnh thành phẩm nằm gọn trong khung hình, nền là chính ảnh đó làm mờ
@@ -289,18 +250,13 @@ function endCard(sheet, w, h) {
   x.drawImage(sheet, (w - fw) / 2, (h - fh) / 2, fw, fh);
   return c;
 }
-// Phần cuối: ảnh thành phẩm hiện ra. sheet dùng xong là trả bộ nhớ
-async function composeEnd({ seg, tail }, sheet) {
-  const { w, h } = seg, card = endCard(sheet, w, h), cv = newCanvas(w, h), x = cv.getContext('2d', { alpha: false });
-  const out = await writer(w, h);
+// Phần cuối: 2 giây ảnh thành phẩm. sheet dùng xong là trả bộ nhớ
+async function composeEnd({ w, h }, sheet) {
+  const card = endCard(sheet, w, h), out = await writer(w, h);
   try {
-    for (let j = 0; j < END; j++) {
-      x.drawImage(card, 0, 0);
-      if (j < tail.length) { x.globalAlpha = 1 - (j + 1) / (XF + 1); x.drawImage(tail[j], 0, 0); x.globalAlpha = 1; }
-      await out.add(cv);
-    }
+    for (let j = 0; j < END; j++) await out.add(card);
     return await out.end();
-  } catch (e) { out.abort(); throw e; } finally { [card, cv, sheet].forEach(freeCanvas); }
+  } catch (e) { out.abort(); throw e; } finally { [card, sheet].forEach(freeCanvas); }
 }
 
 // Tạo clip. job: { clips, p: tiến độ 0..1, foot: phần hậu trường đã dựng, dùng lại khi chỉ đổi khung / chữ / bộ lọc }
@@ -315,24 +271,21 @@ export async function makeClip(job, sheet) {
     const foot = await job.foot;
     const end = await composeEnd(foot, await sheet());
     job.p = 1;
-    return mp4([foot.seg, end]);
+    return mp4([foot, end]);
   } catch (e) {
     console.warn('[clip]', e);
     job.foot = null;
-    return mp4(clips); // ghép thẳng như cũ
+    return mp4(clips); // ghép thẳng các đoạn đã ghi
   }
 }
 
-// Dự phòng: danh sách hình theo thời gian, cũng đủ 12 giây (không mờ chồng)
+// Dự phòng: danh sách hình theo thời gian, cũng 2 giây mỗi đoạn + 2 giây ảnh thành phẩm
 function timeline(clips, sheet) {
-  const base = [], room = 10000;
-  clips.forEach((c) => {
-    const d = 1000 / (c.fps || CLIP_FPS), n = Math.max(3, Math.ceil(room / clips.length / d));
-    c.frames.slice(-n).forEach((f) => base.push({ img: f, dur: d }));
+  const out = clips.flatMap((c) => {
+    const dur = 1000 / (c.fps || CLIP_FPS);
+    return c.frames.slice(-Math.ceil(CLIP_MS / dur)).map((img) => ({ img, dur }));
   });
-  const slow = Math.min(SLOW, Math.max(1, room / base.reduce((a, f) => a + f.dur, 0))), out = [];
-  for (let t = 0, i = 0; t < room; i++) { const f = base[i % base.length], dur = f.dur * slow; out.push({ img: f.img, dur }); t += dur; }
-  if (sheet) for (let i = 0; i < 40; i++) out.push({ img: sheet, dur: 50 });
+  for (let i = 0; i < 40; i++) out.push({ img: sheet, dur: 50 });
   return out;
 }
 
@@ -395,7 +348,7 @@ function pickMime() {
 }
 export const canEncode = (clips) => clips.some((c) => c.chunks) || !!pickMime() && !!HTMLCanvasElement.prototype.captureStream;
 
-// Dự phòng cho máy không có WebCodecs: quay lại canvas theo thời gian thực (12 giây)
+// Dự phòng cho máy không có WebCodecs: quay lại canvas theo thời gian thực
 async function recordClip(clips, sheet, onProgress) {
   const mime = pickMime();
   if (!mime) throw new Error('no-recorder');

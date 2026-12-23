@@ -75,7 +75,7 @@ export function putPhoto(i, photo) {
 
 // ô mà màn chụp sẽ mở
 let camSlot = 0;
-export const camTarget = (i) => { camSlot = Math.max(0, i); };
+export const camTarget = (i) => { camSlot = i; }; // -1: đủ ảnh rồi, mở ra xem cả khung
 export const getCamSlot = () => camSlot;
 
 // Bỏ cả bộ ảnh đang làm (ảnh, chữ, clip) để bắt đầu lại

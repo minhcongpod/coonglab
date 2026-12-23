@@ -65,6 +65,15 @@ async def flow_camera(b):  # chụp tự động, chụp lại, chữ, bộ lọ
     await g.click('[data-a=shoot]'); await until(g, 4); s = await g.evaluate(STATE)
     check('hẹn giờ: tự chụp đủ 4 ô, có clip', s['anh'] == 4 and s['clip'] == 4, s)
     await shoot_by_hand(g)
+    whole = "document.querySelector('.camx').classList.contains('whole')"
+    check('đủ ảnh thì thu ra cả khung', await g.evaluate(whole))
+    await g.click('[data-slot="2"]'); await g.wait_for_timeout(700)
+    check('chạm ảnh 3: phóng lại vào ô đó', not await g.evaluate(whole) and await g.evaluate("(() => { const a = document.querySelector('.cx-vf').getBoundingClientRect(), b = document.querySelector('[data-slot=\"2\"]').getBoundingClientRect(); return Math.abs(a.x - b.x) + Math.abs(a.y - b.y) < 2 && a.width > 300; })()"))
+    await g.mouse.click(4, 300); await g.wait_for_timeout(700)
+    check('chạm viền khung: xem cả khung', await g.evaluate(whole))
+    await g.click('[data-slot="0"]'); await g.wait_for_timeout(700); await g.click('[data-k=eye]')
+    check('bộ lọc Mắt chỉ chỉnh to lên', await g.evaluate("document.querySelector('.cx-thumb').style.left === '0%' && window.CoongBeauty.PARAMS.find((p) => p.key === 'eye').min === 0"))
+    await g.mouse.click(4, 300); await g.wait_for_timeout(700)
     first = "import('/js/state.js').then(({ S }) => S.slots[0].photo.id)"
     old = await g.evaluate("import('/js/state.js').then(({ S }) => { window.__old = S.slots[0].photo; return __old.id; })")
     await g.click('[data-slot="0"]'); await g.click('[data-a=shoot]'); await g.wait_for_timeout(900)

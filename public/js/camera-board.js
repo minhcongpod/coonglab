@@ -1,0 +1,115 @@
+// Màn chụp (Figma 727:1273): khung thật của khách được phóng to, camera nằm ngay trong ô đang chụp.
+// Chụp xong thì khung trượt sang ô kế tiếp; đủ ảnh thì thu ra cả khung, chạm vào ảnh nào để chụp lại ảnh đó.
+import { S } from './state.js';
+import { scaleTo } from './photo.js';
+import { freeCanvas, newCanvas } from './util.js';
+
+const WIDE = 0.83;   // ô đang chụp chiếm 83% bề ngang
+const TOP = 32;      // khoảng trống phía trên ô đang chụp
+const PAD = 8;       // lề quanh khung khi thu ra xem cả khung
+const CELL = 640;    // px, cạnh dài của ảnh hiện trong ô
+const photoAt = (i) => (S.slots[i] && S.slots[i].photo) || null;
+
+/**
+ * @param {HTMLElement} main vùng nhìn, giữa thanh trên và bảng dưới
+ * @param {{pick: (i: number) => void, toggle: () => void}} o pick: chạm vào một ô · toggle: chạm vào phần khung ngoài các ô
+ */
+export function cameraBoard(main, { pick, toggle }) {
+  const board = main.querySelector('.cx-board'), vf = board.querySelector('.cx-vf'), ringEl = board.querySelector('.cx-ring');
+  const art = board.querySelector('.cx-art'), circle = main.parentNode.querySelector('.cx-shutter circle');
+  let t = null, base = 1; // base: px trên khung in -> px của board, đổi khi đổi khung hoặc đổi cỡ màn hình
+  let cells = [];         // { el, photo, cv }
+  let idx = 0, all = false, seen = ''; // seen: cỡ vùng nhìn của lần vẽ gần nhất
+
+  board.addEventListener('click', (e) => {
+    const c = e.target.closest('[data-slot]');
+    if (c) pick(+c.dataset.slot); else if (!e.target.closest('.cx-vf')) toggle();
+  });
+  main.addEventListener('click', (e) => { if (e.target === main) toggle(); });
+
+  // Mức phóng để ô r vừa vùng nhìn
+  const zoomOf = (r) => Math.min((WIDE * main.clientWidth) / r.w, (main.clientHeight - TOP - 16) / r.h);
+  const place = (el, r) => { el.style.cssText = `left:${r.x * base}px;top:${r.y * base}px;width:${r.w * base}px;height:${r.h * base}px`; };
+
+  function measure() {
+    base = Math.max(0.01, zoomOf(t.slots[0]));
+    board.style.width = t.w * base + 'px';
+    board.style.height = t.h * base + 'px';
+    cells.forEach((c, i) => place(c.el, t.slots[i]));
+  }
+  // Đưa ô đang chụp (hoặc cả khung) vào giữa vùng nhìn. smooth: trượt mượt
+  function aim(smooth) {
+    const W = main.clientWidth, H = main.clientHeight, r = t.slots[idx];
+    seen = `${W}x${H}`;
+    let k, x, y;
+    if (all) {
+      k = Math.min((W - PAD * 2 - 2) / t.w, (H - PAD * 2) / t.h);
+      x = (W - t.w * k) / 2;
+      y = t.w > t.h ? (H - t.h * k) / 2 : PAD;
+    } else {
+      k = zoomOf(r);
+      const w = t.w * k;
+      x = W / 2 - (r.x + r.w / 2) * k;
+      x = w >= W ? Math.min(0, Math.max(W - w, x)) : (W - w) / 2; // khung luôn phủ kín bề ngang
+      y = Math.min(TOP, (H - r.h * k) / 2) - r.y * k;
+    }
+    board.classList.toggle('go', smooth);
+    board.style.transform = `translate(${x}px,${y}px) scale(${k / base})`;
+    place(vf, r); place(ringEl, r);
+    ringEl.style.borderWidth = 3.7 * base / k + 'px';
+  }
+
+  // Hình khung: nền + hoạ tiết, ô ảnh để trống cho camera và ảnh phía dưới lộ ra
+  function drawArt() {
+    const x = art.getContext('2d');
+    art.width = t.w; art.height = t.h;
+    t.bg(x, t.w, t.h);
+    t.slots.forEach((r) => x.clearRect(r.x, r.y, r.w, r.h));
+    t.fg(x, t.w, t.h);
+  }
+  function setFrame(next) {
+    t = next;
+    cells.forEach((c) => { freeCanvas(c.cv); c.el.remove(); });
+    cells = t.slots.map((_, i) => {
+      const el = document.createElement('div');
+      el.className = 'cx-cell';
+      el.dataset.slot = i;
+      board.insertBefore(el, vf);
+      return { el, photo: null, cv: null };
+    });
+    measure(); drawArt();
+    const now = t, again = () => { if (t === now && board.isConnected) drawArt(); };
+    if (t.load && t.art() < 2) { // hiện bản nhỏ trước, có bản đủ nét thì thay
+      if (!t.art()) t.loadSmall().then(() => { if (now.art() < 2) again(); }, () => {});
+      t.load().then(again, () => {});
+    }
+  }
+  function drawCells() {
+    cells.forEach((c, i) => {
+      const p = photoAt(i);
+      if (p === c.photo) return;
+      freeCanvas(c.cv);
+      c.photo = p;
+      c.cv = p && scaleTo(p.preview, CELL);
+      c.el.replaceChildren(...(p ? [c.cv] : [`${i + 1}`]));
+    });
+  }
+  // viền nút chụp đầy dần: khung 4 ảnh thì mỗi ảnh đi 1/4 vòng (Figma 682:5954)
+  function drawRing() {
+    const done = t.slots.filter((_, i) => photoAt(i)).length;
+    circle.style.strokeDashoffset = 1 - done / t.slots.length;
+    circle.style.opacity = done ? 1 : 0;
+  }
+  return {
+    // i: ô đang chụp · whole: thu ra cả khung
+    draw(tpl, i, whole) {
+      const same = tpl === t && tpl.slots.length === cells.length;
+      if (!same) setFrame(tpl);
+      idx = i; all = whole;
+      drawCells(); drawRing(); aim(same);
+    },
+    // ẩn hiện bộ lọc cũng làm vùng nhìn đổi cỡ, nhưng lúc đó draw() đã tính rồi: bỏ qua để không cắt ngang cú trượt
+    resize() { if (t && seen !== `${main.clientWidth}x${main.clientHeight}`) { measure(); aim(false); } },
+    free() { cells.forEach((c) => freeCanvas(c.cv)); freeCanvas(art); },
+  };
+}

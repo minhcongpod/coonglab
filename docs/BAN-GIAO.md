@@ -1,6 +1,6 @@
 # Coong Lab · Tài liệu bàn giao
 
-Cập nhật: 23/12/2026.
+Cập nhật: 24/12/2026.
 
 ## 1. App là gì
 
@@ -55,7 +55,7 @@ Sắp lại ngày 23/12/2026: mỗi trang một file, phần dùng chung tách r
 | File | Nội dung |
 |---|---|
 | `camera-stream.js` | Mở, đổi, tạm tắt, tắt hẳn camera; đèn flash |
-| `camera-slots.js` | Sơ đồ khung, dải ô, viền nút chụp |
+| `camera-board.js` | Khung thật phóng to trên màn chụp: camera nằm trong ô đang chụp, trượt sang ô kế, thu ra cả khung; viền nút chụp |
 | `view.js` | Cắt hình đúng khung ngắm |
 | `live.js` | Làm đẹp trên khung ngắm, trạng thái Auto |
 | `beauty.js` | Bộ vẽ WebGL + MediaPipe Face Landmarker (tải từ jsDelivr, chỉ khi dùng Son hoặc Mắt). Thuật toán GPUPixel, LUT ở `public/img/beauty/` |
@@ -96,7 +96,7 @@ Quy ước:
    - Mở bảng khung / chữ / bộ lọc thì ảnh giữ nguyên cỡ và vị trí: dải chọn và hàng nút chỉ ẩn đi (`visibility`), bảng nằm đè lên chỗ đó.
    - Gõ chữ: nút ✓ trên bàn phím iPhone (blur) = nút ✓ vàng, về màn chữ và kéo được ngay. Nút nền chữ (`.xp-bg`) nằm ngoài dải font. Icon đổi khung là `img/cam/khung.svg`; SVG được trình duyệt nhớ đệm nên đổi hình icon thì đổi luôn tên file.
 - Ảnh ghép không áp thêm màu; màu và làm đẹp nằm sẵn trong từng ảnh.
-- **Clip hậu trường** (`clip.js`, `mp4.js`): luôn dài 12 giây = 10 giây hậu trường (chia theo số ảnh, `plan`) + 2 giây ảnh ghép, các đoạn mờ chồng 1/3 giây. Mỗi ô giữ 4–10,5 giây trước lúc chụp (`keepFor`); thiếu hình thì lấy bù từ đoạn dài, rồi chiếu chậm tối đa 1,5 lần, rồi phát lại. Chi tiết ở mục "Cập nhật 22/12/2026". Ảnh chọn từ máy không có clip.
+- **Clip hậu trường** (`clip.js`, `mp4.js`), từ 24/12/2026: nối thẳng 2 giây trước mỗi lần chụp theo thứ tự ô, rồi 2 giây ảnh ghép; không hiệu ứng chuyển cảnh, không chiếu chậm, không phát lại. Khung 1 / 2 / 4 / 6 ảnh dài 4 / 6 / 10 / 14 giây; chụp liền tay chưa đủ 2 giây thì đoạn đó ngắn hơn. Ảnh chọn từ máy không có clip.
 - Màn chỉnh sửa cũ (preset màu, cắt, xoay) đã bỏ hẳn khỏi mã ngày 23/12/2026 (`imageproc.js`, `beauty-panel.js` không còn).
 
 - **Khung cơ bản** (`TEMPLATES` trong `templates.js`): 4 khung 1 / 2 / 4 / 6 ảnh, nền trắng, không chữ, không logo. Giấy luôn 10 × 15 cm (1200 × 1800 px; khung 2 ảnh nằm ngang 1800 × 1200). Mọi ô tỉ lệ 4:5, toạ độ nằm trong `layout(n)`: lề trên/hai bên 48px (4 mm), khe giữa các hàng 24px, khe trục giữa = 2 × lề bên để cắt đôi chia 2 người; khung 6 ảnh lề trên = dưới = 48px, hai bên 79px. Khung Giáng sinh sẽ thiết kế sau; 10 kiểu khung cũ trên 4 bố cục này (gồm Noel) còn trong git, commit `238bc76`.
@@ -114,6 +114,15 @@ Quy ước:
 - Máy tính dùng chuột: kéo hoặc lăn chuột để cuộn các dải ngang.
 
 ## 4b. Màn chụp ảnh (thiết kế Figma mới nhất: section `644:2243`, các màn `655:1181`, `655:1286`, `655:1387`, `655:1491`)
+
+**Bản mới từ 24/12/2026 (Figma `727:1273`), thay cho cột trái và khung ngắm cũ:**
+- Khung thật của khách phóng to giữa màn hình, camera nằm ngay trong ô đang chụp (viền vàng 3,7px), hoạ tiết của khung đè lên hình. Ô rộng 83% màn hình, cách thanh trên 32px. Không còn sơ đồ khung và dải ô bên trái.
+- Chụp xong: để yên 0,28 giây rồi khung trượt sang ô trống kế tiếp. Đủ ảnh: ẩn bộ lọc, thu ra cả khung (`.whole`), tạm dừng làm đẹp và ghi clip.
+- Chạm vào một ảnh để phóng lại và chụp thay ảnh đó. Chạm viền khung để xem cả khung, chạm lần nữa để quay về. Đang xem cả khung mà bấm nút chụp hoặc icon ảnh thì phóng về ô gần nhất trước, bấm lần nữa mới làm (để không thay nhầm ảnh).
+- `camTarget(-1)` = mở màn chụp ở chế độ xem cả khung.
+- Bộ lọc Mắt chỉ còn chiều to lên (0 đến 1). Nền thẻ bộ lọc trắng 10%.
+- Các dòng dưới đây về cột trái, sơ đồ và dải ô là bản cũ.
+
 
 - Bố cục v3 (22/12/2026): thanh trên có Back (về trang chủ, cũng là chỗ đổi khung), Flash, Đổi camera trước/sau, Hẹn giờ, Xuất. Flash bật/tắt đổi icon tia sét / tia sét gạch chéo, màu trắng; nút đổi camera luôn trắng; hẹn giờ đang bật thì vàng (Figma 673:7254). Không có logo.
   - Cột trái 52px: sơ đồ ô của khung (ô cách nhau 1px, ô đang chụp trắng mờ 25%), dưới là dải ô dọc 52×52 (ô đang chụp viền vàng, chạm để chụp lại ô đó). Mép dải mờ dần 52px ở phía còn ô bị khuất.
@@ -162,6 +171,6 @@ Camera chỉ chạy trên https hoặc localhost.
 - **Mở camera không bị phóng to**: `settle()` che hình (`.cx-vf.wait`) tới khi cỡ hình đứng yên và đúng chiều màn hình (tối đa 1 giây), vì iPhone hay trả vài khung nằm ngang lúc mới mở.
 - **Quyền camera**: iPhone không nhớ quyền cho app ghim ra màn hình chính (WebKit 215884), nên tối đa còn 1 lần hỏi mỗi lần mở app. Để không hỏi thêm: `KEEP` giữ camera khi từ màn chụp về trang chủ (riêng trang Xuất thì tắt hẳn bằng `stopCamera` theo yêu cầu, để đồng hồ iPhone hết đỏ; quay lại chụp có thể bị hỏi quyền lần nữa), `go()` trong `nav.js` không đổi địa chỉ khi `STANDALONE`.
 - **Màn chưa cấp quyền** (Figma 655:1491): nút "Cấp quyền" xin lại quyền, nếu vẫn bị chặn thì hiện 3 bước hướng dẫn. Web không tự mở được Cài đặt của máy.
-- **Clip hậu trường**: `recorder.js` dùng H264Ring (`clip.js`) nén H.264 bằng WebCodecs ngay khi chụp, mỗi khung camera (30/giây) là một khung clip, 720px cạnh ngắn; ở trang Xuất `makeClip` giải nén, dựng và nén lại thành 12 giây ở nền (`composeFoot` làm một lần, `composeEnd` làm lại khi đổi khung/chữ/bộ lọc), `mp4.js` ghép file. Dựng lỗi thì ghép thẳng các đoạn như cũ. Máy không có WebCodecs dùng cách cũ (JPEG + MediaRecorder, tối đa 20/giây).
+- **Clip hậu trường**: `recorder.js` dùng H264Ring (`clip.js`) nén H.264 bằng WebCodecs ngay khi chụp, mỗi khung camera (30/giây) là một khung clip, 720px cạnh ngắn; ở trang Xuất `makeClip` giải nén, cắt 2 giây cuối mỗi đoạn và nén lại ở nền (`composeFoot` làm một lần, `composeEnd` làm lại khi đổi khung/chữ/bộ lọc), `mp4.js` ghép file. Dựng lỗi thì ghép thẳng các đoạn như cũ. Máy không có WebCodecs dùng cách cũ (JPEG + MediaRecorder, tối đa 20/giây).
 - **Làm đẹp** chỉ vẽ khi camera có khung mới.
 - **Giảm nóng máy**: khung ngắm vẽ ở cạnh dài 960 (ảnh chụp vẫn 1920), nhận diện mặt 12 lần/giây (2 lần/giây khi không có ai), 60 giây không ai chạm thì vẽ 15 hình/giây và ngừng ghi clip, app ghim rời màn chụp 90 giây thì tắt hẳn camera.

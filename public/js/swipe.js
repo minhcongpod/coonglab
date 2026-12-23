@@ -7,7 +7,7 @@ const START = 10; // px: đi quá mức này mới biết là vuốt ngang hay c
 const FAR = 80, FLICK = 30, SPEED = 0.3; // kéo xa 80px, hoặc hất nhanh (px/ms) ít nhất 30px
 const EDGE = 28; // sát mép trái: Safari có thao tác quay lại riêng, sẽ thoát khỏi app
 // những chỗ kéo ngang đã có việc khác
-const BUSY = '.cx-slider, .cx-adjrow, .cx-ftabs, .xp-frames, .xp-strip, .xp-fonts, .xp-colors, .hm-tabs, .tx, .tx-layer.edit, .tx-in, .scrim, .busy, input, textarea';
+const BUSY = '.cx-tools, .p-filter, .cx-ftabs, .xp-frames, .xp-strip, .xp-fonts, .xp-colors, .hm-tabs, .tx, .tx-layer.edit, .tx-in, .scrim, .busy, input, textarea';
 
 export function swipeBack(root) {
   let s = null; // { x, y, t, on, dx, back, page }

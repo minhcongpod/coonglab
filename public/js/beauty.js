@@ -32,7 +32,7 @@
     { key: 'smooth',   group: 'beauty', label: 'Mịn da',     min: 0,  max: 1, def: 0.3 },
     { key: 'white',    group: 'beauty', label: 'Sáng da',    min: 0,  max: 1, def: 0 },
     { key: 'lipstick', group: 'beauty', label: 'Son',        min: 0,  max: 1, def: 0 },
-    { key: 'eye',      group: 'beauty', label: 'Mắt',        min: -1, max: 1, def: 0 },
+    { key: 'eye',      group: 'beauty', label: 'Mắt',        min: 0,  max: 1, def: 0 },
     { key: 'exposure', group: 'color',  label: 'Phơi sáng',  min: -1, max: 1, def: 0 },
     { key: 'contrast', group: 'color',  label: 'Tương phản', min: -1, max: 1, def: 0 },
     { key: 'sat',      group: 'color',  label: 'Bão hòa',    min: -1, max: 1, def: 0 },

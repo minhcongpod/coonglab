@@ -1,9 +1,9 @@
-// Màn chụp ảnh (Figma 655:1181, 655:1286, 655:1387, 655:1491). Thanh trên: về, flash, đổi camera, hẹn giờ, Xuất;
-// cột trái: sơ đồ + dải ô, bên phải: khung ngắm; dưới: thanh trượt + thẻ bộ lọc, rồi ảnh từ máy, nút chụp, đổi khung.
+// Màn chụp ảnh (Figma 727:1273). Thanh trên: về, flash, đổi camera, hẹn giờ, Xuất; giữa: khung thật, camera nằm trong ô đang chụp
+// (camera-board.js); dưới: thanh trượt + thẻ bộ lọc, rồi ảnh từ máy, nút chụp, đổi khung. Đủ ảnh thì thu ra cả khung, ẩn bộ lọc.
 import { S, camTarget, dropSet, ensureSlots, firstEmpty, getCamSlot, hasPhotos, putPhoto, tplNow } from './state.js';
 import { definePage, go } from './nav.js';
 import { alive, facing, opening, parkStream, setTorch, startStream, stopCamera, torchLost, torchable } from './camera-stream.js';
-import { slotColumn } from './camera-slots.js';
+import { cameraBoard } from './camera-board.js';
 import { beautyParams, live } from './live.js';
 import { SLIDER, bindSlider, cardRow } from './adjust.js';
 import { clipRecorder } from './recorder.js';
@@ -53,14 +53,15 @@ const page = () => `
       <button class="cx-export" data-a="export">Xuất</button>
     </div>
     <div class="cx-main">
-      <div class="cx-row">
-        <div class="cx-scol"><div class="cx-map" aria-hidden="true"></div><div class="cx-strip"></div></div>
+      <div class="cx-board">
         <div class="cx-vf wait">
           <video playsinline muted autoplay></video>
           <div class="cx-blink"></div>
           <div class="cx-count" hidden></div>
           <div class="err" hidden>${mico('cameraSlash', 32)}<p></p><button class="cx-pick" data-a="allow"></button></div>
         </div>
+        <canvas class="cx-art" aria-hidden="true"></canvas>
+        <i class="cx-ring"></i>
       </div>
     </div>
     <div class="cx-tools">
@@ -88,35 +89,38 @@ function render() {
   close();
   ensureSlots();
   let t = tplNow();
-  let idx = Math.min(getCamSlot(), t.slots.length - 1); // ô đang chụp
+  let idx = Math.max(0, Math.min(getCamSlot(), t.slots.length - 1)); // ô đang chụp
+  let whole = getCamSlot() < 0; // đang thu ra xem cả khung
   const off = new AbortController(); // gỡ mọi listener gắn ngoài trang khi rời đi
 
   app.innerHTML = page();
   const q = (s) => app.querySelector(`[data-a=${s}]`);
-  const camx = app.querySelector('.camx'), main = app.querySelector('.cx-main'), row = app.querySelector('.cx-row');
+  const camx = app.querySelector('.camx'), main = app.querySelector('.cx-main');
   const vf = app.querySelector('.cx-vf'), video = vf.querySelector('video'), errBox = vf.querySelector('.err');
   const countEl = vf.querySelector('.cx-count'), flashFx = app.querySelector('.flashfx'), shutter = q('shoot');
   const open = () => video.isConnected; // còn đang ở màn chụp này
 
-  // ----- khung ngắm đúng tỉ lệ ô, nằm bên phải cột ô ảnh -----
-  const layout = () => {
-    const availW = main.clientWidth - 32 - 52 - 10; // cột ô ảnh bên trái
-    const availH = main.clientHeight - 32;
-    if (availW <= 0 || availH <= 0) return;
-    const r = t.slots[idx] || t.slots[0], a = r.w / r.h;
-    const w = Math.min(availW, availH * a), h = w / a;
-    vf.style.width = Math.floor(w) + 'px';
-    vf.style.height = Math.floor(h) + 'px';
-    row.style.height = Math.min(availH, Math.max(Math.floor(h), 164)) + 'px';
-    slots.fade();
-  };
+  // ----- khung ngắm -----
   const viewSize = () => ({ W: vf.clientWidth, H: vf.clientHeight });
   const flip = () => facing === 'user'; // selfie luôn lật gương để chữ trên ảnh không bị ngược
 
-  // ----- các ô ảnh -----
-  const slots = slotColumn(camx, (i) => { aim(i); drawSlots(); });
-  const drawSlots = () => { slots.draw(t, idx); layout(); };
-  const aim = (i) => { idx = i; camTarget(i); };
+  // ----- khung và các ô ảnh -----
+  const aim = (i) => { idx = i; whole = false; camTarget(i); };
+  const board = cameraBoard(main, {
+    pick(i) { if (running || shooting || (i === idx && !whole)) return; aim(i); drawBoard(); },
+    // chạm vào phần khung ngoài các ô: thu ra xem cả bộ, chạm lần nữa thì quay về ô đang chụp
+    toggle() { if (running || shooting || !hasPhotos()) return; whole = !whole; drawBoard(); },
+  });
+  let later = 0; // vừa chụp xong: để yên một nhịp cho khách thấy, rồi mới trượt sang ô kế tiếp
+  const drawBoard = () => {
+    clearTimeout(later);
+    later = 0;
+    const was = camx.classList.contains('whole');
+    camx.classList.toggle('whole', whole); // ẩn bộ lọc, nhường chỗ cho cả khung
+    board.draw(t, idx, whole);
+    if (whole) live.pause(); else syncBeauty();
+    if (was && !whole && !picking()) lineIn(tools.querySelectorAll('.cx-adj'), 'x', 0);
+  };
 
   // ----- bộ lọc: thẻ và thanh trượt -----
   const tools = app.querySelector('.cx-tools'), sliderEl = tools.querySelector('.cx-slider');
@@ -143,7 +147,7 @@ function render() {
     sliderEl.classList.toggle('off', !on);
     if (on) slider.paint(live.get(curKey));
   };
-  const syncBeauty = () => { vf.classList.toggle('bty-on', live.active()); live.sync(); };
+  const syncBeauty = () => { vf.classList.toggle('bty-on', live.active()); if (whole) live.pause(); else live.sync(); };
   const applyAdjust = () => { syncBeauty(); drawAdjust(); };
   const mirror = () => {
     const tf = flip() ? 'scaleX(-1)' : 'none';
@@ -185,7 +189,8 @@ function render() {
     if (tab === 'newyear') { if (t.cat !== 'newyear') tab = 0; } else if (tab && tab !== n) tab = TABS.includes(n) ? n : 0;
     const e = firstEmpty(); // ảnh đã chụp giữ nguyên theo thứ tự ô
     aim(e >= 0 ? e : Math.min(idx, n - 1));
-    drawFrames(); drawSlots();
+    if (e < 0) { whole = true; camTarget(-1); }
+    drawFrames(); drawBoard();
   }
   q('frame').onclick = () => {
     camx.classList.toggle('pickf');
@@ -272,6 +277,7 @@ function render() {
   }
   shutter.onclick = async () => {
     if (running || counting) { stopRun(); return; } // vừa bấm dừng: chờ hết giây đang đếm
+    if (backToCell()) return;
     if (!video.srcObject || !video.videoWidth) return;
     if (!timer) { await capture(); return; }
     running = true;
@@ -282,6 +288,8 @@ function render() {
     }
     stopRun();
   };
+  // đang xem cả khung: về ô gần nhất cho khách thấy sẽ thay ảnh nào, bấm lần nữa mới chụp (hoặc chọn ảnh từ máy)
+  const backToCell = () => { if (!whole) return false; aim(idx); drawBoard(); return true; };
   let shooting = null; // đang chờ flash thì bấm thêm không chụp chồng
   const capture = () => shooting || (shooting = takeShot().catch((e) => {
     // không bao giờ im lặng: báo lỗi để khách bấm lại
@@ -298,6 +306,7 @@ function render() {
       await sleep(700); // đèn sáng hẳn và camera cân lại sáng
     } else if (flash) { flashFx.classList.add('on'); await sleep(500); } // chờ camera bắt sáng theo màn hình trắng
     if (!open()) { setTorch(false); return false; }
+    if (later) drawBoard(); // chụp liền tay: đưa khung ngắm về đúng ô trước
     if (!alive()) { // máy đã ngắt camera (khoá máy, chuyển app): mở lại rồi báo
       setTorch(false);
       flashFx.classList.remove('on');
@@ -313,9 +322,9 @@ function render() {
     const blink = vf.querySelector('.cx-blink');
     blink.classList.remove('on'); void blink.offsetWidth; blink.classList.add('on');
     const next = firstEmpty(idx + 1);
-    if (next >= 0) aim(next);
+    if (next >= 0) aim(next); else { whole = true; camTarget(-1); }
     if (picking()) drawFrames();
-    drawSlots();
+    later = setTimeout(drawBoard, 280);
     return next >= 0;
   }
   // Làm đẹp lỗi thì vẫn lấy ảnh gốc của camera, không để mất tấm ảnh
@@ -338,8 +347,8 @@ function render() {
   const recorder = clipRecorder({
     video, flip, view: viewSize,
     source: () => (live.active() && live.canvas.width > 300 ? live.canvas : video),
-    count: () => t.slots.length,
     idle() {
+      if (whole) return true;
       const rest = !running && !shooting && performance.now() - touched > IDLE_MS;
       live.rest(rest);
       return rest;
@@ -347,7 +356,7 @@ function render() {
   });
 
   // ----- rời màn chụp -----
-  q('left').onclick = () => pickPhoto(idx);
+  q('left').onclick = () => { if (!backToCell()) pickPhoto(idx); };
   q('export').onclick = () => { if (hasPhotos()) go('export'); };
   // về trang chủ: đã có ảnh thì hỏi lại vì cả bộ sẽ mất; chưa có ảnh nào thì về luôn
   let leaving = false;
@@ -364,16 +373,17 @@ function render() {
   };
 
   // ----- mở trang -----
-  const watch = new ResizeObserver(layout);
+  const watch = new ResizeObserver(() => board.resize());
   cleanup = () => {
     stopRun();
+    clearTimeout(later);
+    board.free();
     off.abort();
     watch.disconnect();
     recorder.stop();
     video.srcObject = null;
   };
-  buildCards(); drawAdjust(); drawTimer(); drawSlots(); drawCurrentFrame(); mirror();
-  requestAnimationFrame(layout);
+  buildCards(); drawAdjust(); drawTimer(); drawBoard(); drawCurrentFrame(); mirror();
   watch.observe(main);
   connect();
   const first = t.slots[0];
