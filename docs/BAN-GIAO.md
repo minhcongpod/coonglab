@@ -47,7 +47,8 @@ Sắp lại ngày 23/12/2026: mỗi trang một file, phần dùng chung tách r
 | `nav.js` | `go(trang)`. Trang tự khai báo bằng `definePage(tên, { render, leave })`; `leave` là nơi dọn stream, observer, canvas |
 | `ui.js` | Icon, logo, toast, màn chờ, bảng hỏi (`sheet`) |
 | `util.js` | Canvas tạm, mở ảnh, `onFrame` (gộp việc theo khung hình khi kéo) |
-| `fit.js`, `fx.js`, `firebase.js` | Co giãn màn hình; chuyển động (trang mới: thêm khối vào `BLOCKS`); Analytics |
+| `swipe.js` | Vuốt sang phải (hoặc kéo chuột) để quay lại: bấm hộ nút `data-a=back`. Chỗ kéo ngang có việc khác thì thêm vào `BUSY` |
+| `fit.js`, `fx.js`, `firebase.js` | Co giãn màn hình; chuyển động (trang mới: thêm khối vào `BLOCKS`; hàng hiện lần lượt trái qua phải hoặc trên xuống: `LINES`, `lineIn`); Analytics |
 
 **Camera**
 
@@ -120,7 +121,7 @@ Quy ước:
   - Hàng nút dưới (Figma 682:1751): bên trái icon ảnh dạng đặc (`imageFill.svg`, 32px), giữa nút chụp 80px, bên phải là hình khung đang dùng (cạnh dài 60px, bo góc 2, viền trắng 10% 1px, ô ảnh màu đen), chạm để mở bảng chọn khung, chạm lại để đóng.
   - Thanh trượt bộ lọc (`SLIDER`, `bindSlider` trong `adjust.js`, dùng chung màn chụp và trang Xuất) có 5 khấc 0, 25, 50, 75, 100%; kéo tới cách khấc 3,5% thì hút vào.
   - Hàng bộ lọc màn chụp (Figma 655:1235) chỉ có 6 thẻ: Auto, Mịn da, Sáng da, Son, Mắt, Reset (`CAM_KEYS`; Reset đưa mọi bộ lọc về 0). Trang Xuất vẫn đủ mọi bộ lọc. Icon thẻ dạng đặc, vẽ trong `ICONS` của `adjust.js`, dùng chung hai nơi.
-  - Chạm sơ đồ khung (góc trên cột trái) để chọn lại khung ngay trên màn chụp (Figma 668:6663): tab theo số ảnh, hàng khung, nút tải khung lên, nút ✓. Ảnh đã chụp giữ nguyên theo thứ tự ô; khung ít ô hơn thì ảnh dư ẩn đi, chọn lại khung nhiều ô thì hiện lại.
+  - Sơ đồ khung (góc trên cột trái) chỉ để xem, chạm vào không mở gì (23/12/2026). Chọn lại khung bằng hình khung bên phải nút chụp (Figma 668:6663): tab theo số ảnh, hàng khung, nút tải khung lên, nút ✓. Ảnh đã chụp giữ nguyên theo thứ tự ô; khung ít ô hơn thì ảnh dư ẩn đi, chọn lại khung nhiều ô thì hiện lại.
   - Thẻ bộ lọc có 3 trạng thái (Figma 567:3372): chưa chỉnh = trắng; đang chọn = chữ vàng, viền vàng, nền vàng mờ; đã chỉnh khác 0 = chữ vàng kể cả khi chọn thẻ khác.
   - Chụp không tự lưu ảnh vào máy, chỉ lưu ở màn Xuất.
   - Khung ngắm bo góc 16px, đúng tỉ lệ ô đang chụp, chiếm phần còn lại bên phải.

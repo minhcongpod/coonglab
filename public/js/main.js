@@ -10,6 +10,7 @@ import { loadArt } from './templates.js';
 import { loadMyFrames, myFrames } from './custom.js';
 import { loadSample } from './render.js';
 import { bouncy } from './fx.js';
+import { swipeBack } from './swipe.js';
 import { app, warmIcons } from './ui.js';
 
 document.addEventListener('touchstart', () => {}, { passive: true }); // iPhone cần dòng này mới hiện trạng thái đang bấm (:active)
@@ -17,6 +18,7 @@ warmIcons();
 ensureSlots();
 start(location.pathname.replace(/\/$/, '') === '/khung' ? 'frames' : 'home');
 bouncy(app);
+swipeBack(app);
 loadArt();
 loadMyFrames().then(() => { if (myFrames().length && (S.view === 'home' || S.view === 'frames')) refresh(); });
 loadSample().then(() => { if (S.view === 'frames') refresh(); });

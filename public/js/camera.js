@@ -13,7 +13,7 @@ import { grab } from './view.js';
 import { makePhoto } from './photo.js';
 import { mini } from './previews.js';
 import { pickPhoto } from './shoot.js';
-import { popIn } from './fx.js';
+import { lineIn, popIn } from './fx.js';
 import { isIOS, STANDALONE } from './fit.js';
 import { BACK, app, mico, sheet, toast } from './ui.js';
 import { freeCanvas, sleep, toBlob } from './util.js';
@@ -54,7 +54,7 @@ const page = () => `
     </div>
     <div class="cx-main">
       <div class="cx-row">
-        <div class="cx-scol"><button class="cx-map" data-a="map" aria-label="Chọn lại khung"></button><div class="cx-strip"></div></div>
+        <div class="cx-scol"><div class="cx-map" aria-hidden="true"></div><div class="cx-strip"></div></div>
         <div class="cx-vf wait">
           <video playsinline muted autoplay></video>
           <div class="cx-blink"></div>
@@ -187,9 +187,9 @@ function render() {
     aim(e >= 0 ? e : Math.min(idx, n - 1));
     drawFrames(); drawSlots();
   }
-  q('map').onclick = q('frame').onclick = () => {
+  q('frame').onclick = () => {
     camx.classList.toggle('pickf');
-    if (picking()) { tab = 0; drawFrames(); popIn(panel.querySelectorAll('.cx-ftabs, .xp-fr'), 0); } else { drawAdjust(); popIn(tools.querySelectorAll('.cx-slider, .cx-adj'), 0); }
+    if (picking()) { tab = 0; drawFrames(); popIn(panel.querySelectorAll('.cx-ftabs, .xp-fr'), 0); } else { drawAdjust(); popIn(tools.querySelectorAll('.cx-slider'), 0); lineIn(tools.querySelectorAll('.cx-adj'), 'x', 0); }
   };
 
   // ----- camera -----
@@ -381,7 +381,7 @@ function render() {
   live.attach(video, (cv) => vf.insertBefore(cv, vf.querySelector('.cx-blink'))).then((ok) => {
     if (!ok) { if (open()) tools.classList.add('none'); return; } // máy không chạy được bộ lọc
     mirror(); syncBeauty();
-    if (!tools.querySelector(`[data-k=${CAM_KEYS[0]}]`)) buildCards();
+    if (!tools.querySelector(`[data-k=${CAM_KEYS[0]}]`)) { buildCards(); lineIn(tools.querySelectorAll('.cx-adj'), 'x', 0); }
     drawAdjust();
   }).catch(() => {});
 }
