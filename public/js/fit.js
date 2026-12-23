@@ -4,12 +4,12 @@
 // - thêm cho Coong Lab: điện thoại xoay ngang (cao ≤ 500) dùng bố cục 2 cột, lớp html.land;
 //   màn hình lùn (cao dưới 700 sau khi phóng) bớt khoảng trống, lớp html.short
 const FW = 390, FH = 844;
-export let Z = 1;
+let Z = 1;
 export const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 export const STANDALONE = !!navigator.standalone || matchMedia('(display-mode: standalone)').matches; // mở từ màn hình chính
 const COARSE = matchMedia('(pointer:coarse)').matches;
 
-export function fit() {
+function fit() {
   const de = document.documentElement;
   const w = innerWidth, h = innerHeight;
   if (!w || !h) return;
@@ -49,7 +49,7 @@ const refit = () => { fit(); dispatchEvent(new Event('refit')); };
 export const canvasDpr = () => Math.min((window.devicePixelRatio || 1) * Z, 3);
 
 // Máy tính dùng chuột: kéo ngang hoặc lăn chuột để cuộn các dải (bộ lọc, tab, dải ảnh)
-const STRIPS = '.hm-tabs, .cx-adjrow, .xp-strip, .cx-strip, .xp-frames, .xp-fonts';
+const STRIPS = '.hm-tabs, .cx-adjrow, .xp-strip, .cx-strip, .xp-frames, .xp-fonts, .cx-ftabs';
 let drag = null;
 addEventListener('pointerdown', (e) => {
   if (e.pointerType !== 'mouse' || e.button) return;

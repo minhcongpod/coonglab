@@ -1,113 +1,153 @@
-# Chạy thử toàn bộ luồng bằng Chromium headless, chụp màn hình từng bước vào /home/claude/test/shots
-# python3 tools/smoke.py [url]
-import sys, os, asyncio
+# Chạy thử toàn bộ luồng bằng Chromium không giao diện, camera giả. Sai chỗ nào in ra HỎNG chỗ đó.
+#   node tools/serve.js &  rồi  python3 tools/smoke.py [url]
+# Cần: pip install playwright pillow. Đoạn clip cần Google Chrome thật (CHROME=/đường/dẫn/chrome).
+import asyncio, glob, io, os, re, sys, tempfile
+from PIL import Image, ImageDraw
 from playwright.async_api import async_playwright
 
 URL = sys.argv[1] if len(sys.argv) > 1 else 'http://localhost:8123/'
-OUT = '/home/claude/test/shots'
-PH = '/home/claude/test'
-os.makedirs(OUT, exist_ok=True)
+JS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../public/js/')
+CHROME = os.environ.get('CHROME') or next((p for p in ('/usr/bin/google-chrome', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome') if os.path.exists(p)), None)
+CAMERA = """
+window.__denied = %s; window.__tracks = [];
+navigator.mediaDevices.getUserMedia = async () => {
+  if (window.__denied) throw new DOMException('x', 'NotAllowedError');
+  const c = document.createElement('canvas'); c.width = 1080; c.height = 1440;
+  const x = c.getContext('2d'), t0 = performance.now();
+  setInterval(() => { const t = (performance.now() - t0) / 1000; x.fillStyle = `hsl(${t * 40 %% 360} 60%% 45%%)`; x.fillRect(0, 0, 1080, 1440); x.fillStyle = '#fff'; x.fillRect(t * 300 %% 1080, 900, 160, 160); }, 33);
+  const s = c.captureStream(30), tr = s.getVideoTracks()[0];
+  tr.getSettings = () => ({ facingMode: 'user' });
+  window.__tracks.push(tr);
+  return s;
+};
+"""
+STATE = "import('/js/state.js').then(({ S }) => ({ anh: S.slots.filter((s) => s && s.photo).length, clip: S.slots.filter((s) => s && s.clip).length, view: S.view, tpl: S.tpl }))"
+bad = []
+
+def check(name, ok, got=''):
+    print(('đạt  ' if ok else 'HỎNG ') + name, '' if ok else got)
+    if not ok: bad.append(name)
+
+def photo(path, color):
+    Image.new('RGB', (1600, 1200), color).save(path)
+def frame(path):  # khung 2 ô trong suốt, bố cục riêng
+    im = Image.new('RGBA', (1200, 1800), (200, 30, 60, 255)); d = ImageDraw.Draw(im)
+    for y in (100, 950): d.rectangle((150, y, 1050, y + 700), fill=(0, 0, 0, 0))
+    im.save(path)
+
+async def page(b, js='', denied='false', w=390, h=844):
+    c = await b.new_context(viewport={'width': w, 'height': h}, device_scale_factor=2, permissions=['camera'], accept_downloads=True)
+    g = await c.new_page()
+    g.errs = []
+    g.on('pageerror', lambda e: g.errs.append(str(e)))
+    g.on('console', lambda m: re.match(r'\[(chụp|clip|lưu|chọn ảnh)\]', m.text) and g.errs.append(m.text))
+    await g.add_init_script(CAMERA % denied + js)
+    await g.goto(URL); await g.wait_for_timeout(1500)
+    return c, g
+async def pick(g, click, path):
+    async with g.expect_file_chooser() as fc: await click
+    await (await fc.value).set_files(path)
+async def until(g, n):  # chờ đủ n ảnh
+    for _ in range(120):
+        if (await g.evaluate(STATE))['anh'] >= n: break
+        await g.wait_for_timeout(250)
+    await g.wait_for_timeout(700)
+async def save(g):
+    async with g.expect_download(timeout=90000) as d: await g.click('[data-a=save]')
+    f = await d.value
+    return f.suggested_filename, open(await f.path(), 'rb').read()
+async def shoot_by_hand(g):
+    while 'on' in (await g.get_attribute('[data-a=timer]', 'class')).split(): await g.click('[data-a=timer]')
+
+async def flow_camera(b):  # chụp tự động, chụp lại, chữ, bộ lọc, lưu, bộ mới
+    c, g = await page(b)
+    await g.click('[data-tpl=ny-1-4]'); await g.click('[data-act=use]'); await g.wait_for_timeout(1800)
+    await g.click('[data-a=shoot]'); await until(g, 4); s = await g.evaluate(STATE)
+    check('hẹn giờ: tự chụp đủ 4 ô, có clip', s['anh'] == 4 and s['clip'] == 4, s)
+    await shoot_by_hand(g)
+    first = "import('/js/state.js').then(({ S }) => S.slots[0].photo.id)"
+    old = await g.evaluate("import('/js/state.js').then(({ S }) => { window.__old = S.slots[0].photo; return __old.id; })")
+    await g.click('[data-slot="0"]'); await g.click('[data-a=shoot]'); await g.wait_for_timeout(900)
+    check('chụp lại ô 1: ảnh mới thay ảnh cũ', await g.evaluate(first) != old)
+    check('ảnh cũ đã trả bộ nhớ', await g.evaluate('__old.full.width + __old.preview.width') == 0)
+    await g.click('[data-a=export]'); await g.wait_for_timeout(1500)
+    check('trang Xuất tắt hẳn camera', await g.evaluate("__tracks.every((t) => t.readyState === 'ended')"))
+    await g.click('.xp-act [data-a=text]'); await g.keyboard.type('Chào 2027'); await g.click('.tx-in button'); await g.wait_for_timeout(300)
+    where = "import('/js/state.js').then(({ S }) => S.texts[0].y)"
+    y0 = await g.evaluate(where); r = await g.locator('.tx.on').bounding_box()
+    await g.mouse.move(r['x'] + r['width'] / 2, r['y'] + r['height'] / 2); await g.mouse.down(); await g.mouse.move(r['x'] + r['width'] / 2, r['y'] - 120, steps=12); await g.mouse.up()
+    check('kéo chữ', await g.evaluate(where) < y0 - .1)
+    await g.click('[data-a=ok]')
+    await g.click('.xp-act [data-a=filter]'); await g.wait_for_selector('.xp.m-filter', timeout=60000)
+    await g.click('.p-filter [data-k=sat]'); r = await g.locator('.p-filter .cx-track').bounding_box()
+    await g.mouse.move(r['x'] + r['width'] / 2, r['y'] + 8); await g.mouse.down(); await g.mouse.move(r['x'] + 3, r['y'] + 8, steps=15); await g.mouse.up(); await g.wait_for_timeout(300)
+    await g.click('[data-a=ok]'); await g.wait_for_function("!document.getElementById('busy') && !document.querySelector('.xp.edit')", timeout=60000)
+    v = await g.evaluate("import('/js/state.js').then(({ S }) => S.slots.map((s) => [s.photo.params.sat, s.photo.full.width > 500, !!s.photo.raw]))")
+    check('bộ lọc áp lên cả 4 ảnh', v == [[-1, True, True]] * 4, v)
+    name, data = await save(g); im = Image.open(io.BytesIO(data)); hue = im.convert('HSV').crop((100, 100, 500, 600)).resize((1, 1)).getpixel((0, 0))
+    check('lưu ảnh ghép 1200 × 1800', im.size == (1200, 1800), (name, im.size)); check('ảnh lưu đúng bộ lọc (đen trắng)', hue[1] < 12, hue)
+    await g.click('.xp-it.k-one'); name, data = await save(g); size = Image.open(io.BytesIO(data)).size
+    check('lưu ảnh lẻ đủ nét', 'anh1' in name and min(size) > 1000, (name, size))
+    if CHROME:
+        await g.click('.xp-it.k-clip'); name, data = await save(g); check('lưu clip', name.endswith('.mp4') and len(data) > 100000, (name, len(data)))
+    await g.click('[data-a=new]'); await g.click('[data-v=new]'); await g.wait_for_timeout(500); s = await g.evaluate(STATE)
+    check('chụp bộ mới: về trang chủ, hết ảnh', s['view'] == 'home' and s['anh'] == 0, s)
+    check('không có lỗi', not g.errs, g.errs); await c.close()
+
+async def flow_files(b, tmp):  # ảnh từ máy, khung tự tải lên
+    c, g = await page(b)
+    photo(f'{tmp}/a.jpg', (220, 60, 60)); photo(f'{tmp}/b.jpg', (60, 120, 220)); frame(f'{tmp}/khung.png')
+    await g.click('[data-act=frames]'); await pick(g, g.click('[data-a=up]'), f'{tmp}/khung.png'); await g.wait_for_selector('.fr [data-a=use]'); s = await g.evaluate(STATE)
+    check('tải khung lên, dò ra 2 ô', s['tpl'].startswith('mine-') and await g.locator('.fr-tabs .on').inner_text() == '2 ảnh', s)
+    await g.click('[data-a=use]'); await g.wait_for_timeout(1500)
+    for f in 'ab': await pick(g, g.click('[data-a=left]'), f'{tmp}/{f}.jpg'); await g.wait_for_timeout(900)
+    check('chọn 2 ảnh từ máy, camera vẫn chạy', (await g.evaluate(STATE))['anh'] == 2 and await g.evaluate("__tracks.length === 1 && __tracks[0].readyState === 'live'"))
+    await g.click('[data-a=export]'); await g.wait_for_timeout(700); _, data = await save(g); im = Image.open(io.BytesIO(data)).convert('RGB')
+    near = lambda p, q: all(abs(x - y) < 14 for x, y in zip(im.getpixel(p), q))
+    check('ảnh nằm đúng ô của khung tự tải', near((600, 400), (220, 60, 60)) and near((600, 1300), (60, 120, 220)) and near((50, 50), (200, 30, 60)), [im.getpixel(p) for p in ((600, 400), (600, 1300), (50, 50))])
+    for turn in (1, 2):
+        await g.click('.xp-act [data-a=filter]'); await g.wait_for_selector('.xp.m-filter', timeout=60000); await g.click('.p-filter [data-k=auto]'); await g.wait_for_timeout(400); await g.click('[data-a=ok]')
+        await g.wait_for_function("!document.getElementById('busy') && !document.querySelector('.xp.edit')", timeout=60000)
+        check(f'lọc ảnh từ máy lần {turn}', await g.evaluate("import('/js/state.js').then(({ S }) => S.slots.slice(0, 2).every((s) => s.photo.full.width === 1600))"))
+    await g.click('.xp-top [data-a=back]'); await g.wait_for_timeout(800); await g.click('.camx [data-a=back]'); await g.click('[data-v=leave]'); await g.wait_for_timeout(600)
+    await g.reload(); await g.wait_for_timeout(1800); await g.click('[data-cat=mine]'); await g.wait_for_timeout(400)
+    check('mở lại app vẫn còn khung', await g.locator('.hm-it').count() == 1)
+    await g.click('.hm-it'); await g.wait_for_timeout(300); await g.click('[data-a=del]'); await g.click('[data-v="1"]'); await g.wait_for_timeout(500); await g.click('[data-a=back]'); await g.wait_for_timeout(500)
+    check('xoá khung', await g.locator('[data-cat=mine]').count() == 0)
+    check('không có lỗi', not g.errs, g.errs); await c.close()
+
+async def flow_edge(b):  # từ chối quyền, dừng hẹn giờ, máy không có WebCodecs, màn hình nhỏ và xoay ngang
+    c, g = await page(b, denied='true')
+    await g.click('[data-act=use]'); await g.wait_for_timeout(800)
+    check('từ chối quyền: hiện nút Cấp quyền', await g.locator('[data-a=allow]').inner_text() == 'Cấp quyền')
+    await g.evaluate('window.__denied = false'); await g.click('[data-a=allow]'); await g.wait_for_timeout(1200)
+    check('cấp quyền xong: có hình', await g.evaluate("document.querySelector('.cx-vf video').videoWidth > 0 && document.querySelector('.err').hidden"))
+    await g.click('[data-a=shoot]'); await g.wait_for_timeout(1300); await g.click('[data-a=shoot]'); await g.wait_for_timeout(3500)
+    check('bấm lần nữa thì dừng hẹn giờ', (await g.evaluate(STATE))['anh'] == 0 and await g.evaluate("document.querySelector('.cx-count').hidden"))
+    await c.close()
+    c, g = await page(b, js='delete window.VideoEncoder;')
+    await g.click('[data-tpl=ny-1-2]'); await g.click('[data-act=use]'); await g.wait_for_timeout(2500); await shoot_by_hand(g)
+    for _ in range(2): await g.click('[data-a=shoot]'); await g.wait_for_timeout(2200)
+    s = await g.evaluate(STATE); check('không có WebCodecs: vẫn chụp và có clip', s['anh'] == 2 and s['clip'] == 2, s)
+    await g.click('[data-a=export]'); await g.wait_for_timeout(800); await g.click('.xp-it.k-clip'); await g.wait_for_timeout(1500)
+    check('xem trước clip dự phòng', await g.evaluate("(() => { const c = document.querySelector('.xp-view canvas'), d = c.getContext('2d').getImageData(c.width / 2, c.height / 2, 1, 1).data; return d[0] + d[1] + d[2] > 0; })()"))
+    check('không có lỗi', not g.errs, g.errs); await c.close()
+    for w, h in ((320, 568), (844, 390), (1280, 800)):
+        c, g = await page(b, w=w, h=h)
+        await g.click('[data-act=use]'); await g.wait_for_timeout(1500); await shoot_by_hand(g); await g.click('[data-a=shoot]'); await g.wait_for_timeout(900); await g.click('[data-a=export]'); await g.wait_for_timeout(600)
+        check(f'màn hình {w} × {h}: chụp và xuất', (await g.evaluate(STATE))['view'] == 'export' and not g.errs, g.errs); await c.close()
 
 async def main():
+    html = open(JS + '../index.html').read()
+    files = {os.path.basename(f) for f in glob.glob(JS + '*.js')} - {'main.js', 'beauty.js'}
+    pre = set(re.findall(r'modulepreload" href="/js/([\w-]+\.js)', html))
+    check('index.html tải sẵn đủ module', files == pre, files ^ pre)
     async with async_playwright() as p:
-        b = await p.chromium.launch(args=['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'])
-        ctx = await b.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=2, has_touch=True, permissions=['camera'], accept_downloads=True)
-        pg = await ctx.new_page()
-        errs = []
-        pg.on('pageerror', lambda e: errs.append(str(e)))
-        pg.on('console', lambda m: m.type == 'error' and errs.append(m.text))
-        await pg.goto(URL)
-        await pg.wait_for_timeout(1500)
-        await pg.screenshot(path=f'{OUT}/01-home.png')
-
-        # chọn khung strip3 rồi tải 3 ảnh
-        await pg.click('[data-act=all]')
-        await pg.wait_for_timeout(300)
-        await pg.screenshot(path=f'{OUT}/02-templates.png')
-        await pg.click('[data-tpl=strip3]')
-        await pg.click('[data-act=use]')
-        await pg.wait_for_timeout(300)
-        async with pg.expect_file_chooser() as fc:
-            await pg.click('[data-act=upload]')
-        f = await fc.value
-        await f.set_files([f'{PH}/p0.jpg', f'{PH}/p1.jpg', f'{PH}/p2.jpg'])
-        await pg.wait_for_selector('canvas.main')
-        await pg.wait_for_timeout(800)
-        await pg.screenshot(path=f'{OUT}/03-editor-khung.png')
-
-        # kéo ảnh ô 2
-        box = await pg.locator('canvas.main').bounding_box()
-        cx, cy = box['x'] + box['width'] / 2, box['y'] + box['height'] * 0.45
-        await pg.mouse.move(cx, cy); await pg.mouse.down(); await pg.mouse.move(cx + 40, cy + 20, steps=5); await pg.mouse.up()
-        await pg.wait_for_timeout(200)
-
-        await pg.click('[data-tab=mau]')
-        await pg.wait_for_timeout(500)
-        await pg.click('[data-p=hoaico]')
-        await pg.wait_for_timeout(500)
-        await pg.screenshot(path=f'{OUT}/04-mau.png')
-
-        await pg.click('[data-tab=chinh]')
-        await pg.click('[data-t=exposure]')
-        await pg.fill('#adj', '40')
-        await pg.dispatch_event('#adj', 'input')
-        await pg.wait_for_timeout(400)
-        await pg.screenshot(path=f'{OUT}/05-chinh.png')
-        await pg.click('[data-a=ok]')
-
-        await pg.click('[data-tab=cat]')
-        await pg.fill('#str', '12'); await pg.dispatch_event('#str', 'input')
-        await pg.wait_for_timeout(300)
-        await pg.screenshot(path=f'{OUT}/06-cat.png')
-
-        await pg.click('[data-tab=chu]')
-        await pg.click('[data-q="Cà phê muối"]')
-        await pg.click('[data-f=hand]')
-        await pg.click('[data-bg="#ffcc00"]')
-        await pg.click('[data-c="#111111"]')
-        await pg.wait_for_timeout(400)
-        await pg.screenshot(path=f'{OUT}/07-chu.png')
-
-        await pg.click('[data-act=export]')
-        await pg.wait_for_timeout(400)
-        await pg.screenshot(path=f'{OUT}/08-export.png')
-        async with pg.expect_download() as dl:
-            await pg.click('[data-a=save]')
-        d = await dl.value
-        await d.save_as(f'{OUT}/out-strip3.jpg')
-        await pg.wait_for_timeout(300)
-        await pg.click('.scrim', position={'x': 10, 'y': 10})
-
-        # đổi sang Signature + Ảnh đơn tỉ lệ 1:1 rồi xuất
-        await pg.click('[data-tab=khung]')
-        await pg.click('.mini[data-tpl=signature]')
-        await pg.wait_for_timeout(500)
-        await pg.screenshot(path=f'{OUT}/09-signature.png')
-        await pg.click('[data-act=export]')
-        async with pg.expect_download() as dl:
-            await pg.click('[data-a=save]')
-        await (await dl.value).save_as(f'{OUT}/out-signature.jpg')
-        await pg.click('.scrim', position={'x': 10, 'y': 10})
-        for tid in ['polaroid', 'film', 'postcard', 'grid4', 'strip4', 'signature-dark']:
-            await pg.click(f'.mini[data-tpl={tid}]')
-            await pg.wait_for_timeout(300)
-            await pg.click('[data-act=export]')
-            async with pg.expect_download() as dl:
-                await pg.click('[data-a=save]')
-            await (await dl.value).save_as(f'{OUT}/out-{tid}.jpg')
-            await pg.click('.scrim', position={'x': 10, 'y': 10})
-
-        # camera
-        await pg.click('[data-a=shoot]')
-        await pg.wait_for_timeout(1500)
-        await pg.screenshot(path=f'{OUT}/10-camera.png')
-        await pg.click('.shutter')
-        await pg.wait_for_timeout(500)
-        await pg.screenshot(path=f'{OUT}/11-review.png')
-        await pg.click('[data-a=use]')
-        await pg.wait_for_timeout(600)
-        await pg.screenshot(path=f'{OUT}/12-after-camera.png')
-        print('ERRORS:', errs)
+        b = await p.chromium.launch(executable_path=CHROME, args=['--enable-unsafe-swiftshader'])
+        with tempfile.TemporaryDirectory() as tmp:
+            for f in (flow_camera(b), flow_files(b, tmp), flow_edge(b)): await f
         await b.close()
+    print('\nTất cả đạt' if not bad else f'\nHỎNG {len(bad)}: ' + '; '.join(bad))
+    sys.exit(bool(bad))
 
 asyncio.run(main())

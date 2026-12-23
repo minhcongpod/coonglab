@@ -1,9 +1,9 @@
-// Chữ trên ảnh ghép (Figma 678:1557): gõ chữ, chọn font, màu, kéo để di chuyển, kéo góc hoặc chụm 2 ngón để đổi cỡ.
+// Chữ trên ảnh ghép (Figma 678:1557): gõ chữ, chọn font, màu, nền; kéo để di chuyển, kéo góc hoặc dùng 2 ngón để đổi cỡ và xoay.
 import { FONTS, textMetrics } from './render.js';
+import { clamp } from './util.js';
 
 export const COLORS = ['#ffffff', '#000000', '#ffcc00', '#ff383c', '#ff2d92', '#ff8a00', '#34c759', '#00c2ee', '#8b5cf6'];
 const MIN = 0.025, MAX = 0.6;
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const cx = document.createElement('canvas').getContext('2d');
 export const boxOf = (t, tpl) => textMetrics(cx, t, tpl).box;
 
@@ -20,7 +20,7 @@ export function place(t, tpl) {
   if (room > tpl.h * 0.07) {
     t.y = (low + room / 2) / tpl.h;
     t.size = Math.min(t.size, (room * 0.85) / ((FONTS[t.font] || FONTS.sans).lh * tpl.w * String(t.text).split('\n').length));
-  } else t.y = 0.5;
+  } else t.y = tpl.photo ? 0.85 : 0.5; // ảnh lẻ: gần mép dưới
   shrink(t, tpl);
 }
 
@@ -45,12 +45,16 @@ export function askText(app, t, check) {
     let end = false;
     const done = () => { if (end) return; end = true; ta.blur(); d.remove(); scrollTo(0, 0); ok(ta.value.replace(/[ \t]+$/gm, '').replace(/^\n+|\n+$/g, '')); };
     ta.oninput = grow;
+    // nút ✓ trên bàn phím iPhone chỉ đóng bàn phím (blur): coi như bấm nút ✓ vàng
+    ta.onblur = () => setTimeout(() => { if (document.activeElement !== ta) done(); }, 0);
+    d.onmousedown = (e) => { if (e.target !== ta) e.preventDefault(); }; // chạm nút ✓ vàng: xong ở sự kiện click, không để blur gỡ nút trước
     ta.onkeydown = (e) => { if (e.key === 'Escape') done(); };
     d.onclick = (e) => { if (e.target !== ta) done(); };
   });
 }
 
-// Lớp chạm phủ trên ảnh. o: { texts(), tpl(), sel(), editing(), select(i), change(), edit(i), remove(i), icons }
+// Lớp chạm phủ trên ảnh. o: { texts(), tpl(), sel(), editing(), select(i), change(), open(i), edit(i), remove(i), icons }
+// change: chữ vừa dời hoặc đổi cỡ, bên ngoài gọi lại move() rồi vẽ (gộp theo khung hình)
 export function wordLayer(layer, o) {
   const draw = () => {
     const tpl = o.tpl();
@@ -60,11 +64,18 @@ export function wordLayer(layer, o) {
   };
   const move = (tpl = o.tpl()) => layer.querySelectorAll('.tx').forEach((el) => {
     const b = boxOf(o.texts()[+el.dataset.i], tpl);
-    el.style.cssText = `left:${(b.x / tpl.w) * 100}%;top:${(b.y / tpl.h) * 100}%;width:${(b.w / tpl.w) * 100}%;height:${(b.h / tpl.h) * 100}%`;
+    el.style.cssText = `left:${(b.x / tpl.w) * 100}%;top:${(b.y / tpl.h) * 100}%;width:${(b.w / tpl.w) * 100}%;height:${(b.h / tpl.h) * 100}%;transform:rotate(${o.texts()[+el.dataset.i].rot || 0}rad)`;
   });
   const pts = new Map();
   let act = null, tap = -1;
   const cur = () => o.texts()[o.sel()];
+  const ang = (a, b) => Math.atan2(b.y - a.y, b.x - a.x);
+  // xoay: gần góc thẳng (0, 90, 180) thì hút vào cho ngay
+  const turn = (r) => {
+    const q = Math.PI / 2, k = Math.round(r / q) * q;
+    const v = Math.abs(r - k) < 0.07 ? k : r;
+    return Math.atan2(Math.sin(v), Math.cos(v));
+  };
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) || 1;
   layer.onpointerdown = (e) => {
     if (e.target.closest('.tx-x')) return;
@@ -76,14 +87,15 @@ export function wordLayer(layer, o) {
     const r = layer.getBoundingClientRect();
     if (pts.size === 2 && cur()) {
       const [a, b] = [...pts.values()];
-      act = { kind: 'pinch', d: dist(a, b), size: cur().size };
+      act = { kind: 'pinch', d: dist(a, b), a: ang(a, b), size: cur().size, rot: cur().rot || 0 };
       return;
     }
     if (pts.size > 1) return;
     const el = e.target.closest('.tx');
     if (e.target.closest('.tx-s')) {
       const c = { x: r.left + cur().x * r.width, y: r.top + cur().y * r.height };
-      act = { kind: 'size', c, d: dist(c, { x: e.clientX, y: e.clientY }), size: cur().size };
+      const p = { x: e.clientX, y: e.clientY };
+      act = { kind: 'size', c, d: dist(c, p), a: ang(c, p), size: cur().size, rot: cur().rot || 0 };
     } else if (el) {
       const i = +el.dataset.i, was = i === o.sel();
       if (!was) o.select(i);
@@ -101,10 +113,12 @@ export function wordLayer(layer, o) {
       t.x = clamp(act.x + dx / act.r.width, 0, 1);
       t.y = clamp(act.y + dy / act.r.height, 0, 1);
       if (Math.abs(t.x - 0.5) < 0.012) t.x = 0.5; // hút vào giữa
-    } else if (act.kind === 'size') t.size = clamp((act.size * dist(act.c, { x: e.clientX, y: e.clientY })) / act.d, MIN, MAX);
-    else { const [a, b] = [...pts.values()]; t.size = clamp((act.size * dist(a, b)) / act.d, MIN, MAX); }
+    } else {
+      const [a, b] = act.kind === 'size' ? [act.c, { x: e.clientX, y: e.clientY }] : [...pts.values()];
+      t.size = clamp((act.size * dist(a, b)) / act.d, MIN, MAX);
+      t.rot = turn(act.rot + ang(a, b) - act.a);
+    }
     t.moved = true; // đã tự đặt chỗ: đổi khung không tự dời nữa
-    move();
     o.change();
   };
   const up = (e) => {

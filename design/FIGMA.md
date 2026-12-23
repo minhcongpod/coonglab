@@ -7,7 +7,44 @@
 
 > File Figma thuộc **tài khoản Figma** của bạn, không thuộc tài khoản Claude. Đổi tài khoản Claude không làm mất file này.
 
-## Section "CoongLab · Screens" (node `569:3261`), khung 390×844
+## Bản mới nhất (23/12/2026): "Section 3" (node `644:2243`), đúng với app hiện tại
+
+| Màn hình | Node ID |
+|---|---|
+| 01B Trang chủ · Tường ảnh (**đã chốt**, app làm theo màn này) | `704:836` |
+| 02 Trang chủ · Khung của tôi | `653:963` |
+| 03C Khung của bạn · khung mẫu, tải khung lên | `663:1893` |
+| 03C Khung của bạn · sau khi tải lên | `644:3354` |
+| 06 Chụp ảnh | `655:1181` |
+| 07 Chụp ảnh · Đang chỉnh | `655:1286` |
+| 08 Chụp ảnh · Hẹn giờ đếm ngược | `655:1387` |
+| 09 Chụp ảnh · Chưa cho phép camera | `655:1491` |
+| 10 Xuất ảnh ("Section 4" `673:7760`) | `678:1454` |
+| 10 Xuất ảnh · Đổi khung | `678:1501` |
+| 10 Xuất ảnh · Thêm chữ | `678:1557` |
+| 10 Xuất ảnh · Bộ lọc | `682:1359` |
+
+Không chọn: `653:885` (lưới thẻ), `704:781` (vuốt từng khung), `704:887` (kệ theo chủ đề).
+
+Component thêm: Lab · Frame (`651:831`), Frame card (`652:804`), Frame row (`652:833`), Photo slot (`651:837`), Camera button (`651:838`), Camera top bar (`652:834`), Camera dock (`652:884`), Shutter (`651:841`), Slider 1 chiều (`651:844`), Button nhỏ (`652:805`).
+
+## Khung ảnh New Year 2027: section "Frame" (node `682:1779`)
+
+Đúng cỡ in (1200 × 1800, bản 2 ảnh 1800 × 1200). Xuất khung: ẩn lớp "Ảnh mẫu (ẩn khi xuất khung)", xuất PNG 1x.
+
+| Kiểu (đang có trong app) | 1 ảnh | 2 ảnh | 4 ảnh | 6 ảnh |
+|---|---|---|---|---|
+| 01 Pháo hoa nửa đêm | `691:857` | `691:1003` | `688:857` | `691:907` |
+| 02 Vang và champagne | `691:1085` | `691:1291` | `688:930` | `691:1165` |
+| 03 Disco party | `691:1384` | `691:1558` | `688:1019` | `691:1451` |
+| 08 Bill cuối năm | `707:858` | `707:990` | `705:910` | `707:1155` |
+| 09 Quán bar neon | `707:1273` | `707:1523` | `706:841` | `707:1722` |
+| 10 Y2K đang tải 2027 | `707:1981` | `707:2036` | `706:1088` | `707:2124` |
+| 11 Tranh cắt giấy | `707:2179` | `707:2267` | `706:1181` | `707:2373` |
+
+Kiểu 04, 05, 06 đã bỏ khỏi app (vẫn còn trên Figma), kiểu 07 (`705:841`) không chọn.
+
+## Bản cũ: Section "CoongLab · Screens" (node `569:3261`), khung 390×844
 
 | # | Màn hình | Node ID | Link |
 |---|---|---|---|

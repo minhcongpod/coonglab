@@ -1,5 +1,6 @@
 // Khung người dùng tự tải lên. Chỉ nằm trong máy họ (IndexedDB), không gửi lên máy chủ.
 import { TEMPLATES, COUNTS, layoutSlots } from './templates.js';
+import { freeCanvas, loadImage, newCanvas, toBlob } from './util.js';
 
 const DB = 'coonglab';
 const STORE = 'frames';
@@ -23,15 +24,9 @@ async function run(mode, fn) {
   } finally { d.close(); }
 }
 
-const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
-function loadImg(blob) {
-  return new Promise((ok, no) => {
-    const url = URL.createObjectURL(blob);
-    const im = new Image();
-    im.onload = () => { ok(im); setTimeout(() => URL.revokeObjectURL(url), 1000); };
-    im.onerror = () => { URL.revokeObjectURL(url); no(new Error('decode')); };
-    im.src = url;
-  });
+async function openFrame(blob) {
+  const url = URL.createObjectURL(blob);
+  try { return await loadImage(url); } finally { setTimeout(() => URL.revokeObjectURL(url), 1000); }
 }
 
 // rec → phần tử TEMPLATES. over = khung có ô trong suốt, vẽ đè lên ảnh; ngược lại khung nằm dưới, ảnh đặt lên trên.
@@ -39,7 +34,6 @@ function toTemplate(rec, img) {
   const draw = (ctx, W, H) => ctx.drawImage(img, 0, 0, W, H);
   return {
     id: rec.id, name: rec.name, cat: 'mine', mine: true, solid: !rec.over, // solid: không có ô trong suốt, vị trí ảnh theo khung mẫu
-    size: rec.w > rec.h ? '15 × 10 cm' : '10 × 15 cm',
     w: rec.w, h: rec.h, slots: rec.slots,
     bg(ctx, W, H) { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); if (!rec.over) draw(ctx, W, H); },
     fg(ctx, W, H) { if (rec.over) draw(ctx, W, H); },
@@ -54,7 +48,7 @@ export async function loadMyFrames() {
   list.sort((a, b) => a.ts - b.ts);
   for (const rec of list) {
     try {
-      const img = await loadImg(new Blob([rec.data], { type: rec.type }));
+      const img = await openFrame(new Blob([rec.data], { type: rec.type }));
       if (!TEMPLATES.some((t) => t.id === rec.id)) TEMPLATES.unshift(toTemplate(rec, img));
     } catch (e) { /* bỏ qua khung hỏng */ }
   }
@@ -70,10 +64,11 @@ export async function removeFrame(id) {
 function findSlots(cv) {
   const k = 4; // dò trên bản thu nhỏ 4 lần
   const w = cv.width / k, h = cv.height / k;
-  const c = canvas(w, h);
+  const c = newCanvas(w, h);
   const x = c.getContext('2d', { willReadFrequently: true });
   x.drawImage(cv, 0, 0, w, h);
   const d = x.getImageData(0, 0, w, h).data;
+  freeCanvas(c);
   const m = new Uint8Array(w * h);
   let total = 0;
   for (let i = 0; i < m.length; i++) if (d[i * 4 + 3] < 128) { m[i] = 1; total++; }
@@ -135,12 +130,12 @@ function findSlots(cv) {
 // Mã lỗi: decode (không mở được), ratio (sai tỉ lệ 10×15), empty (ảnh trong suốt hoàn toàn), store (máy không cho lưu)
 // n: số ảnh dùng khi khung không có ô trong suốt (theo tab đang chọn)
 export async function addFrame(file, n) {
-  const img = await loadImg(file);
+  const img = await openFrame(file);
   const iw = img.naturalWidth, ih = img.naturalHeight;
   const land = iw > ih;
   const W = land ? 1800 : 1200, H = land ? 1200 : 1800;
   if (Math.abs((iw / ih) / (W / H) - 1) > 0.03) throw new Error('ratio');
-  const cv = canvas(W, H);
+  const cv = newCanvas(W, H);
   cv.getContext('2d').drawImage(img, 0, 0, W, H);
   let slots = findSlots(cv);
   const over = !!slots;
@@ -148,7 +143,7 @@ export async function addFrame(file, n) {
     slots = layoutSlots(land ? 2 : n === 2 ? 4 : n).slots;
   }
   const type = over ? 'image/png' : 'image/jpeg';
-  const blob = await new Promise((ok) => cv.toBlob(ok, type, 0.93));
+  const blob = await toBlob(cv, type, 0.93);
   const rec = {
     id: `mine-${Date.now().toString(36)}`,
     name: (file.name || '').replace(/\.[^.]+$/, '').slice(0, 40) || 'Khung của tôi',

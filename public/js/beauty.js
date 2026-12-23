@@ -20,7 +20,9 @@
     visionModule: 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@' + MP_VERSION + '/vision_bundle.mjs',
     wasmRoot: 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@' + MP_VERSION + '/wasm',
     modelUrl: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',
-    maxSide: 1280,
+    maxSide: 960, // khung ngắm và clip; lúc chụp vẫn dùng captureSide
+    detectMs: 80, // nhận diện mặt ~12 lần/giây là đủ, chạy mỗi khung làm máy nóng
+    detectIdleMs: 500, // không thấy mặt nào thì tìm thưa hơn
     captureSide: 1920,
     lutBase: '/img/beauty/'
   };
@@ -303,7 +305,7 @@
         var make = function (delegate) {
           return vision.FaceLandmarker.createFromOptions(fs, {
             baseOptions: { modelAssetPath: opts.modelUrl, delegate: delegate },
-            runningMode: 'VIDEO', numFaces: 1
+            runningMode: 'VIDEO', numFaces: 4
           });
         };
         return make('GPU').catch(function () { return make('CPU'); });
@@ -323,8 +325,8 @@
     CoongBeauty.instance = this;
     this.canvas = document.createElement('canvas');
     this.canvas.className = 'beauty-canvas';
-    this.lm = null;       // điểm mốc đã làm mượt (px)
-    this.lostFrames = 0;
+    this.lm = null;       // điểm mốc đã làm mượt (px) của mặt chính
+    this.faces = [];      // mọi mặt đang theo dõi: { lm, lost }; mặt chính đứng đầu
     this.running = false;
     this.ready = false;
     this._lastVideoTime = -1;
@@ -496,39 +498,68 @@
     this._tick = (this._tick || 0) + 1;
     if (this._raf) cancelAnimationFrame(this._raf);
     this.lm = null;
+    this.faces = [];
   };
 
   CoongBeauty.prototype._loop = function () {
     if (!this.running) return;
     this._next();
+    // nghỉ (lâu không ai chạm): vẽ khoảng 15 hình/giây cho đỡ nóng máy
+    var now = performance.now();
+    if (this.lazy && now - (this._lastDraw || 0) < 60) return;
+    this._lastDraw = now;
     try { this.renderFrame(); } catch (e) { if (window.console) console.warn('[beauty]', e); }
   };
 
-  CoongBeauty.prototype._detect = function (w, h) {
+  CoongBeauty.prototype._detect = function (w, h, force) {
     var v = this.video;
     if (!this.landmarker || v.currentTime === this._lastVideoTime) return;
+    var now = performance.now();
+    if (!force && now - (this._lastDetect || 0) < (this.faces.length ? this.opts.detectMs : this.opts.detectIdleMs) - 5) return;
+    this._lastDetect = now;
     this._lastVideoTime = v.currentTime;
-    var res = this.landmarker.detectForVideo(v, performance.now());
-    var pts = res && res.faceLandmarks && res.faceLandmarks[0];
-    if (!pts) {
-      if (++this.lostFrames > 6) this.lm = null;
+    // nhận diện lỗi thì bỏ qua lượt này, vẫn vẽ và chụp được; lỗi liên tiếp thì tải lại bộ nhận diện
+    var res;
+    try { res = this.landmarker.detectForVideo(v, performance.now()); this._fails = 0; } catch (e) {
+      if (window.console) console.warn('[beauty] nhận diện', e);
+      this.faces = []; this.lm = null;
+      if ((this._fails = (this._fails || 0) + 1) >= 5) this._reload();
       return;
     }
-    this.lostFrames = 0;
-    var n = pts.length;
-    if (!this.lm || this.lm.length !== n * 2) {
-      this.lm = new Float32Array(n * 2);
-      for (var i = 0; i < n; i++) { this.lm[i * 2] = pts[i].x * w; this.lm[i * 2 + 1] = pts[i].y * h; }
-      return;
-    }
-    // Làm mượt (EMA) chống rung; di chuyển nhanh thì bám nhanh hơn
-    var dx = pts[LM.noseTip].x * w - this.lm[LM.noseTip * 2];
-    var dy = pts[LM.noseTip].y * h - this.lm[LM.noseTip * 2 + 1];
-    var a = Math.min(0.85, 0.35 + Math.sqrt(dx * dx + dy * dy) / 40);
-    for (var j = 0; j < n; j++) {
-      this.lm[j * 2] += (pts[j].x * w - this.lm[j * 2]) * a;
-      this.lm[j * 2 + 1] += (pts[j].y * h - this.lm[j * 2 + 1]) * a;
-    }
+    var found = (res && res.faceLandmarks || []).slice(), nt = LM.noseTip, keep = [];
+    // ghép mặt vừa thấy với mặt đang theo dõi theo đầu mũi gần nhất
+    this.faces.forEach(function (f) {
+      var best = -1, bd = w * 0.2, fx = f.lm[nt * 2], fy = f.lm[nt * 2 + 1];
+      for (var k = 0; k < found.length; k++) {
+        var d = Math.hypot(found[k][nt].x * w - fx, found[k][nt].y * h - fy);
+        if (d < bd) { bd = d; best = k; }
+      }
+      if (best < 0) { if (++f.lost <= 3) keep.push(f); return; }
+      var pts = found.splice(best, 1)[0], lm = f.lm;
+      f.lost = 0;
+      // Làm mượt (EMA) chống rung; di chuyển nhanh thì bám nhanh hơn
+      var a = Math.min(0.9, 0.5 + bd / 40);
+      for (var j = 0; j < pts.length; j++) {
+        lm[j * 2] += (pts[j].x * w - lm[j * 2]) * a;
+        lm[j * 2 + 1] += (pts[j].y * h - lm[j * 2 + 1]) * a;
+      }
+      keep.push(f);
+    });
+    found.forEach(function (pts) {
+      var lm = new Float32Array(pts.length * 2);
+      for (var i = 0; i < pts.length; i++) { lm[i * 2] = pts[i].x * w; lm[i * 2 + 1] = pts[i].y * h; }
+      keep.push({ lm: lm, lost: 0 });
+    });
+    this.faces = keep;
+    this.lm = keep.length ? keep[0].lm : null;
+  };
+
+  CoongBeauty.prototype._reload = function () {
+    this._fails = 0;
+    this._reloads = (this._reloads || 0) + 1;
+    this.ready = false; this.landmarker = null;
+    landmarkerPromise = null;
+    if (this._reloads <= 2) this.init().catch(function () {}); // hỏng mãi thì thôi, dùng không nhận diện
   };
 
   function P(lm, i) { return [lm[i * 2], lm[i * 2 + 1]]; }
@@ -586,9 +617,9 @@
     this._resize(w, h);
     if (prevW && prevW !== w && this.lm) { // đổi độ phân giải: đổi toạ độ điểm mốc theo
       var f = w / prevW;
-      for (var i = 0; i < this.lm.length; i++) this.lm[i] *= f;
+      this.faces.forEach(function (t) { for (var i = 0; i < t.lm.length; i++) t.lm[i] *= f; });
     }
-    if (this.ready) this._detect(w, h);
+    if (this.ready) this._detect(w, h, !!maxSide);
 
     gl.bindTexture(gl.TEXTURE_2D, this.texVideo);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
@@ -643,11 +674,14 @@
     var lipOn = lm && pr.lipstick > 0.005;
     if (lipOn) {
       var tri = [];
-      for (var li = 0; li < LIP_OUT.length; li++) {
-        var lj = (li + 1) % LIP_OUT.length;
-        var o1 = P(lm, LIP_OUT[li]), o2 = P(lm, LIP_OUT[lj]), i1 = P(lm, LIP_IN[li]), i2 = P(lm, LIP_IN[lj]);
-        tri.push(o1[0], o1[1], o2[0], o2[1], i1[0], i1[1], i1[0], i1[1], o2[0], o2[1], i2[0], i2[1]);
-      }
+      this.faces.forEach(function (t) { // son cho mọi người trong hình
+        var fl = t.lm;
+        for (var li = 0; li < LIP_OUT.length; li++) {
+          var lj = (li + 1) % LIP_OUT.length;
+          var o1 = P(fl, LIP_OUT[li]), o2 = P(fl, LIP_OUT[lj]), i1 = P(fl, LIP_IN[li]), i2 = P(fl, LIP_IN[lj]);
+          tri.push(o1[0], o1[1], o2[0], o2[1], i1[0], i1[1], i1[0], i1[1], o2[0], o2[1], i2[0], i2[1]);
+        }
+      });
       var pm = this._prog('mask', FS_MASK, VS_MASK);
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.rtLip.fbo);
       gl.viewport(0, 0, this.rtLip.w, this.rtLip.h);
@@ -716,6 +750,38 @@
       if (dst) cur = dst;
     }
     return true;
+  };
+
+  // ===== Ảnh tĩnh (chỉnh lại ảnh đã chụp ở trang Xuất) =====
+  // Tìm khuôn mặt trong canvas; trả về mảng điểm mốc theo tỉ lệ 0..1
+  var lastTs = 0;
+  CoongBeauty.detectStill = function (cv) {
+    return CoongBeauty.preload().then(function (lmk) {
+      var res = null;
+      // chế độ VIDEO bám theo hình trước đó, chạy 3 lượt để nhận đúng mặt trong ảnh này
+      for (var i = 0; i < 3; i++) { lastTs = Math.max(lastTs + 1, performance.now()); res = lmk.detectForVideo(cv, lastTs); }
+      return (res && res.faceLandmarks || []).map(function (pts) {
+        var a = new Float32Array(pts.length * 2);
+        for (var k = 0; k < pts.length; k++) { a[k * 2] = pts[k].x; a[k * 2 + 1] = pts[k].y; }
+        return a;
+      });
+    });
+  };
+  // Vẽ một canvas với bộ thông số; kết quả nằm ở this.canvas
+  CoongBeauty.prototype.renderStill = function (cv, params, faces) {
+    this._initGL();
+    var w = cv.width, h = cv.height;
+    this.video = cv; cv.videoWidth = w; cv.videoHeight = h; cv.readyState = 4;
+    this.ready = false; // không tự nhận diện, dùng faces truyền vào
+    this.reset(); this.setParams(params);
+    this._resize(w, h);
+    this.faces = (faces || []).map(function (f) {
+      var a = new Float32Array(f.length);
+      for (var k = 0; k < f.length; k += 2) { a[k] = f[k] * w; a[k + 1] = f[k + 1] * h; }
+      return { lm: a, lost: 0 };
+    });
+    this.lm = this.faces.length ? this.faces[0].lm : null;
+    return this.renderFrame(1e6);
   };
 
   window.CoongBeauty = CoongBeauty;

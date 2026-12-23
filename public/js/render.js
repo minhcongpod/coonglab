@@ -1,6 +1,6 @@
-// Vẽ thành phẩm (khung + ảnh + màu + chữ) lên canvas. Dùng chung cho xem trước và xuất file.
-import { resolveTemplate, YELLOW } from './templates.js';
-import { buildLook, getLooked } from './imageproc.js';
+// Vẽ thành phẩm (khung + ảnh + chữ) lên canvas. Dùng chung cho xem trước và xuất file.
+import { resolveTemplate } from './templates.js';
+import { freeCanvas, loadImage, newCanvas, toBlob } from './util.js';
 
 // Font chữ ghép lên ảnh: đều có đủ dấu tiếng Việt. lh: độ cao dòng
 export const FONTS = {
@@ -12,174 +12,122 @@ export const FONTS = {
   type: { css: '"Space Mono", monospace', weight: 700, lh: 1.4 },
 };
 
-export function newSlot(photo = null) {
-  return { photo, x: 0, y: 0, scale: 1, rot: 0, straighten: 0, rot90: 0, flipH: false, flipV: false };
-}
+/** @returns {import('./state.js').Slot} */
+export const newSlot = (photo = null) => ({ photo, x: 0, y: 0, scale: 1 });
 
 // Ảnh mẫu trong khung (cùng ảnh với thiết kế Figma). Chưa tải xong thì vẽ nền xám.
-let sample = null;
-let blank = null;
-export function samplePhoto() {
-  if (sample) return sample;
-  if (!blank) {
-    blank = document.createElement('canvas');
-    blank.width = 60; blank.height = 80;
-    const g = blank.getContext('2d');
-    g.fillStyle = '#2c2c2c';
-    g.fillRect(0, 0, 60, 80);
-  }
-  return blank;
-}
+let sample = null, sampleJob = null;
 export function loadSample() {
-  return new Promise((ok) => {
-    const im = new Image();
-    im.onload = () => { sample = im; ok(); };
-    im.onerror = () => ok();
-    im.src = '/img/mau.jpg';
-  });
+  return sampleJob || (sampleJob = loadImage('/img/mau.jpg').then((im) => { sample = im; }, () => {}));
+}
+// Vài cách cắt ảnh mẫu để các ô trong một khung không giống hệt nhau: [phóng, lệch ngang, lệch dọc]
+const SHOTS = [[1, 0, 0], [1.6, 0.3, 0.1], [1.6, -0.3, 0.12], [1.25, 0, 0.05], [1.85, -0.36, 0.2], [1.85, 0.3, 0.12]];
+function sampleSlot(i) {
+  const [scale, x, y] = SHOTS[i % SHOTS.length];
+  return { ...newSlot(), scale, x, y };
 }
 
-// Tính hệ số phóng và độ lệch (đã giới hạn) để ảnh luôn phủ kín ô, kể cả khi xoay.
-export function slotGeom(r, s, img) {
-  const q = ((s.rot90 % 4) + 4) % 4;
-  const iw = q % 2 ? img.height : img.width;
-  const ih = q % 2 ? img.width : img.height;
-  const t = ((s.rot + s.straighten) * Math.PI) / 180;
-  const cs = Math.abs(Math.cos(t));
-  const sn = Math.abs(Math.sin(t));
-  // phóng tối thiểu để ô xoay nằm gọn trong ảnh
-  const ax = (r.w / 2) * cs + (r.h / 2) * sn;
-  const ay = (r.w / 2) * sn + (r.h / 2) * cs;
-  const kMin = Math.max((2 * ax) / iw, (2 * ay) / ih);
-  const k = kMin * s.scale;
-  const dw = iw * k;
-  const dh = ih * k;
-  // độ lệch tâm ảnh, đổi sang hệ toạ độ của ảnh rồi giới hạn
-  let ox = s.x * r.w;
-  let oy = s.y * r.h;
-  const c = Math.cos(t);
-  const n = Math.sin(t);
-  let ux = c * ox + n * oy;
-  let uy = -n * ox + c * oy;
-  const mx = Math.max(0, dw / 2 - ax);
-  const my = Math.max(0, dh / 2 - ay);
-  ux = Math.max(-mx, Math.min(mx, ux));
-  uy = Math.max(-my, Math.min(my, uy));
-  ox = c * ux - n * uy;
-  oy = n * ux + c * uy;
-  return { q, t, k, x: ox / r.w, y: oy / r.h };
+const limit = (v, m) => Math.max(-m, Math.min(m, v));
+// Mức phóng và độ lệch (đã giới hạn) để ảnh luôn phủ kín ô
+function slotGeom(r, s, img) {
+  const k = Math.max(r.w / img.width, r.h / img.height) * s.scale;
+  return { k, x: limit(s.x * r.w, Math.max(0, (img.width * k - r.w) / 2)), y: limit(s.y * r.h, Math.max(0, (img.height * k - r.h) / 2)) };
 }
-
 function drawImageInSlot(ctx, r, s, img) {
   const g = slotGeom(r, s, img);
   ctx.save();
   ctx.beginPath();
   ctx.rect(r.x, r.y, r.w, r.h);
   ctx.clip();
-  ctx.translate(r.x + r.w / 2 + g.x * r.w, r.y + r.h / 2 + g.y * r.h);
-  ctx.rotate(g.q * (Math.PI / 2) + g.t);
-  // k tính theo kích thước sau xoay 90°; ảnh vẽ theo kích thước gốc nên dùng cùng k
-  ctx.scale(g.k * (s.flipH ? -1 : 1), g.k * (s.flipV ? -1 : 1));
+  ctx.translate(r.x + r.w / 2 + g.x, r.y + r.h / 2 + g.y);
+  ctx.scale(g.k, g.k);
   ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(img, -img.width / 2, -img.height / 2);
+  ctx.translate(-img.width / 2, -img.height / 2);
+  ctx.drawImage(img, 0, 0);
+  if (s.texts) s.texts.forEach((t) => drawText(ctx, t, { w: img.width, h: img.height })); // chữ riêng của ảnh này
   ctx.restore();
 }
 
-function drawPlaceholder(ctx, r, n) {
-  ctx.save();
-  ctx.fillStyle = '#2c2c2c';
-  ctx.fillRect(r.x, r.y, r.w, r.h);
-  const m = Math.min(r.w, r.h);
-  ctx.strokeStyle = 'rgba(255,255,255,.45)';
-  ctx.lineWidth = m * 0.02;
-  ctx.lineCap = 'round';
-  const cx = r.x + r.w / 2;
-  const cy = r.y + r.h / 2 - m * 0.04;
-  const L = m * 0.08;
-  ctx.beginPath();
-  ctx.moveTo(cx - L, cy);
-  ctx.lineTo(cx + L, cy);
-  ctx.moveTo(cx, cy - L);
-  ctx.lineTo(cx, cy + L);
-  ctx.stroke();
-  ctx.fillStyle = 'rgba(255,255,255,.55)';
-  ctx.font = `500 ${m * 0.065}px "Space Grotesk", sans-serif`;
-  ctx.textAlign = 'center';
-  ctx.fillText(`Ô ${n} · chạm để thêm ảnh`, cx, cy + L + m * 0.11);
-  ctx.restore();
-}
-
-// Chữ: { text, font, color, x, y (tâm, 0..1), size (phần của bề ngang khung) }
+// Chữ: { text, font, color, x, y (tâm, 0..1), size (phần của bề ngang khung), rot (radian), bg }
+// bg: 0 không nền | 1 nền đặc màu đang chọn, chữ tự đổi đen/trắng | 2 nền đen mờ, chữ màu đang chọn (giống story Facebook)
 export function textMetrics(ctx, t, tpl) {
   const f = FONTS[t.font] || FONTS.sans;
   const size = t.size * tpl.w, lh = size * f.lh;
   ctx.font = `${f.weight} ${size}px ${f.css}`;
   const lines = String(t.text || ' ').split('\n');
   const ms = lines.map((l) => ctx.measureText(l));
-  const w = Math.max(...ms.map((m) => m.width)), h = lh * lines.length;
+  const px = t.bg ? size * 0.35 : 0, py = t.bg ? size * 0.06 : 0;
+  const w = Math.max(...ms.map((m) => m.width)) + px * 2, h = lh * lines.length + py * 2;
   const asc = ms[0].fontBoundingBoxAscent || size * 0.95, desc = ms[0].fontBoundingBoxDescent || size * 0.25;
-  return { lines, lh, base: (lh - asc - desc) / 2 + asc, box: { x: t.x * tpl.w - w / 2, y: t.y * tpl.h - h / 2, w, h } };
+  return { lines, widths: ms.map((m) => m.width), size, lh, px, py, base: (lh - asc - desc) / 2 + asc, box: { x: t.x * tpl.w - w / 2, y: t.y * tpl.h - h / 2, w, h } };
+}
+const isLight = (hex) => { const n = parseInt(hex.slice(1), 16); return (n >> 16) * 0.3 + (n >> 8 & 255) * 0.59 + (n & 255) * 0.11 > 150; };
+function rr(ctx, x, y, w, h, r) {
+  const k = Math.min(r, w / 2, h / 2);
+  ctx.moveTo(x + k, y);
+  ctx.arcTo(x + w, y, x + w, y + h, k); ctx.arcTo(x + w, y + h, x, y + h, k);
+  ctx.arcTo(x, y + h, x, y, k); ctx.arcTo(x, y, x + w, y, k);
+  ctx.closePath();
 }
 export function drawText(ctx, t, tpl) {
   ctx.save();
-  const m = textMetrics(ctx, t, tpl);
-  ctx.fillStyle = t.color;
+  const m = textMetrics(ctx, t, tpl), top = -m.box.h / 2 + m.py;
+  ctx.translate(t.x * tpl.w, t.y * tpl.h);
+  ctx.rotate(t.rot || 0);
+  if (t.bg) {
+    // nền ôm theo từng dòng, gộp thành một hình để chỗ chồng nhau không đậm hơn
+    const r = m.size * 0.28;
+    ctx.beginPath();
+    m.lines.forEach((l, i) => {
+      if (!l.trim()) return;
+      const w = m.widths[i] + m.px * 2, y0 = top + i * m.lh - (i ? 0 : m.py), y1 = top + (i + 1) * m.lh + (i === m.lines.length - 1 ? m.py : 0);
+      rr(ctx, -w / 2, y0, w, y1 - y0, r);
+      if (i && m.lines[i - 1].trim()) { // lấp khe bo góc giữa hai dòng
+        const k = Math.min(w, m.widths[i - 1] + m.px * 2);
+        ctx.rect(-k / 2, y0 - r, k, r * 2);
+      }
+    });
+    ctx.fillStyle = t.bg === 1 ? t.color : 'rgba(0,0,0,.5)';
+    ctx.fill();
+  }
+  ctx.fillStyle = t.bg === 1 ? (isLight(t.color) ? '#000' : '#fff') : t.color;
   ctx.textBaseline = 'alphabetic';
   ctx.textAlign = 'center';
-  m.lines.forEach((l, i) => ctx.fillText(l, t.x * tpl.w, m.box.y + i * m.lh + m.base));
+  m.lines.forEach((l, i) => ctx.fillText(l, 0, top + i * m.lh + m.base));
   ctx.restore();
   return m.box;
 }
 
-// st: trạng thái app. opt: { scale, quality: 'preview'|'full'|'thumb', guides, sample }
-export function renderComposite(ctx, st, opt = {}) {
-  const tpl = resolveTemplate(st.tpl, st.ratio);
-  const scale = opt.scale || 1;
-  const look = buildLook(st.preset, st.intensity, st.adj);
-  const which = opt.quality === 'full' ? 'full' : opt.quality === 'thumb' ? 'thumb' : 'preview';
+const box = (ctx, r, color) => { ctx.fillStyle = color; ctx.fillRect(r.x, r.y, r.w, r.h); };
+/**
+ * Vẽ ảnh ghép.
+ * @param {{tpl: string, slots: Object[], texts: Object[]}} st
+ * @param {Object} opt
+ * @param {number} [opt.scale] tỉ lệ so với cỡ in
+ * @param {'full'|'preview'|'thumb'} [opt.quality] lấy bản ảnh nào
+ * @param {string} [opt.empty] màu ô chưa có ảnh
+ * @param {boolean} [opt.sample] ô chưa có ảnh thì lồng ảnh mẫu
+ * @param {number} [opt.shot] cách cắt ảnh mẫu của ô đầu tiên; bỏ trống: ô nào cũng để nguyên ảnh mẫu
+ */
+export function renderComposite(ctx, st, { scale = 1, quality = 'preview', empty = '#d8d3c8', sample: withSample = false, shot = null } = {}) {
+  const tpl = resolveTemplate(st.tpl);
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   ctx.clearRect(0, 0, tpl.w, tpl.h);
   tpl.bg(ctx, tpl.w, tpl.h);
   tpl.slots.forEach((r, i) => {
     const s = st.slots[i];
-    if (s && s.photo) {
-      drawImageInSlot(ctx, r, s, getLooked(s.photo, which, look));
-    } else if (opt.gray) {
-      ctx.fillStyle = '#8e8e8e';
-      ctx.fillRect(r.x, r.y, r.w, r.h);
-    } else if (opt.sample) {
-      drawImageInSlot(ctx, r, newSlot(), samplePhoto());
-    } else if (opt.guides) {
-      drawPlaceholder(ctx, r, i + 1);
-    } else {
-      ctx.fillStyle = '#d8d3c8';
-      ctx.fillRect(r.x, r.y, r.w, r.h);
-    }
+    if (s && s.photo) drawImageInSlot(ctx, r, s, s.photo[quality]);
+    else if (!withSample) box(ctx, r, empty);
+    else if (sample) drawImageInSlot(ctx, r, shot == null ? newSlot() : sampleSlot(i + shot), sample);
+    else box(ctx, r, '#2c2c2c');
   });
-  tpl.fg(ctx, tpl.w, tpl.h, { date: st.date });
-  const boxes = (st.texts || []).map((t) => drawText(ctx, t, tpl));
-  if (opt.guides) {
-    const lw = 2.5 / scale;
-    const r = tpl.slots[st.sel];
-    if (r && st.selText < 0 && tpl.slots.length > 1) {
-      ctx.strokeStyle = YELLOW;
-      ctx.lineWidth = lw * 1.6;
-      ctx.strokeRect(r.x + lw, r.y + lw, r.w - lw * 2, r.h - lw * 2);
-    }
-    if (st.selText >= 0 && boxes[st.selText]) {
-      const b = boxes[st.selText];
-      ctx.save();
-      ctx.strokeStyle = YELLOW;
-      ctx.lineWidth = lw;
-      ctx.setLineDash([8 / scale, 6 / scale]);
-      ctx.strokeRect(b.x - lw * 2, b.y - lw * 2, b.w + lw * 4, b.h + lw * 4);
-      ctx.restore();
-    }
-  }
+  tpl.fg(ctx, tpl.w, tpl.h);
+  st.texts.forEach((t) => drawText(ctx, t, tpl));
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  return { tpl, boxes };
 }
 
+// Mọi chữ có trong bộ ảnh: chữ trên ảnh ghép và chữ riêng từng ảnh
+export const allTexts = (st) => [...st.texts, ...st.slots.flatMap((s) => (s && s.texts) || [])];
 // Tải font đúng những chữ đang dùng (Google chia font theo bộ ký tự)
 export async function ensureFonts(texts = []) {
   if (!document.fonts) return;
@@ -188,14 +136,14 @@ export async function ensureFonts(texts = []) {
   } catch (e) { /* vẫn vẽ bằng font dự phòng */ }
 }
 
-export async function exportBlob(st, type = 'image/jpeg') {
-  await ensureFonts(st.texts);
-  const tpl = resolveTemplate(st.tpl, st.ratio);
-  const c = document.createElement('canvas');
-  c.width = tpl.w;
-  c.height = tpl.h;
-  const ctx = c.getContext('2d');
-  renderComposite(ctx, { ...st, selText: -1 }, { scale: 1, quality: 'full' });
-  const blob = await new Promise((res) => c.toBlob(res, type, 0.95));
-  return { blob, tpl, canvas: c };
+// File JPEG đúng cỡ in của khung
+export async function exportBlob(st) {
+  await ensureFonts(allTexts(st));
+  const tpl = resolveTemplate(st.tpl);
+  if (tpl.load) await tpl.load(); // khung có hình: chờ bản đủ cỡ in
+  const c = newCanvas(tpl.w, tpl.h);
+  try {
+    renderComposite(c.getContext('2d'), st, { quality: 'full' });
+    return await toBlob(c);
+  } finally { freeCanvas(c); }
 }
