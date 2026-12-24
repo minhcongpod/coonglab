@@ -64,7 +64,7 @@ function frameRow(root, pick) {
     const some = (n) => todo.splice(0, n).forEach(({ id, img }) => { const url = mini(id, PX); if (img.src !== url) img.src = url; });
     const next = () => { if (mine !== run || !row.isConnected || !todo.length) return; some(STEP); requestAnimationFrame(next); };
     some(FIRST);
-    if (wait) setTimeout(next, 700); else requestAnimationFrame(next); // vừa mở bảng: đợi thẻ nhô lên xong mới vẽ phần khuất
+    if (wait) setTimeout(next, 700); else requestAnimationFrame(next); // vừa mở bảng: đợi thẻ hiện xong mới vẽ phần khuất
   }
   return ({ n = 0, cat = '', wait = false }) => {
     count = n;

@@ -48,7 +48,7 @@ Sắp lại ngày 23/12/2026: mỗi trang một file, phần dùng chung tách r
 | `ui.js` | Icon, logo, toast, màn chờ, bảng hỏi (`sheet`) |
 | `util.js` | Canvas tạm, mở ảnh, `onFrame` (gộp việc theo khung hình khi kéo) |
 | `swipe.js` | Vuốt sang phải (hoặc kéo chuột) để quay lại, kiểu Coong Nợ: trang chạy theo tay 60% và mờ dần, quá 80px thì mờ hẳn, trang trước hiện dần (`dragPage`, `swapPage` trong `fx.js`). Trang khai `stays` nếu lúc đó nút back chỉ hỏi lại hoặc đóng bảng. Chỗ kéo ngang có việc khác thì thêm vào `BUSY` |
-| `zoom.js` | Hai ngón để phóng ảnh (tối đa 5 lần), đã phóng thì kéo một ngón; bấm vẫn là bấm. Dùng ở màn chụp lúc xem cả khung và ở trang Xuất với ảnh ghép, ảnh lẻ (không cho clip, không khi sửa chữ). Vùng đang phóng có lớp `.zoomed`, `swipe.js` bỏ qua để không quay lại nhầm |
+| `zoom.js` | Hai ngón để phóng ảnh (tối đa 5 lần), đã phóng thì kéo một ngón; bấm vẫn là bấm. Dùng ở màn chụp lúc xem cả khung và ở trang Xuất với ảnh ghép, ảnh lẻ (không cho clip, không khi sửa chữ). Vùng đang phóng có lớp `.zoomed`, `swipe.js` bỏ qua để không quay lại nhầm. `pinchValue`: hai ngón zoom camera trên màn chụp, 1 tới 3 lần, giữ nguyên giữa các ảnh, đổi camera trước/sau thì về 1. Zoom bằng cách cắt hình (`zoom` trong `view.js`), ảnh, ảnh gốc và clip cùng một vùng |
 | `fit.js`, `fx.js`, `firebase.js` | Co giãn màn hình; chuyển động (trang mới: thêm khối vào `BLOCKS`; hàng hiện lần lượt trái qua phải hoặc trên xuống: `LINES`, `lineIn`); Analytics |
 
 **Camera**
@@ -125,7 +125,7 @@ Quy ước:
 - Bộ lọc Mắt chỉ còn chiều to lên (0 đến 1). Nền thẻ bộ lọc đặc: `#1a1a1a`, đang chọn và Auto bật `#312701`, thẻ đang chọn thêm viền vàng 1px; ở màn chụp thẻ cao 66px, trang Xuất 76px.
 - Khung ảnh tràn ra dưới thanh trên và bảng dưới, phủ đen 80% (`.cx-shade`). Chụp xong ô ảnh tối 20% một nhịp (`.cx-blink`), rồi khung trượt 0,8 giây sang ô kế tiếp.
 - Hình khung nhỏ bên phải nút chụp (24/12/2026): ảnh vừa chụp hiện ngay trong ô, ô đang chụp vàng, ô trống đen; bấm để mở phần đổi khung, lúc đó chỗ này thành nút ✓ vàng 44px để chốt khung.
-- Mở và đóng bảng chọn khung (24/12/2026): khung lớn co giãn mượt theo chỗ còn lại (`board.refit`), nền bảng trượt (`slideEdge`), hình khung nhỏ thu lại thành nút ✓, thẻ khung nhô lên lần lượt (`riseIn`).
+- Mở và đóng bảng chọn khung (24/12/2026): khung lớn co giãn mượt theo chỗ còn lại (`board.refit`), nền bảng trượt (`slideEdge`), hình khung nhỏ thu lại thành nút ✓, thẻ khung hiện lần lượt từ trái qua phải như thẻ bộ lọc (`lineIn`). Hàng cuộn ngang nào cũng chừa 8px trên dưới để viền và cú nảy không bị xén.
 - Các dòng dưới đây về cột trái, sơ đồ và dải ô là bản cũ.
 
 

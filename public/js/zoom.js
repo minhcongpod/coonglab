@@ -123,3 +123,42 @@ export function pinchZoom(area, { els, box, on, done = () => {} }) {
   });
   return { reset };
 }
+
+/**
+ * Hai ngón phóng ra thu vào để đổi một con số (zoom camera). Máy tính: chụm trên trackpad hoặc Ctrl + lăn chuột.
+ * @param {HTMLElement} area
+ * @param {{on: () => boolean, get: () => number, set: (v: number) => void, start?: () => void, max: number}} o từ 1 đến max
+ */
+export function pinchValue(area, { on, get, set, start = () => {}, max }) {
+  const far = (ts) => Math.hypot(ts[0].clientX - ts[1].clientX, ts[0].clientY - ts[1].clientY) || 1;
+  const put = (v) => { const n = clamp(v, 1, max); set(n < 1.04 ? 1 : n); };
+  let g = null; // { d: khoảng cách hai ngón lúc đầu, v: số lúc đầu }; còn giữ tới khi nhấc hết tay
+  area.addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 2 || !on()) return;
+    if (e.cancelable) e.preventDefault();
+    g = { d: far(e.touches), v: get() };
+    start();
+  }, { passive: false });
+  area.addEventListener('touchmove', (e) => {
+    if (!g) return;
+    if (e.cancelable) e.preventDefault();
+    if (e.touches.length === 2 && on()) put(g.v * far(e.touches) / g.d);
+  }, { passive: false });
+  const end = (e) => {
+    if (!g) return;
+    if (e.cancelable) e.preventDefault(); // không tính là bấm
+    if (!e.touches.length) g = null;
+  };
+  area.addEventListener('touchend', end);
+  area.addEventListener('touchcancel', end);
+  area.addEventListener('wheel', (e) => {
+    if (!e.ctrlKey || !on()) return;
+    e.preventDefault();
+    put(get() * Math.exp(-clamp(e.deltaY, -50, 50) / 100));
+  }, { passive: false });
+  if (!('ontouchstart' in window)) {
+    let v0 = 1;
+    area.addEventListener('gesturestart', (e) => { e.preventDefault(); v0 = get(); });
+    area.addEventListener('gesturechange', (e) => { e.preventDefault(); if (on()) put(v0 * e.scale); });
+  }
+}

@@ -1,9 +1,9 @@
 // Lấy hình từ khung ngắm: nguồn là video hoặc canvas làm đẹp, hiển thị phủ kín khung (object-fit: cover).
 
-// Vùng của nguồn đang nằm trong khung ngắm cỡ W × H
-function seen(src, { W, H }) {
+// Vùng của nguồn đang nằm trong khung ngắm cỡ W × H, zoom: mức phóng camera, phóng từ giữa
+function seen(src, { W, H, zoom = 1 }) {
   const sw = src.videoWidth || src.width, sh = src.videoHeight || src.height;
-  const k = Math.max(W / sw, H / sh);
+  const k = Math.max(W / sw, H / sh) * zoom;
   return { x: (sw - W / k) / 2, y: (sh - H / k) / 2, w: W / k, h: H / k };
 }
 

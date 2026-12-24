@@ -13,12 +13,14 @@ import { grab } from './view.js';
 import { makePhoto } from './photo.js';
 import { mini } from './previews.js';
 import { pickPhoto } from './shoot.js';
-import { lineIn, popIn, riseIn } from './fx.js';
+import { lineIn, popIn } from './fx.js';
+import { pinchValue } from './zoom.js';
 import { isIOS, STANDALONE } from './fit.js';
 import { BACK, app, mico, sheet, toast } from './ui.js';
 import { freeCanvas, sleep, toBlob } from './util.js';
 
 const CAM_KEYS = ['smooth', 'white', 'lipstick', 'eye']; // màn chụp chỉ hiện các bộ lọc này cùng Auto và Reset (Figma 655:1235); trang Xuất có đủ
+const ZOOM_MAX = 3; // phóng nữa thì ảnh in ra bị vỡ
 const TIMERS = [[3, 'timer3'], [5, 'timer5'], [0, 'timerOff']]; // giây, icon; bấm thì đi theo thứ tự này
 // Các icon của một nút nằm chồng sẵn lên nhau, đổi trạng thái là hiện ngay và nảy nhẹ. Không dựng lại icon nên không bị chớp
 const swapIcons = (names, at) => `<span class="cx-swap">${names.map((n, i) => mico(n, 28).replace('class="mico"', `class="mico${i === at ? ' now' : ''}"`)).join('')}</span>`;
@@ -104,7 +106,8 @@ function render() {
   const open = () => video.isConnected; // còn đang ở màn chụp này
 
   // ----- khung ngắm -----
-  const viewSize = () => ({ W: vf.clientWidth, H: vf.clientHeight });
+  let zoom = 1; // hai ngón phóng camera; ảnh và clip lấy đúng phần đang thấy (view.js)
+  const viewSize = () => ({ W: vf.clientWidth, H: vf.clientHeight, zoom });
   const flip = () => facing === 'user'; // selfie luôn lật gương để chữ trên ảnh không bị ngược
 
   // ----- khung và các ô ảnh -----
@@ -154,10 +157,15 @@ function render() {
   const syncBeauty = () => { vf.classList.toggle('bty-on', live.active()); if (whole) live.pause(); else live.sync(); };
   const applyAdjust = () => { syncBeauty(); drawAdjust(); };
   const mirror = () => {
-    const tf = flip() ? 'scaleX(-1)' : 'none';
+    const tf = `scale(${flip() ? -zoom : zoom},${zoom})`;
     video.style.transform = tf;
     if (live.canvas) live.canvas.style.transform = tf;
   };
+  pinchValue(main, {
+    max: ZOOM_MAX, on: () => !whole && !shooting && alive(), get: () => zoom,
+    set(v) { zoom = v; mirror(); },
+    start() { showOrig(false); touched = performance.now(); live.rest(false); },
+  });
   // giữ trên khung ngắm để xem ảnh gốc (giống iPhone)
   const showOrig = (on) => vf.classList.toggle('orig', on);
   vf.addEventListener('pointerdown', (e) => { if (!e.target.closest('.err')) showOrig(true); });
@@ -191,7 +199,7 @@ function render() {
     q('frame').setAttribute('aria-label', picking() ? 'Xong' : 'Đổi khung');
     if (picking()) frames.open(); else drawAdjust();
     board.refit(); // bảng đã đủ chiều cao mới tính lại chỗ cho khung
-    if (picking()) { popIn(panel.querySelectorAll('.cx-ftabs'), 0); riseIn(panel.querySelectorAll('.xp-fr')); } else { popIn(tools.querySelectorAll('.cx-slider'), 0); lineIn(tools.querySelectorAll('.cx-adj'), 'x', 0); }
+    if (picking()) { popIn(panel.querySelectorAll('.cx-ftabs'), 0); lineIn(panel.querySelectorAll('.xp-fr'), 'x', 0); } else { popIn(tools.querySelectorAll('.cx-slider'), 0); lineIn(tools.querySelectorAll('.cx-adj'), 'x', 0); }
   };
 
   // ----- camera -----
@@ -233,7 +241,7 @@ function render() {
     if (opening) return;
     // chỉ đổi khi camera kia đã mở xong; máy chỉ có một camera thì giữ nguyên, không lật hình
     vf.classList.add('wait');
-    if (!await connect(facing === 'user' ? 'environment' : 'user')) onVideo();
+    if (await connect(facing === 'user' ? 'environment' : 'user')) { zoom = 1; mirror(); } else onVideo();
   };
   q('allow').onclick = async () => {
     const denied = q('allow').textContent === 'Cấp quyền';

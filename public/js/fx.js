@@ -32,14 +32,6 @@ export function lineIn(list, dir, first = 60, at = 0) {
   });
 }
 
-// Thẻ nhô lên từ từ khỏi mép dưới của hàng, lần lượt từ trái qua phải (hàng khung)
-export function riseIn(list, first = 60) {
-  if (OFF) return;
-  [...list].filter(shown).forEach((el, k) => el.animate(
-    [{ opacity: 0, translate: '0 100%' }, { opacity: 1, offset: 0.5 }, { opacity: 1, translate: '0 0' }],
-    { duration: 640, delay: first + Math.min(k, 12) * 50, easing: SMOOTH, fill: 'backwards' },
-  ));
-}
 // Phần nền dưới (lớp ::after của el) vừa đổi chỗ dy px: trượt từ chỗ cũ sang chỗ mới, cùng nhịp với .cx-board.fit
 export function slideEdge(el, dy) {
   if (OFF || !dy) return;

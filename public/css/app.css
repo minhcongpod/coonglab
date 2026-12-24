@@ -174,18 +174,19 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 .cx-frm b{display:flex;opacity:0;transform:scale(.3);width:44px;height:44px;border-radius:50%;background:var(--yellow);color:#000;align-items:center;justify-content:center}
 .camx.pickf .cx-frm b{opacity:1;transform:none}
 .camx.pickf .cx-frm img{opacity:0;transform:scale(.5)} /* hình khung thu nhỏ lại, nút ✓ hiện ra */
-.cx-ftabs{display:flex;gap:4px;padding:0 16px;margin-bottom:16px;overflow-x:auto;scrollbar-width:none}
+/* Hàng cuộn ngang luôn cắt phần thò ra trên dưới: chừa thêm 8px mỗi bên (bù bằng margin âm) để viền và cú nảy không bị xén */
+.cx-ftabs{display:flex;gap:4px;padding:8px 16px;margin:-8px 0 8px;overflow-x:auto;scrollbar-width:none}
 .cx-ftabs::-webkit-scrollbar{display:none}
 .cx-ftabs button{height:28px;padding:0 16px;border-radius:100px;font:700 14px/18px var(--font);color:rgba(255,255,255,.3);flex:none}
-.cx-ftabs .on{background:#141414;color:#fff}
-.cx-adjrow{display:flex;gap:8px;height:76px;padding:0 16px;overflow-x:auto;scrollbar-width:none}
+.cx-ftabs .on{background:rgba(255,255,255,.1);color:#fff}
+.cx-adjrow{display:flex;gap:8px;padding:8px 16px;margin:-8px 0;overflow-x:auto;scrollbar-width:none}
 .cx-adjrow::-webkit-scrollbar{display:none}
 .cx-adj{width:64px;height:76px;border-radius:16px;background:#1a1a1a;color:#fff;flex:none;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px}
 .cx-adj b{font:500 10px/12px var(--font);white-space:nowrap}
 .cx-adj .adj-ic{width:24px;height:24px;display:block}
 /* 3 trạng thái (Figma 567:3372): chưa chỉnh; đang chọn = nền vàng sẫm; đã chỉnh = chữ vàng. Auto đang bật cũng có nền vàng */
 .cx-adj.on,.cx-adj[data-k=auto].set{background:#312701}
-.camx .cx-adjrow,.camx .cx-adj{height:66px} /* màn chụp thấp hơn trang Xuất (Figma 730:1392) */
+.camx .cx-adj{height:66px} /* màn chụp thấp hơn trang Xuất (Figma 730:1392) */
 .cx-adj.on{box-shadow:inset 0 0 0 1px var(--yellow)} /* đang chọn: thêm viền; Auto bật thì chỉ có nền */
 .cx-adj.on,.cx-adj.set{color:var(--yellow)} /* set: đã chỉnh */
 
@@ -205,7 +206,7 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 /* đang chỉnh: dải chọn và hàng nút vẫn giữ chỗ, bảng chỉnh nằm đè lên, nên ảnh đứng yên */
 .xp.edit .xp-strip,.xp.edit .xp-act{visibility:hidden}
 .xp.edit .xp-ok{display:flex}
-.xp-frames,.xp-fonts{display:flex;gap:7px;overflow:auto hidden;scrollbar-width:none;padding:0 16px}
+.xp-frames,.xp-fonts{display:flex;gap:7px;overflow:auto hidden;scrollbar-width:none;padding:8px 16px;margin:-8px 0}
 .xp-frames::-webkit-scrollbar,.xp-fonts::-webkit-scrollbar{display:none}
 .xp-fr{position:relative;height:60px;min-width:47.3px;padding:0 7.3px;border-radius:7.3px;background:#141414;color:#fff;flex:none;display:flex;align-items:center;justify-content:center}
 .xp-fr img{display:block;border-radius:.7px}
@@ -216,7 +217,7 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 .xp-colors .on,.xp-colors [data-c="#000000"].on{box-shadow:0 0 0 3px var(--yellow)}
 .xp-txrow{display:flex;gap:8px;padding-left:16px}
 .xp-fonts{gap:8px}
-.xp-txrow .xp-fonts{flex:1;min-width:0;padding:0 16px 0 0;--fl:0px;--fr:0px;-webkit-mask-image:linear-gradient(90deg,transparent,#000 var(--fl),#000 calc(100% - var(--fr)),transparent);mask-image:linear-gradient(90deg,transparent,#000 var(--fl),#000 calc(100% - var(--fr)),transparent)}
+.xp-txrow .xp-fonts{flex:1;min-width:0;padding:8px 16px 8px 0;--fl:0px;--fr:0px;-webkit-mask-image:linear-gradient(90deg,transparent,#000 var(--fl),#000 calc(100% - var(--fr)),transparent);mask-image:linear-gradient(90deg,transparent,#000 var(--fl),#000 calc(100% - var(--fr)),transparent)}
 .xp-fonts button,.xp-bg{height:48px;padding:0 16px;border-radius:12px;background:#141414;color:#fff;font-size:16px;flex:none}
 .xp-txrow .xp-bg{width:48px;padding:0;display:flex;align-items:center;justify-content:center}
 .xp-fonts .on,.xp-bg.on{background:rgba(255,204,0,.16);box-shadow:inset 0 0 0 2px var(--yellow);color:var(--yellow)}
@@ -236,9 +237,9 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 .tx-in textarea::placeholder{color:rgba(255,255,255,.3)}
 .xp-view canvas,.xp-view video{display:block;flex:none;border-radius:16px;background:#141414}
 .xp-view canvas.k-sheet{border-radius:7px;cursor:pointer}
-.xp-strip{flex:none;display:flex;gap:8px;padding:0 16px;overflow-x:auto;scrollbar-width:none}
+.xp-strip{flex:none;display:flex;gap:8px;padding:8px 16px;margin:-8px 0;overflow-x:auto;scrollbar-width:none}
 .xp-strip::-webkit-scrollbar{display:none}
-.xp-it{position:relative;width:52px;height:52px;flex:none;padding:0;border-radius:12px;overflow:hidden;background:#141414;display:flex;align-items:center;justify-content:center}
+.xp-it{position:relative;width:52px;height:52px;flex:none;padding:0;border-radius:12px;overflow:hidden;background:rgba(255,255,255,.1);display:flex;align-items:center;justify-content:center}
 .xp-it:first-child{margin-left:auto}
 .xp-it:last-child{margin-right:auto}
 .xp-it img{width:100%;height:100%;object-fit:cover;display:block}
@@ -300,7 +301,7 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 .short .cx-top{height:64px;padding:12px 16px 8px}
 .short .cx-tools{padding:8px 0;gap:8px}
 .short .cx-pickf{padding:8px 0 16px}
-.short .cx-ftabs{margin-bottom:8px}
+.short .cx-ftabs{margin-bottom:0}
 .short .camx .cx-row2{padding-top:8px;padding-bottom:max(16px,var(--sab))}
 
 /* ===== Điện thoại xoay ngang: hình bên trái, điều khiển bên phải ===== */
@@ -333,7 +334,7 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 .land .xp-top{grid-column:2;grid-row:1;padding:16px 16px 8px}
 .land .xp-main{grid-column:1;grid-row:1/3;flex-direction:row;align-items:center;gap:16px;padding:16px 0 16px 16px}
 .land .xp-view{margin:0}
-.land .xp-strip{flex-direction:column;max-height:100%;padding:0;overflow:hidden auto}
+.land .xp-strip{flex-direction:column;max-height:100%;padding:0 8px;margin:0 -8px;overflow:hidden auto}
 .land .xp-it:first-child{margin-left:0}
 .land .xp-it:last-child{margin-right:0}
 .land .xp-panel{position:relative;grid-column:2;grid-row:2;align-self:end;margin:0 0 max(16px,var(--sab));padding:0;min-width:0}

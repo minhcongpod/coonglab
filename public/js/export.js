@@ -13,7 +13,7 @@ import { canEncode, collectClips, playPreview } from './clip.js';
 import { clipFor, clipStale, dropClip } from './clip-job.js';
 import { photoBlob, saveFile } from './save.js';
 import { canvasDpr } from './fit.js';
-import { lineIn, popIn, riseIn } from './fx.js';
+import { lineIn, popIn } from './fx.js';
 import { track } from './firebase.js';
 import { BACK, LOGO, app, hideBusy, mico, sayBusy, sheet, showBusy, toast } from './ui.js';
 import { freeCanvas, newCanvas, onFrame } from './util.js';
@@ -220,7 +220,7 @@ function render() {
     fit();
     // bảng công cụ nảy lên, ảnh phía trên đứng yên
     if (opened) popIn(app.querySelectorAll(`.p-${m} :is(.cx-ftabs,.cx-slider,.xp-colors,.xp-txrow), .xp-ok`), 0);
-    if (opened && m === 'frame') riseIn(app.querySelectorAll('.p-frame .xp-fr'));
+    if (opened && m === 'frame') lineIn(app.querySelectorAll('.p-frame .xp-fr'), 'x', 0);
     if (opened && m === 'filter') lineIn(app.querySelectorAll('.p-filter .cx-adj'), 'x', 0);
   };
   const closeFilter = async (keep) => {
