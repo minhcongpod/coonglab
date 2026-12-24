@@ -3,7 +3,7 @@ import { S, ensureSlots, nSlots } from './state.js';
 import { COUNTS, DEFAULT_TPL, resolveTemplate } from './templates.js';
 import { myFrames, removeFrame, setFrameCount } from './custom.js';
 import { FRAME_FILE, frameUpload } from './frame-row.js';
-import { loadSample, renderComposite } from './render.js';
+import { renderComposite } from './render.js';
 import { definePage, go } from './nav.js';
 import { startShoot } from './shoot.js';
 import { track } from './firebase.js';
@@ -46,13 +46,12 @@ function render() {
     const dpr = canvasDpr();
     cv.style.width = t.w * k + 'px'; cv.style.height = t.h * k + 'px';
     cv.width = Math.round(t.w * k * dpr); cv.height = Math.round(t.h * k * dpr);
-    renderComposite(cv.getContext('2d'), { tpl: t.id, slots: [], texts: [] }, { scale: cv.width / t.w, empty: '#8e8e8e', sample: !!mine });
+    renderComposite(cv.getContext('2d'), { tpl: t.id, slots: [], texts: [] }, { scale: cv.width / t.w, empty: mine ? '#000' : '#8e8e8e' });
   };
   leave();
   watch = new ResizeObserver(draw);
   watch.observe(box);
   draw();
-  if (mine) loadSample().then(() => { if (box.isConnected) draw(); }); // khung vừa tải lên thì lồng ảnh mẫu
 
   q('back').onclick = () => { if (mine) S.tplCat = 'mine'; go('home'); };
   app.querySelectorAll('[data-n]').forEach((b) => (b.onclick = async () => {

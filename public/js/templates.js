@@ -26,9 +26,9 @@ function layout(n) {
   const TOP = 48;
   const GAP = 24;
   const colX = (c) => L.side + c * (L.w + 2 * L.side);
-  const slots = [];
-  for (let r = 0; r < L.rows; r++) {
-    for (let c = 0; c < L.cols; c++) slots.push({ x: colX(c), y: TOP + r * (L.h + GAP), w: L.w, h: L.h });
+  const slots = []; // thứ tự chụp: hết một cột từ trên xuống rồi mới sang cột bên phải
+  for (let c = 0; c < L.cols; c++) {
+    for (let r = 0; r < L.rows; r++) slots.push({ x: colX(c), y: TOP + r * (L.h + GAP), w: L.w, h: L.h });
   }
   return { ...L, slots };
 }

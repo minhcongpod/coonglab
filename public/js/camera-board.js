@@ -2,12 +2,14 @@
 // Chụp xong thì khung trượt sang ô kế tiếp; đủ ảnh thì thu ra cả khung, chạm vào ảnh nào để chụp lại ảnh đó.
 import { S } from './state.js';
 import { scaleTo } from './photo.js';
-import { freeCanvas, newCanvas } from './util.js';
+import { freeCanvas } from './util.js';
+import { pinchZoom } from './zoom.js';
 
 const WIDE = 0.83;   // ô đang chụp chiếm 83% bề ngang
 const TOP = 32;      // khoảng trống phía trên ô đang chụp
 const PAD = 8;       // lề quanh khung khi thu ra xem cả khung
 const CELL = 640;    // px, cạnh dài của ảnh hiện trong ô
+const SHARP = 1600;  // khi khách phóng to xem cả khung
 const photoAt = (i) => (S.slots[i] && S.slots[i].photo) || null;
 
 /**
@@ -26,6 +28,15 @@ export function cameraBoard(main, { pick, toggle }) {
     if (c) pick(+c.dataset.slot); else if (!e.target.closest('.cx-vf')) toggle();
   });
   main.addEventListener('click', (e) => { if (e.target === main) toggle(); });
+
+  // đang xem cả khung: hai ngón để phóng, một ngón để kéo; thả tay thì thay ảnh nét hơn
+  let box = { x: 0, y: 0, w: 1, h: 1 };
+  const zoom = pinchZoom(main, {
+    els: () => [board], box: () => box, on: () => all,
+    done(k) {
+      if (k > 1.3) cells.forEach((c) => { if (c.photo && !c.sharp) { show(c, SHARP); c.sharp = true; } });
+    },
+  });
 
   // Mức phóng để ô r vừa vùng nhìn
   const zoomOf = (r) => Math.min((WIDE * main.clientWidth) / r.w, (main.clientHeight - TOP - 16) / r.h);
@@ -53,6 +64,8 @@ export function cameraBoard(main, { pick, toggle }) {
       x = w >= W ? Math.min(0, Math.max(W - w, x)) : (W - w) / 2; // khung luôn phủ kín bề ngang
       y = Math.min(TOP, (H - r.h * k) / 2) - r.y * k;
     }
+    box = { x, y, w: t.w * k, h: t.h * k };
+    zoom.reset();
     board.classList.toggle('go', smooth);
     board.style.transform = `translate(${x}px,${y}px) scale(${k / base})`;
     place(vf, r); place(ringEl, r);
@@ -84,15 +97,19 @@ export function cameraBoard(main, { pick, toggle }) {
       t.load().then(again, () => {});
     }
   }
-  function drawCells() {
+  function fill() {
     cells.forEach((c, i) => {
       const p = photoAt(i);
       if (p === c.photo) return;
-      freeCanvas(c.cv);
       c.photo = p;
-      c.cv = p && scaleTo(p.preview, CELL);
-      c.el.replaceChildren(...(p ? [c.cv] : [`${i + 1}`]));
+      c.sharp = false;
+      if (p) show(c, CELL); else { freeCanvas(c.cv); c.cv = null; c.el.replaceChildren(`${i + 1}`); }
     });
+  }
+  function show(c, side) {
+    freeCanvas(c.cv);
+    c.cv = scaleTo(side > CELL ? c.photo.full : c.photo.preview, side);
+    c.el.replaceChildren(c.cv);
   }
   // viền nút chụp đầy dần: khung 4 ảnh thì mỗi ảnh đi 1/4 vòng (Figma 682:5954)
   function drawRing() {
@@ -101,12 +118,13 @@ export function cameraBoard(main, { pick, toggle }) {
     circle.style.opacity = done ? 1 : 0;
   }
   return {
+    fill,
     // i: ô đang chụp · whole: thu ra cả khung
     draw(tpl, i, whole) {
       const same = tpl === t && tpl.slots.length === cells.length;
       if (!same) setFrame(tpl);
       idx = i; all = whole;
-      drawCells(); drawRing(); aim(same);
+      fill(); drawRing(); aim(same);
     },
     // ẩn hiện bộ lọc cũng làm vùng nhìn đổi cỡ, nhưng lúc đó draw() đã tính rồi: bỏ qua để không cắt ngang cú trượt
     resize() { if (t && seen !== `${main.clientWidth}x${main.clientHeight}`) { measure(); aim(false); } },

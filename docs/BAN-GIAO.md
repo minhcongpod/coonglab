@@ -4,7 +4,7 @@ Cập nhật: 24/12/2026.
 
 ## 1. App là gì
 
-**Coong Lab** (https://coonglab.web.app) là web app chỉnh ảnh và ghép khung của nhà Coong (cùng hệ với Coong Cafe, Coong Nợ): chụp hoặc tải ảnh, ghép vào khung template, chỉnh bộ lọc, thêm chữ, rồi xuất ảnh JPG đúng khổ in 300dpi để lưu, chia sẻ hoặc in lấy liền. PRD và thiết kế: Project "Coong Lab" trên claude.ai, Figma file `zPMuqeH5Ps1noce052zdpf` trang **Lab** (node `565:3208`).
+**Coong Lab** (https://coonglab.web.app) là web app chỉnh ảnh và ghép khung của nhà Coong (cùng hệ với Coong Cafe, Coong Nợ): chụp hoặc tải ảnh, ghép vào khung template, chỉnh bộ lọc, thêm chữ, rồi xuất ảnh JPG đúng khổ in 300dpi để lưu, chia sẻ hoặc in lấy liền. PRD và thiết kế: Project "Coong Lab" trên claude.ai, Figma file `zPMuqeH5Ps1noce052zdpf` trang **Lab** (node `565:3208`). Các màn đúng với app hiện tại: section `734:908`, bảng node ở `design/FIGMA.md`.
 
 ## 2. Hạ tầng
 
@@ -48,6 +48,7 @@ Sắp lại ngày 23/12/2026: mỗi trang một file, phần dùng chung tách r
 | `ui.js` | Icon, logo, toast, màn chờ, bảng hỏi (`sheet`) |
 | `util.js` | Canvas tạm, mở ảnh, `onFrame` (gộp việc theo khung hình khi kéo) |
 | `swipe.js` | Vuốt sang phải (hoặc kéo chuột) để quay lại, kiểu Coong Nợ: trang chạy theo tay 60% và mờ dần, quá 80px thì mờ hẳn, trang trước hiện dần (`dragPage`, `swapPage` trong `fx.js`). Trang khai `stays` nếu lúc đó nút back chỉ hỏi lại hoặc đóng bảng. Chỗ kéo ngang có việc khác thì thêm vào `BUSY` |
+| `zoom.js` | Hai ngón để phóng ảnh (tối đa 5 lần), đã phóng thì kéo một ngón; bấm vẫn là bấm. Dùng ở màn chụp lúc xem cả khung và ở trang Xuất với ảnh ghép, ảnh lẻ (không cho clip, không khi sửa chữ). Vùng đang phóng có lớp `.zoomed`, `swipe.js` bỏ qua để không quay lại nhầm |
 | `fit.js`, `fx.js`, `firebase.js` | Co giãn màn hình; chuyển động (trang mới: thêm khối vào `BLOCKS`; hàng hiện lần lượt trái qua phải hoặc trên xuống: `LINES`, `lineIn`); Analytics |
 
 **Camera**
@@ -70,7 +71,7 @@ Sắp lại ngày 23/12/2026: mỗi trang một file, phần dùng chung tách r
 | `render.js` | Vẽ ảnh ghép và chữ, `exportBlob` (JPEG đúng cỡ in) |
 | `previews.js` | Ảnh khung thu nhỏ, có nhớ lại (`mini`, `wallThumb`) |
 | `templates.js`, `custom.js` | Khung có sẵn; khung khách tải lên |
-| `frame-row.js` | Hàng chọn khung và nút tải khung, dùng ở màn chụp và trang Xuất |
+| `frame-row.js` | Bảng chọn khung (`framePicker`): tab, hàng khung, nút tải khung, dùng ở màn chụp và trang Xuất |
 | `adjust.js`, `filter.js` | Thẻ bộ lọc và thanh trượt dùng chung; phiên chỉnh lại từ ảnh gốc |
 | `words.js` | Gõ, kéo, xoay chữ |
 | `clip.js`, `clip-job.js`, `mp4.js` | Dựng clip; việc dựng ở nền; ghép file MP4 |
@@ -80,6 +81,7 @@ Quy ước:
 - **Thêm file js** thì thêm dòng `modulepreload` vào `index.html` (smoke.py có kiểm).
 - Canvas tạm dùng xong gọi `freeCanvas`. Listener gắn vào `document`/`window` trong một trang phải gỡ ở `leave`.
 - Việc nặng khi kéo (thanh trượt, chữ) đi qua `onFrame`, mỗi khung hình tối đa một lần. Kéo chỉ đổi lớp và style, không dựng lại HTML.
+- Thứ tự ô (`slots`) cũng là thứ tự chụp, thứ tự ảnh lẻ và thứ tự clip: hết cột trái từ trên xuống rồi sang cột phải (24/12/2026).
 - Thêm khung mới: thêm một phần tử vào `TEMPLATES` trong `templates.js` (`w`, `h` theo pixel 300dpi, `slots`, `bg`, `fg`).
 
 ## 4a. Luồng 3 trang (từ 18/12/2026, bỏ màn chỉnh sửa)
@@ -88,7 +90,7 @@ Quy ước:
 2. **Chụp ảnh** (`camera.js`): xem mục 4b. Nút Back: chưa có ảnh nào thì về thẳng trang chủ; đã có ảnh thì hỏi "Bỏ bộ ảnh này?", chọn Rời đi là xoá cả bộ (`dropSet`). Mỗi lần chụp, riêng khung ngắm tối lại một nhịp (`.cx-blink`); màn hình chỉ sáng trắng khi bật flash với camera trước.
 3. **Xuất** (`export.js`, chữ ở `words.js`, bộ lọc ở `filter.js`; Figma `682:1481`): xem to một thứ, dải chọn 52px gồm ảnh ghép, clip hậu trường (nếu có) và từng ảnh lẻ.
    - Nút quay lại: về thẳng màn chụp để chụp lại (đang mở bảng khung/chữ/bộ lọc thì bỏ thay đổi, đóng bảng). Nút **Mới**: popup giữa màn hình hỏi lại, rồi về trang chủ chọn khung, chụp bộ mới. Nút **✓**: giữ thay đổi.
-   - **Đổi khung**: chỉ cho ảnh ghép (chọn ảnh lẻ thì nút mờ). Hiện các khung cùng số ảnh và nút tải khung lên; khung tải lên khác số ảnh thì không nhận.
+   - **Đổi khung**: chỉ cho ảnh ghép (chọn ảnh lẻ thì nút mờ). Chọn được mọi khung (24/12/2026), cùng bảng tab với màn chụp (`framePicker` trong `frame-row.js`). Khung ít ô hơn: ảnh xếp theo thứ tự ô, ảnh dư vẫn ở dải ảnh lẻ và clip. Khung nhiều ô hơn: ô thiếu để đen, chạm vào ô để chụp thêm.
    - **Chữ**: chọn ảnh ghép thì chữ nằm trên ảnh ghép (`S.texts`), chọn ảnh lẻ thì chữ thuộc ảnh đó (`S.slots[i].texts`) và đi theo ảnh vào ảnh ghép. Mỗi chữ có text, font, color, x, y, size theo tỉ lệ, rot, bg. Kéo để dời, kéo góc hoặc 2 ngón để đổi cỡ và xoay, nút chữ A đầu hàng font đổi nền (không, đặc, mờ), chạm lại để sửa, × để xoá. 6 font Google có tiếng Việt (`FONTS` trong `render.js`), 9 màu.
    - **Bộ lọc**: ảnh lẻ thì chỉnh ảnh đó, ảnh ghép thì chỉnh mọi ảnh. Vẽ lại từ ảnh gốc (`photo.raw`) với `photo.params` lúc chụp nên thanh trượt bắt đầu đúng mức đang có, kéo về 0 là ra ảnh gốc. Clip hậu trường không đổi theo.
    - **Lưu**: iPhone mở bảng chia sẻ (có Lưu hình ảnh và gửi đi), máy khác tải file. iPhone đòi thao tác chạm mới cho mở bảng này, nên tạo file lâu quá thì hiện thêm nút xác nhận (`nativeShare`).
@@ -100,8 +102,8 @@ Quy ước:
 - Màn chỉnh sửa cũ (preset màu, cắt, xoay) đã bỏ hẳn khỏi mã ngày 23/12/2026 (`imageproc.js`, `beauty-panel.js` không còn).
 
 - **Khung cơ bản** (`TEMPLATES` trong `templates.js`): 4 khung 1 / 2 / 4 / 6 ảnh, nền trắng, không chữ, không logo. Giấy luôn 10 × 15 cm (1200 × 1800 px; khung 2 ảnh nằm ngang 1800 × 1200). Mọi ô tỉ lệ 4:5, toạ độ nằm trong `layout(n)`: lề trên/hai bên 48px (4 mm), khe giữa các hàng 24px, khe trục giữa = 2 × lề bên để cắt đôi chia 2 người; khung 6 ảnh lề trên = dưới = 48px, hai bên 79px. Khung Giáng sinh sẽ thiết kế sau; 10 kiểu khung cũ trên 4 bố cục này (gồm Noel) còn trong git, commit `238bc76`.
-- **Trang khung** (`/khung`, `frames.js`, Figma `663:1893` và `644:3354`): chọn số ảnh, xem khung mẫu to, tải mẫu PSD/SVG, tải khung lên. Tải xong thì hiện khung đó ghép ảnh mẫu: Lên hình thôi!, Chọn file khác (thay khung vừa tải), thùng rác. `custom.js`: nhận PNG/JPG/WebP tỉ lệ 2:3 hoặc 3:2 (lệch tối đa 3%), chỉ lưu trong IndexedDB của trình duyệt (`coonglab` / `frames`), không gửi lên máy chủ. Ô ảnh dò từ vùng trong suốt: khớp bố cục mẫu thì dùng toạ độ mẫu, không thì mỗi mảng trong suốt là một ô (tối đa 8). File không có vùng trong suốt: số ảnh theo tab đang chọn, đổi tab để đổi lại.
-- **Ảnh mẫu** ở màn sau khi tải khung lên: `public/img/mau.jpg` (lấy từ Figma `566:3209`).
+- **Trang khung** (`/khung`, `frames.js`, Figma `663:1893` và `644:3354`): chọn số ảnh, xem khung mẫu to, tải mẫu PSD/SVG, tải khung lên. Tải xong thì hiện khung đó, ô ảnh màu đen: Lên hình thôi!, Chọn file khác (thay khung vừa tải), thùng rác. `custom.js`: nhận PNG/JPG/WebP tỉ lệ 2:3 hoặc 3:2 (lệch tối đa 3%), chỉ lưu trong IndexedDB của trình duyệt (`coonglab` / `frames`), không gửi lên máy chủ. Ô ảnh dò từ vùng trong suốt: khớp bố cục mẫu thì dùng toạ độ mẫu, không thì mỗi mảng trong suốt là một ô (tối đa 8). File không có vùng trong suốt: số ảnh theo tab đang chọn, đổi tab để đổi lại.
+- Ảnh mẫu (`img/mau.jpg`) đã bỏ khỏi app ngày 24/12/2026: ô chưa có ảnh để màu đen ở trang chủ và trang khung tải lên, màu xám ở khung mẫu.
 - **Khung New Year 2027** (`NEW_YEAR` trong `templates.js`, Figma section `682:1779`): 7 kiểu (số 1, 2, 3, 8, 9, 10, 11 theo Figma; 4, 5, 6 đã bỏ, 7 không dùng) × 1/2/4/6 ảnh, file `public/img/khung/ny-{kiểu}-{số ảnh}.webp` (đủ cỡ in, ô ảnh trong suốt, vẽ đè lên ảnh) và bản `-nho.webp` (rộng 500 px, cho danh sách khung; đổi hình thì tăng `?v=` trong `templates.js`). Mở app chỉ tải bản nhỏ (`loadArt`, ~760KB); bản đủ cỡ tải khi khung được dùng (`load`), `exportBlob` luôn chờ bản này. Sửa trên Figma thì ẩn lớp "Ảnh mẫu (ẩn khi xuất khung)", xuất PNG 1x nền trong rồi đổi sang WebP không mất nét. Khung mới đứng trước khung cơ bản, khung đầu danh sách là khung chọn sẵn (`DEFAULT_TPL`). Hết mùa: xoá dòng `TEMPLATES.unshift(...NEW_YEAR)` và tab `newyear` trong `CATEGORIES`.
 - **Khung mẫu để thiết kế**: `public/khung-mau/coonglab-{1,2,4,6}-anh.psd|svg` (lớp ô xám và đường cắt phải ẩn/xoá trước khi xuất PNG). Đổi `layout(n)` thì phải làm lại các file này.
 
@@ -120,7 +122,9 @@ Quy ước:
 - Chụp xong: để yên 0,28 giây rồi khung trượt sang ô trống kế tiếp. Đủ ảnh: ẩn bộ lọc, thu ra cả khung (`.whole`), tạm dừng làm đẹp và ghi clip.
 - Chạm vào một ảnh để phóng lại và chụp thay ảnh đó. Chạm viền khung để xem cả khung, chạm lần nữa để quay về. Đang xem cả khung mà bấm nút chụp hoặc icon ảnh thì phóng về ô gần nhất trước, bấm lần nữa mới làm (để không thay nhầm ảnh).
 - `camTarget(-1)` = mở màn chụp ở chế độ xem cả khung.
-- Bộ lọc Mắt chỉ còn chiều to lên (0 đến 1). Nền thẻ bộ lọc trắng 10%.
+- Bộ lọc Mắt chỉ còn chiều to lên (0 đến 1). Nền thẻ bộ lọc đặc: `#1a1a1a`, đang chọn và Auto bật `#312701`; ở màn chụp thẻ cao 66px, trang Xuất 76px.
+- Khung ảnh tràn ra dưới thanh trên và bảng dưới, phủ đen 80% (`.cx-shade`). Chụp xong ô ảnh tối 20% một nhịp (`.cx-blink`), rồi khung trượt 0,8 giây sang ô kế tiếp.
+- Hình khung nhỏ bên phải nút chụp (24/12/2026): ảnh vừa chụp hiện ngay trong ô, ô đang chụp vàng, ô trống đen; bấm để mở phần đổi khung, lúc đó chỗ này thành nút ✓ vàng 44px để chốt khung.
 - Các dòng dưới đây về cột trái, sơ đồ và dải ô là bản cũ.
 
 
@@ -143,7 +147,7 @@ Quy ước:
 - Giữ ngón tay trên khung ngắm để xem ảnh gốc chưa chỉnh (như iPhone), thả tay là trở lại. Màn chụp không hiện thông báo (toast) nào.
 - **Tự động** = Mịn da 30% + Sáng da 20% + Son 20%. Son cần nhận diện khuôn mặt nên app tải MediaPipe ngay khi mở camera; son vẽ cho mọi người trong hình (tối đa 4 mặt), chỉnh Mắt chỉ áp dụng cho một mặt. Mỗi lần vào màn chụp đều bật Tự động (đi đổi khung rồi quay lại thì giữ chỉnh đang có). Bật thì thẻ Auto có nền vàng mờ, icon và chữ vàng; bấm lại để tắt hết; kéo tay bất kỳ thanh nào thì Tự động tắt.
 - Thông số chỉ giữ trong phiên chụp (không lấy lại thông số cũ khi mở camera). Bộ nhận diện khuôn mặt (~13MB) chỉ tải khi dùng Mắt hoặc Son.
-- Icon lấy từ Figma đặt ở `public/img/cam/` (bolt, timer3, timer5, timerOff, camSwitch…). Icon các thẻ bộ lọc vẽ riêng trong `ICONS` của `adjust.js`.
+- Icon lấy từ Figma đặt ở `public/img/cam/` (bolt, timer3, timer5, timerOff, camSwitch…). Icon các thẻ bộ lọc vẽ riêng trong `ICONS` của `adjust.js`. Icon hẹn giờ: Figma 730:1921 (24/12/2026).
 
 ## 5. Thiết kế
 

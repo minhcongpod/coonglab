@@ -7,7 +7,29 @@
 
 > File Figma thuộc **tài khoản Figma** của bạn, không thuộc tài khoản Claude. Đổi tài khoản Claude không làm mất file này.
 
-## Bản mới nhất (23/12/2026): "Section 3" (node `644:2243`), đúng với app hiện tại
+## Bản mới nhất (24/12/2026): section "App hiện tại · 24/12/2026" (node `734:908`), đúng với app
+
+| Màn hình | Node ID |
+|---|---|
+| 01 Trang chủ | `734:909` |
+| 02 Khung của bạn · khung mẫu | `734:1719` |
+| 03 Khung của bạn · sau khi tải lên | `734:1739` |
+| 04 Chụp ảnh · đang chụp ảnh 2 | `734:2255` |
+| 05 Chụp ảnh · đếm ngược | `734:2474` |
+| 06 Chụp ảnh · chọn khung | `734:2642` |
+| 07 Chụp ảnh · chưa cho phép camera | `734:3866` |
+| 08 Đủ ảnh · xem cả khung | `734:4070` |
+| 09 Đủ ảnh · phóng to bằng hai ngón | `734:4248` |
+| 10 Xuất ảnh | `734:4521` |
+| 11 Xuất ảnh · phóng to bằng hai ngón | `734:4723` |
+| 12 Xuất ảnh · đổi khung (mọi khung) | `734:4911` |
+| 13 Xuất ảnh · khung còn ô trống | `734:6007` |
+| 14 Xuất ảnh · thêm chữ | `734:6715` |
+| 15 Xuất ảnh · bộ lọc | `734:6843` |
+
+Component đổi cùng ngày: Lab · Tool (`567:3372`) nền đặc `#1a1a1a`, đang chọn `#312701`; logo (`567:3231`) chữ LAB in hoa. Icon hẹn giờ 3 giây, 5 giây, tắt: `730:1921`.
+
+## Bản trước (23/12/2026): "Section 3" (node `644:2243`)
 
 | Màn hình | Node ID |
 |---|---|

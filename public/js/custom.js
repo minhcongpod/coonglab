@@ -29,12 +29,22 @@ async function openFrame(blob) {
   try { return await loadImage(url); } finally { setTimeout(() => URL.revokeObjectURL(url), 1000); }
 }
 
+// Thứ tự chụp: hết một cột từ trên xuống rồi mới sang cột bên phải
+function byColumn(slots) {
+  const cols = [];
+  [...slots].sort((a, b) => a.x - b.x).forEach((s) => {
+    const c = cols[cols.length - 1];
+    if (c && s.x < c[0].x + c[0].w / 2) c.push(s); else cols.push([s]);
+  });
+  return cols.flatMap((c) => c.sort((a, b) => a.y - b.y));
+}
+
 // rec → phần tử TEMPLATES. over = khung có ô trong suốt, vẽ đè lên ảnh; ngược lại khung nằm dưới, ảnh đặt lên trên.
 function toTemplate(rec, img) {
   const draw = (ctx, W, H) => ctx.drawImage(img, 0, 0, W, H);
   return {
     id: rec.id, name: rec.name, cat: 'mine', mine: true, solid: !rec.over, // solid: không có ô trong suốt, vị trí ảnh theo khung mẫu
-    w: rec.w, h: rec.h, slots: rec.slots,
+    w: rec.w, h: rec.h, slots: byColumn(rec.slots), // khung lưu từ trước còn xếp theo hàng ngang
     bg(ctx, W, H) { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); if (!rec.over) draw(ctx, W, H); },
     fg(ctx, W, H) { if (rec.over) draw(ctx, W, H); },
   };
@@ -117,14 +127,7 @@ function findSlots(cv) {
     out.push({ x: ax, y: ay, w: Math.min(cv.width, (x1 + 2) * k) - ax, h: Math.min(cv.height, (y1 + 2) * k) - ay });
   }
   if (!out.length) return null;
-  // thứ tự chụp: trên → dưới, trái → phải
-  out.sort((a, b) => a.y - b.y);
-  const rows = [];
-  out.forEach((s) => {
-    const r = rows[rows.length - 1];
-    if (r && s.y < r[0].y + r[0].h / 2) r.push(s); else rows.push([s]);
-  });
-  return rows.flatMap((r) => r.sort((a, b) => a.x - b.x)).slice(0, 8);
+  return byColumn(out).slice(0, 8);
 }
 
 // Mã lỗi: decode (không mở được), ratio (sai tỉ lệ 10×15), empty (ảnh trong suốt hoàn toàn), store (máy không cho lưu)

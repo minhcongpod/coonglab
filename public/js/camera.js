@@ -8,7 +8,7 @@ import { beautyParams, live } from './live.js';
 import { SLIDER, bindSlider, cardRow } from './adjust.js';
 import { clipRecorder } from './recorder.js';
 import { dropClip } from './clip-job.js';
-import { frameRow } from './frame-row.js';
+import { framePicker } from './frame-row.js';
 import { grab } from './view.js';
 import { makePhoto } from './photo.js';
 import { mini } from './previews.js';
@@ -19,7 +19,6 @@ import { BACK, app, mico, sheet, toast } from './ui.js';
 import { freeCanvas, sleep, toBlob } from './util.js';
 
 const CAM_KEYS = ['smooth', 'white', 'lipstick', 'eye']; // màn chụp chỉ hiện các bộ lọc này cùng Auto và Reset (Figma 655:1235); trang Xuất có đủ
-const TABS = [0, 'newyear', 1, 2, 4, 6]; // tab bảng chọn khung. 0: tất cả, số: khung có bấy nhiêu ảnh
 const TIMER_ICON = { 0: 'timerOff', 3: 'timer3', 5: 'timer5' };
 const IDLE_MS = 60000; // lâu không ai chạm: giảm nhịp vẽ, ngừng ghi clip
 const COARSE = matchMedia('(pointer:coarse)').matches;
@@ -63,16 +62,17 @@ const page = () => `
         <canvas class="cx-art" aria-hidden="true"></canvas>
         <i class="cx-ring"></i>
       </div>
+      <i class="cx-shade"></i>
     </div>
     <div class="cx-tools">
       ${SLIDER}
       <div class="cx-adjrow"></div>
     </div>
-    <div class="cx-pickf"><div class="cx-ftabs"></div></div>
+    <div class="cx-pickf"></div>
     <div class="cx-row2">
       <div class="cx-side"><button class="cx-left photo" data-a="left" aria-label="Chọn ảnh từ máy">${mico('imageFill', 32)}</button></div>
       <button class="cx-shutter" data-a="shoot" aria-label="Chụp"><svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="38" pathLength="1"/></svg><i></i></button>
-      <div class="cx-side end"><button class="cx-frm" data-a="frame" aria-label="Đổi khung"><img alt=""></button></div>
+      <div class="cx-side end"><button class="cx-frm" data-a="frame" aria-label="Đổi khung"><img alt=""><b>${mico('check')}</b></button></div>
     </div>
     <div class="flashfx"></div>
   </div>`;
@@ -118,6 +118,7 @@ function render() {
     const was = camx.classList.contains('whole');
     camx.classList.toggle('whole', whole); // ẩn bộ lọc, nhường chỗ cho cả khung
     board.draw(t, idx, whole);
+    drawCurrentFrame();
     if (whole) live.pause(); else syncBeauty();
     if (was && !whole && !picking()) lineIn(tools.querySelectorAll('.cx-adj'), 'x', 0);
   };
@@ -161,22 +162,14 @@ function render() {
   vf.addEventListener('contextmenu', (e) => e.preventDefault());
 
   // ----- chọn lại khung ngay trên màn chụp (Figma 668:6663, 682:1751) -----
-  let tab = 0;
-  const panel = app.querySelector('.cx-pickf'), tabs = panel.querySelector('.cx-ftabs');
-  const picking = () => camx.classList.contains('pickf');
-  tabs.innerHTML = TABS.map((k) => `<button data-n="${k}">${k === 'newyear' ? 'New Year' : k ? `${k} ảnh` : 'Tất cả'}</button>`).join('');
-  [...tabs.children].forEach((b, i) => { b.onclick = () => { tab = TABS[i]; drawFrames(); }; });
-  const drawRow = frameRow(panel, { pick: useFrame });
-  const drawFrames = () => {
-    [...tabs.children].forEach((b, i) => b.classList.toggle('on', TABS[i] === tab));
-    drawRow(tab === 'newyear' ? { cat: tab } : { n: tab });
-  };
-  // hình khung đang dùng ở bên phải nút chụp, ô ảnh màu đen
+  const panel = app.querySelector('.cx-pickf'), picking = () => camx.classList.contains('pickf');
+  const frames = framePicker(panel, useFrame);
+  // hình khung đang dùng ở bên phải nút chụp: ảnh đã chụp nằm trong ô, ô đang chụp màu vàng, ô còn trống màu đen
   const drawCurrentFrame = () => {
     const im = q('frame').querySelector('img'), now = t;
     const set = () => {
       if (now !== t || !open()) return;
-      im.src = mini(now.id, 240, { slots: [], empty: '#000' });
+      im.src = mini(now.id, 240, { empty: '#000', mark: whole ? -1 : idx });
       im.style.cssText = now.w > now.h ? 'width:60px' : 'height:60px';
     };
     if (now.loadSmall) now.loadSmall().then(set, set); else set();
@@ -185,16 +178,16 @@ function render() {
     S.tpl = id;
     t = tplNow();
     const n = t.slots.length;
-    drawCurrentFrame();
-    if (tab === 'newyear') { if (t.cat !== 'newyear') tab = 0; } else if (tab && tab !== n) tab = TABS.includes(n) ? n : 0;
     const e = firstEmpty(); // ảnh đã chụp giữ nguyên theo thứ tự ô
     aim(e >= 0 ? e : Math.min(idx, n - 1));
     if (e < 0) { whole = true; camTarget(-1); }
-    drawFrames(); drawBoard();
+    frames.follow(); drawBoard();
   }
   q('frame').onclick = () => {
     camx.classList.toggle('pickf');
-    if (picking()) { tab = 0; drawFrames(); popIn(panel.querySelectorAll('.cx-ftabs, .xp-fr'), 0); } else { drawAdjust(); popIn(tools.querySelectorAll('.cx-slider'), 0); lineIn(tools.querySelectorAll('.cx-adj'), 'x', 0); }
+    q('frame').setAttribute('aria-label', picking() ? 'Xong' : 'Đổi khung');
+    if (picking()) popIn([q('frame').lastElementChild], 0);
+    if (picking()) { frames.open(); popIn(panel.querySelectorAll('.cx-ftabs, .xp-fr'), 0); } else { drawAdjust(); popIn(tools.querySelectorAll('.cx-slider'), 0); lineIn(tools.querySelectorAll('.cx-adj'), 'x', 0); }
   };
 
   // ----- camera -----
@@ -323,7 +316,9 @@ function render() {
     blink.classList.remove('on'); void blink.offsetWidth; blink.classList.add('on');
     const next = firstEmpty(idx + 1);
     if (next >= 0) aim(next); else { whole = true; camTarget(-1); }
-    if (picking()) drawFrames();
+    if (picking()) frames.draw();
+    drawCurrentFrame();
+    board.fill(); // vẽ sẵn ảnh vừa chụp vào ô, lúc trượt máy chỉ còn việc trượt
     later = setTimeout(drawBoard, 280);
     return next >= 0;
   }
@@ -383,7 +378,7 @@ function render() {
     recorder.stop();
     video.srcObject = null;
   };
-  buildCards(); drawAdjust(); drawTimer(); drawBoard(); drawCurrentFrame(); mirror();
+  buildCards(); drawAdjust(); drawTimer(); drawBoard(); mirror();
   watch.observe(main);
   connect();
   const first = t.slots[0];

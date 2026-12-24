@@ -1,7 +1,7 @@
-// Hàng khung + nút tải khung lên, dùng ở màn chụp và trang Xuất.
-import { S, nSlots } from './state.js';
-import { TEMPLATES, resolveTemplate } from './templates.js';
-import { addFrame, removeFrame } from './custom.js';
+// Bảng chọn khung: tab theo số ảnh, hàng khung, nút tải khung lên, dùng ở màn chụp và trang Xuất.
+import { S, nSlots, tplNow } from './state.js';
+import { TEMPLATES } from './templates.js';
+import { addFrame } from './custom.js';
 import { mini } from './previews.js';
 import { hideBusy, mico, showBusy, toast } from './ui.js';
 import { esc } from './util.js';
@@ -34,10 +34,10 @@ const labelOf = (t) => (t.cat === 'basic' ? `Khung trắng ${t.slots.length} ả
 
 /**
  * @param {HTMLElement} root
- * @param {{pick: (id: string) => void, only?: boolean}} o only: chỉ nhận khung tải lên có đúng số ảnh đang lọc
+ * @param {(id: string) => void} pick
  * @returns {(filter: {n?: number, cat?: string}) => void} vẽ hàng khung. n: số ảnh (0 = mọi khung), cat: nhóm khung
  */
-export function frameRow(root, { pick, only = false }) {
+function frameRow(root, pick) {
   root.insertAdjacentHTML('beforeend', `<div class="xp-frames"></div>${FRAME_FILE}`);
   const row = root.querySelector('.xp-frames');
   let shown = '', items = [], count = 0, run = 0;
@@ -47,10 +47,7 @@ export function frameRow(root, { pick, only = false }) {
       + `<button class="xp-fr up" data-up aria-label="Tải khung lên">${mico('inbox')}</button>`;
     items = list.map((t, i) => ({ id: t.id, el: row.children[i], img: row.children[i].firstElementChild }));
     items.forEach(({ id, el }) => { el.onclick = () => { if (id !== S.tpl) pick(id); }; });
-    frameUpload(row.lastElementChild, root.querySelector('input'), () => count || nSlots(), async (id) => {
-      const k = resolveTemplate(id).slots.length;
-      if (only && k !== count) { await removeFrame(id).catch(() => {}); toast(`Khung này có ${k} ảnh, cần khung ${count} ảnh`); } else pick(id);
-    });
+    frameUpload(row.lastElementChild, root.querySelector('input'), () => count || nSlots(), pick);
   }
   function mark() {
     items.forEach(({ id, el }) => { el.classList.toggle('on', id === S.tpl); el.setAttribute('aria-pressed', id === S.tpl); });
@@ -76,5 +73,28 @@ export function frameRow(root, { pick, only = false }) {
     if (ids !== shown) { shown = ids; build(list); }
     mark();
     paint();
+  };
+}
+
+const TABS = [0, 'newyear', 1, 2, 4, 6]; // 0: tất cả, số: khung có bấy nhiêu ảnh
+/** Bảng chọn khung đầy đủ, dùng chung cho màn chụp và trang Xuất. */
+export function framePicker(root, pick) {
+  root.insertAdjacentHTML('beforeend', `<div class="cx-ftabs">${TABS.map((k) => `<button data-n="${k}">${k === 'newyear' ? 'New Year' : k ? `${k} ảnh` : 'Tất cả'}</button>`).join('')}</div>`);
+  const tabs = [...root.querySelector('.cx-ftabs').children], drawRow = frameRow(root, pick);
+  let tab = 0;
+  const draw = () => {
+    tabs.forEach((b, i) => b.classList.toggle('on', TABS[i] === tab));
+    drawRow(tab === 'newyear' ? { cat: tab } : { n: tab });
+  };
+  tabs.forEach((b, i) => { b.onclick = () => { tab = TABS[i]; draw(); }; });
+  return {
+    draw,
+    open() { tab = 0; draw(); },
+    // vừa đổi khung: khung mới không thuộc tab đang mở (khung tải lên) thì chuyển sang tab có nó
+    follow() {
+      const t = tplNow(), n = t.slots.length;
+      if (tab === 'newyear') { if (t.cat !== 'newyear') tab = 0; } else if (tab && tab !== n) tab = TABS.includes(n) ? n : 0;
+      draw();
+    },
   };
 }

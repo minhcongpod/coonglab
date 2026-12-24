@@ -9,15 +9,15 @@ const MAX = 120; // đủ cho mọi khung ở vài cỡ, mỗi ảnh chỉ ~5KB
 const made = new Map(); // mọi thứ ảnh hưởng tới hình -> data URL
 const words = (list) => (list && list.length ? JSON.stringify(list) : '');
 
-/** @param {{texts?: Object[], empty?: string, slots?: Object[]}} o */
-export function mini(id, px, { texts = [], empty = '#8e8e8e', slots = S.slots } = {}) {
+/** @param {{texts?: Object[], empty?: string, mark?: number}} o mark: ô đang chụp, tô vàng */
+export function mini(id, px, { texts = [], empty = '#8e8e8e', mark = -1 } = {}) {
   const t = resolveTemplate(id);
-  const own = t.slots.map((_, i) => { const s = slots[i]; return s && s.photo ? s.photo.id + words(s.texts) : '-'; });
-  const key = [id, px, empty, t.art ? t.art() : '', own, words(texts)].join('|');
+  const own = t.slots.map((_, i) => { const s = S.slots[i]; return s && s.photo ? s.photo.id + words(s.texts) : '-'; });
+  const key = [id, px, empty, mark, t.art ? t.art() : '', own, words(texts)].join('|');
   let url = made.get(key);
   if (!url) {
     const k = px / Math.max(t.w, t.h), c = newCanvas(Math.round(t.w * k), Math.round(t.h * k));
-    renderComposite(c.getContext('2d'), { tpl: id, slots, texts }, { scale: k, quality: 'thumb', empty });
+    renderComposite(c.getContext('2d'), { tpl: id, slots: S.slots, texts }, { scale: k, quality: 'thumb', empty, mark });
     url = c.toDataURL('image/jpeg', 0.85);
     freeCanvas(c);
     if (made.size >= MAX) made.delete(made.keys().next().value); // bỏ cái cũ nhất
@@ -25,7 +25,7 @@ export function mini(id, px, { texts = [], empty = '#8e8e8e', slots = S.slots } 
   }
   return url;
 }
-export const sheetMini = () => mini(S.tpl, 120, { texts: S.texts });
+export const sheetMini = () => mini(S.tpl, 120, { texts: S.texts, empty: '#000' });
 
 // Ảnh ghép hiện tại, dùng cho 2 giây cuối của clip
 export async function sheetCanvas() {

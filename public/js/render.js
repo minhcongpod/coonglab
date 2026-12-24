@@ -1,6 +1,6 @@
 // Vẽ thành phẩm (khung + ảnh + chữ) lên canvas. Dùng chung cho xem trước và xuất file.
 import { resolveTemplate } from './templates.js';
-import { freeCanvas, loadImage, newCanvas, toBlob } from './util.js';
+import { freeCanvas, newCanvas, toBlob } from './util.js';
 
 // Font chữ ghép lên ảnh: đều có đủ dấu tiếng Việt. lh: độ cao dòng
 export const FONTS = {
@@ -15,11 +15,6 @@ export const FONTS = {
 /** @returns {import('./state.js').Slot} */
 export const newSlot = (photo = null) => ({ photo, x: 0, y: 0, scale: 1 });
 
-// Ảnh mẫu trong khung (cùng ảnh với thiết kế Figma). Chưa tải xong thì vẽ nền xám.
-let sample = null, sampleJob = null;
-export function loadSample() {
-  return sampleJob || (sampleJob = loadImage('/img/mau.jpg').then((im) => { sample = im; }, () => {}));
-}
 const limit = (v, m) => Math.max(-m, Math.min(m, v));
 // Mức phóng và độ lệch (đã giới hạn) để ảnh luôn phủ kín ô
 function slotGeom(r, s, img) {
@@ -99,19 +94,18 @@ const box = (ctx, r, color) => { ctx.fillStyle = color; ctx.fillRect(r.x, r.y, r
  * @param {number} [opt.scale] tỉ lệ so với cỡ in
  * @param {'full'|'preview'|'thumb'} [opt.quality] lấy bản ảnh nào
  * @param {string} [opt.empty] màu ô chưa có ảnh
- * @param {boolean} [opt.sample] ô chưa có ảnh thì lồng ảnh mẫu
+ * @param {number} [opt.mark] ô đang chụp, tô vàng
  */
-export function renderComposite(ctx, st, { scale = 1, quality = 'preview', empty = '#d8d3c8', sample: withSample = false } = {}) {
+export function renderComposite(ctx, st, { scale = 1, quality = 'preview', empty = '#000', mark = -1 } = {}) {
   const tpl = resolveTemplate(st.tpl);
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   ctx.clearRect(0, 0, tpl.w, tpl.h);
   tpl.bg(ctx, tpl.w, tpl.h);
   tpl.slots.forEach((r, i) => {
     const s = st.slots[i];
-    if (s && s.photo) drawImageInSlot(ctx, r, s, s.photo[quality]);
-    else if (!withSample) box(ctx, r, empty);
-    else if (sample) drawImageInSlot(ctx, r, newSlot(), sample);
-    else box(ctx, r, '#2c2c2c');
+    if (i === mark) box(ctx, r, '#ffcc00');
+    else if (s && s.photo) drawImageInSlot(ctx, r, s, s.photo[quality]);
+    else box(ctx, r, empty);
   });
   tpl.fg(ctx, tpl.w, tpl.h);
   st.texts.forEach((t) => drawText(ctx, t, tpl));

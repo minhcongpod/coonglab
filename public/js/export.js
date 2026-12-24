@@ -1,12 +1,12 @@
 // Trang Xuất (Figma 662:1520, 682:1481): xem to một thứ, dải chọn gồm ảnh ghép, clip hậu trường, từng ảnh lẻ;
 // bên dưới là đổi khung, chữ, bộ lọc và lưu.
-import { S, camTarget, dropSet, firstEmpty, hasPhotos, tplNow } from './state.js';
+import { S, camTarget, dropSet, ensureSlots, firstEmpty, hasPhotos, tplNow } from './state.js';
 import { definePage, go } from './nav.js';
 import { allTexts, drawText, ensureFonts, exportBlob, renderComposite } from './render.js';
 import { askText, boxOf, place, shrink, wordLayer } from './words.js';
 import { TEXT_PANEL, textPanel } from './export-text.js';
 import { filterPanel, filterSession } from './filter.js';
-import { frameRow } from './frame-row.js';
+import { framePicker } from './frame-row.js';
 import { photoThumb } from './photo.js';
 import { sheetCanvas, sheetMini } from './previews.js';
 import { canEncode, collectClips, playPreview } from './clip.js';
@@ -17,6 +17,9 @@ import { lineIn, popIn } from './fx.js';
 import { track } from './firebase.js';
 import { BACK, LOGO, app, hideBusy, mico, sayBusy, sheet, showBusy, toast } from './ui.js';
 import { clamp, freeCanvas, newCanvas, onFrame } from './util.js';
+import { pinchZoom } from './zoom.js';
+
+const SHARP = 2400; // px, cạnh dài nhất của hình xem trước khi phóng to
 
 let cleanup = null; // dọn trang đang mở
 function leave() {
@@ -59,11 +62,10 @@ function render() {
   if (!hasPhotos()) { go('home'); return; }
   clipStale(); // khung hoặc ảnh có thể đã đổi từ lần mở trước
   let t = tplNow();
-  const n = t.slots.length;
-  const slots = S.slots.slice(0, n);
+  const slots = S.slots.slice(); // cả những ảnh mà khung đang chọn không đủ ô để xếp
   const clips = collectClips(slots);
   const clipSlot = Math.max(0, slots.findIndex((s) => s && s.clip && s.clip === clips[0]));
-  const clipRatio = clips[0] && clips[0].w ? clips[0].w / clips[0].h : t.slots[clipSlot].w / t.slots[clipSlot].h;
+  const clipRatio = clips[0] && clips[0].w ? clips[0].w / clips[0].h : t.slots[0].w / t.slots[0].h;
   const items = listItems(slots, clips), hasClip = items.some((it) => it.kind === 'clip');
   let cur = items[0]; // thứ đang xem
   let mode = ''; // '' (xem) | 'frame' (đổi khung) | 'text' (chữ) | 'filter' (bộ lọc)
@@ -113,18 +115,34 @@ function render() {
     ctx.setTransform(k, 0, 0, k, 0, 0);
     texts().forEach((x) => drawText(ctx, x, a));
   };
-  const drawBase = () => {
+  const drawBase = (quality = 'preview') => {
     const cv = view.firstElementChild, ctx = base.getContext('2d');
     if (base.width !== cv.width || base.height !== cv.height) { base.width = cv.width; base.height = cv.height; } // cùng cỡ thì khỏi cấp lại bộ nhớ
-    if (cur.kind === 'sheet') renderComposite(ctx, { ...S, texts: [] }, { scale: cv.width / t.w });
-    else { ctx.imageSmoothingQuality = 'high'; ctx.drawImage(slots[cur.i].photo.preview, 0, 0, base.width, base.height); }
+    if (cur.kind === 'sheet') renderComposite(ctx, { ...S, texts: [] }, { scale: cv.width / t.w, quality });
+    else { ctx.imageSmoothingQuality = 'high'; ctx.drawImage(slots[cur.i].photo[quality], 0, 0, base.width, base.height); }
     paint();
   };
   let words = null; // lớp chạm của chữ
+  // Phóng to để xem: ảnh ghép và ảnh lẻ; clip và lúc sửa chữ thì không
+  const zoom = pinchZoom(view, {
+    els: () => [...view.children],
+    box() { const c = view.firstElementChild; return { x: c.offsetLeft, y: c.offsetTop, w: c.offsetWidth, h: c.offsetHeight }; },
+    on: () => cur.kind !== 'clip' && mode !== 'text',
+    // thả tay thì vẽ lại cho nét; đang chỉnh bộ lọc thì thôi để thanh trượt vẫn mượt
+    done(k) {
+      const cv = view.firstElementChild, a = area();
+      if (mode || cur.kind === 'clip' || k === 1) return;
+      const w = Math.round(Math.min(cv.offsetWidth * canvasDpr() * k, a.w, SHARP * Math.min(1, a.w / a.h)));
+      if (w <= cv.width * 1.1) return;
+      cv.width = w; cv.height = Math.round(w * a.h / a.w);
+      drawBase('full');
+    },
+  });
   let fitted = ''; // cỡ chỗ xem của lần đo gần nhất
   const fit = () => {
     const cv = view.firstElementChild;
     fitted = `${main.clientWidth}x${main.clientHeight}`;
+    zoom.reset();
     // xoay ngang: dải chọn nằm dọc bên cạnh hình
     const side = getComputedStyle(main).flexDirection === 'row';
     const W = main.clientWidth - 32 - (side ? 52 + 16 : 0), H = main.clientHeight - 32 - (side ? 0 : 24 + 52);
@@ -151,6 +169,7 @@ function render() {
   };
   const select = (it) => {
     cur = it;
+    zoom.reset();
     clearView();
     view.innerHTML = `<canvas class="k-${it.kind}"></canvas>${it.kind !== 'clip' ? '<div class="tx-layer"></div>' : ''}`;
     thumbs.forEach((b, k) => {
@@ -184,7 +203,7 @@ function render() {
     const x = (e.clientX - r.left) / r.width * t.w, y = (e.clientY - r.top) / r.height * t.h;
     const i = t.slots.findIndex((s) => x >= s.x && x <= s.x + s.w && y >= s.y && y <= s.y + s.h);
     const one = items.find((k) => k.kind === 'one' && k.i === i);
-    if (one) select(one);
+    if (one) select(one); else if (i >= 0) { camTarget(i); go('camera'); } // ô còn trống: đi chụp thêm
   }
 
   // ----- mở / đóng bảng khung, chữ, bộ lọc -----
@@ -196,11 +215,11 @@ function render() {
     if (m === 'frame' && cur.kind !== 'sheet') select(items[0]);
     ['frame', 'text', 'filter'].forEach((k) => scr.classList.toggle(`m-${k}`, m === k));
     scr.classList.add('edit');
-    if (m === 'frame') drawFrames({ n });
+    if (m === 'frame') frames.open();
     if (m === 'text') drawWordPanel(true);
     fit();
     // bảng công cụ nảy lên, ảnh phía trên đứng yên
-    if (opened) popIn(app.querySelectorAll(`.p-${m} :is(.xp-fr,.cx-slider,.xp-colors,.xp-txrow), .xp-ok`), 0);
+    if (opened) popIn(app.querySelectorAll(`.p-${m} :is(.cx-ftabs,.xp-fr,.cx-slider,.xp-colors,.xp-txrow), .xp-ok`), 0);
     if (opened && m === 'filter') lineIn(app.querySelectorAll('.p-filter .cx-adj'), 'x', 0);
   };
   const closeFilter = async (keep) => {
@@ -213,6 +232,7 @@ function render() {
   };
   // keep: nút ✓ giữ thay đổi, nút quay lại thì trả về như trước
   const closeMode = async (keep) => {
+    const changed = keep && undo.tpl !== S.tpl;
     if (filter) {
       await closeFilter(keep);
       if (!view.isConnected) return;
@@ -230,26 +250,26 @@ function render() {
     thumbs.forEach((b, k) => { if (items[k].kind !== 'clip') b.querySelector('img').src = thumbOf(items[k]); });
     fit();
     popIn(app.querySelectorAll('.xp-it, .xp-act > *, .xp-new'), 0);
+    const left = t.slots.filter((_, i) => !(S.slots[i] && S.slots[i].photo)).length;
+    if (changed && left) toast(`Còn ${left} ô trống, chạm vào ô để chụp thêm`);
   };
 
-  // ----- khung: các khung cùng số ảnh, thêm nút tải khung lên -----
+  // ----- khung: mọi khung. Ít ô hơn thì ảnh dư vẫn còn ở dải chọn, nhiều ô hơn thì ô thiếu để trống -----
   // khung có hình: tải bản đủ cỡ rồi vẽ lại cho nét
   const sharpen = () => {
     const x = t;
     if (!x.load || x.art() === 2) return; // hình đang xem đã dùng bản đủ cỡ
-    x.load().then(() => { if (view.isConnected && t === x && cur.kind === 'sheet') fit(); }).catch(() => {});
+    x.load().then(() => { if (view.isConnected && t === x && cur.kind === 'sheet') drawBase(); }).catch(() => {});
   };
-  const drawFrames = frameRow(app.querySelector('.p-frame'), {
-    only: true,
-    pick(id) {
-      S.tpl = id;
-      t = tplNow();
-      S.texts.forEach((x) => { if (!x.moved) place(x, t); });
-      drawFrames({ n });
-      fit();
-      sharpen();
-      track('export_frame', { id: t.mine ? 'mine' : id });
-    },
+  const frames = framePicker(app.querySelector('.p-frame'), (id) => {
+    S.tpl = id;
+    t = tplNow();
+    ensureSlots();
+    S.texts.forEach((x) => { if (!x.moved) place(x, t); });
+    frames.follow();
+    fit();
+    sharpen();
+    track('export_frame', { id: t.mine ? 'mine' : id });
   });
 
   // ----- chữ -----
@@ -309,7 +329,7 @@ function render() {
   // quay lại màn chụp để chụp lại (đang mở bảng thì bỏ thay đổi, đóng bảng)
   q('back').onclick = () => {
     if (mode) { closeMode(false); return; }
-    camTarget(cur.kind === 'one' ? cur.i : firstEmpty());
+    camTarget(cur.kind === 'one' && cur.i < t.slots.length ? cur.i : firstEmpty());
     go('camera');
   };
   // chọn khung và chụp bộ mới
@@ -355,7 +375,7 @@ function render() {
   select(cur);
   sharpen();
   const all = allTexts({ texts: S.texts, slots });
-  if (all.length) ensureFonts(all).then(() => { if (view.isConnected && cur.kind !== 'clip') fit(); });
+  if (all.length) ensureFonts(all).then(() => { if (view.isConnected && cur.kind !== 'clip') { drawBase(); words.draw(); } });
   if (hasClip) setTimeout(() => { if (view.isConnected) clipFor(clips); }, 600);
 }
 
