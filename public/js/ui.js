@@ -38,6 +38,23 @@ export function hideBusy() {
   document.getElementById('busy')?.remove();
 }
 
+// ----- popup báo xong ở giữa màn hình: tự tắt sau 1,8 giây, chạm vào đâu cũng tắt -----
+export function donePop(msg) {
+  document.getElementById('done')?.remove();
+  const d = document.createElement('div');
+  d.className = 'scrim mid';
+  d.id = 'done';
+  d.innerHTML = `<div class="sheet done" role="status"><i>${mico('check', 32)}</i><b>${msg}</b></div>`;
+  app.appendChild(d);
+  const close = () => {
+    if (!d.isConnected) return;
+    d.classList.add('out');
+    setTimeout(() => d.remove(), 200);
+  };
+  d.onclick = close;
+  setTimeout(close, 1800);
+}
+
 // ----- bảng hỏi: trả về data-v của nút được bấm, chạm ra ngoài thì trả về '' -----
 // mid: hiện thành popup giữa màn hình thay vì trượt lên từ dưới
 export function sheet(html, mid = false) {

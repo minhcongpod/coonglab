@@ -18,7 +18,7 @@ import { copyLink } from './shared.js';
 import { canvasDpr, isWide } from './fit.js';
 import { lineIn, popIn } from './fx.js';
 import { track } from './firebase.js';
-import { BACK, LOGO, app, hideBusy, mico, sayBusy, sheet, showBusy, toast } from './ui.js';
+import { BACK, LOGO, app, donePop, hideBusy, mico, sayBusy, sheet, showBusy, toast } from './ui.js';
 import { freeCanvas, newCanvas, onFrame, sleep } from './util.js';
 import { pinchZoom } from './zoom.js';
 
@@ -390,7 +390,9 @@ function render() {
   q('save').onclick = async () => {
     const it = cur, clip = it.kind === 'clip';
     try {
-      if (await saveFile(await (clip ? clipFile() : photoFile(it)))) track(clip ? 'export_clip_save' : 'export_save', { tpl: t.id, kind: it.kind });
+      if (!await saveFile(await (clip ? clipFile() : photoFile(it)))) return;
+      donePop(clip ? 'Đã lưu clip' : 'Đã lưu ảnh');
+      track(clip ? 'export_clip_save' : 'export_save', { tpl: t.id, kind: it.kind });
     } catch (e) { console.warn('[lưu]', e); toast(clip ? 'Tạo clip lỗi, thử lại nhé' : 'Xuất ảnh lỗi, thử lại nhé'); }
   };
 

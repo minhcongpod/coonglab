@@ -3,7 +3,7 @@ import { definePage, go } from './nav.js';
 import { idFromPath, linkOf, openShare, shareFile } from './share.js';
 import { saveFile } from './save.js';
 import { track } from './firebase.js';
-import { LOGO, app, mico, toast } from './ui.js';
+import { LOGO, app, donePop, mico, toast } from './ui.js';
 
 const LABEL = { sheet: 'Ảnh ghép', clip: 'Clip hậu trường', one: 'Ảnh' };
 export async function copyLink(id) {
@@ -62,7 +62,12 @@ async function render() {
   q('link').onclick = () => copyLink(id);
   q('new').onclick = () => go('home');
   q('save').onclick = async () => {
-    try { if (await saveFile(cur.file)) track('share_save', { kind: cur.k }); } catch (e) { toast('Lưu lỗi, thử lại nhé'); }
+    const { k, file } = cur;
+    try {
+      if (!await saveFile(file)) return;
+      donePop(k === 'clip' ? 'Đã lưu clip' : 'Đã lưu ảnh');
+      track('share_save', { kind: k });
+    } catch (e) { toast('Lưu lỗi, thử lại nhé'); }
   };
   show();
   // tải cả bộ về máy khách: bấm Lưu trên iPhone phải có sẵn file mới mở được bảng chia sẻ

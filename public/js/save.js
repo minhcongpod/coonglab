@@ -1,7 +1,7 @@
 // Tạo file và lưu vào máy: ảnh ghép, từng ảnh lẻ. iPhone đi qua bảng chia sẻ (Lưu hình ảnh, gửi đi, in).
 import { isIOS } from './fit.js';
 import { drawText, ensureFonts } from './render.js';
-import { sheet, toast } from './ui.js';
+import { sheet } from './ui.js';
 import { freeCanvas, newCanvas, toBlob } from './util.js';
 
 const canShareFile = (f) => !!(navigator.canShare && navigator.canShare({ files: [f] }));
@@ -28,7 +28,6 @@ export async function saveFile(file) {
   document.body.appendChild(a);
   a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
-  toast('Đã lưu');
   return true;
 }
 
