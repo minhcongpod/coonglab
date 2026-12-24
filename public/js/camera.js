@@ -13,7 +13,7 @@ import { grab } from './view.js';
 import { makePhoto } from './photo.js';
 import { mini } from './previews.js';
 import { pickPhoto } from './shoot.js';
-import { lineIn, popIn } from './fx.js';
+import { lineIn, popIn, riseIn } from './fx.js';
 import { isIOS, STANDALONE } from './fit.js';
 import { BACK, app, mico, sheet, toast } from './ui.js';
 import { freeCanvas, sleep, toBlob } from './util.js';
@@ -189,8 +189,9 @@ function render() {
   q('frame').onclick = () => {
     camx.classList.toggle('pickf');
     q('frame').setAttribute('aria-label', picking() ? 'Xong' : 'Đổi khung');
-    if (picking()) popIn([q('frame').lastElementChild], 0);
-    if (picking()) { frames.open(); popIn(panel.querySelectorAll('.cx-ftabs, .xp-fr'), 0); } else { drawAdjust(); popIn(tools.querySelectorAll('.cx-slider'), 0); lineIn(tools.querySelectorAll('.cx-adj'), 'x', 0); }
+    if (picking()) frames.open(); else drawAdjust();
+    board.refit(); // bảng đã đủ chiều cao mới tính lại chỗ cho khung
+    if (picking()) { popIn(panel.querySelectorAll('.cx-ftabs'), 0); riseIn(panel.querySelectorAll('.xp-fr')); } else { popIn(tools.querySelectorAll('.cx-slider'), 0); lineIn(tools.querySelectorAll('.cx-adj'), 'x', 0); }
   };
 
   // ----- camera -----

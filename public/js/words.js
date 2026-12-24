@@ -12,15 +12,11 @@ export function shrink(t, tpl) {
   const w = boxOf(t, tpl).w;
   if (w > tpl.w * 0.92) t.size *= (tpl.w * 0.92) / w;
 }
-// Chỗ đặt chữ ban đầu: khoảng trống dưới các ảnh, không có thì giữa khung
-export function place(t, tpl) {
-  const low = Math.max(...tpl.slots.map((s) => s.y + s.h)), room = tpl.h - low;
+// Chỗ đặt chữ ban đầu: ngay giữa ảnh, để khách thấy mà kéo đi chỗ khác. i: chữ thứ mấy, chữ sau nằm dưới chữ trước
+export function place(t, tpl, i = 0) {
   t.x = 0.5;
+  t.y = Math.min(0.5 + i * 0.1, 0.9);
   t.size = 0.1;
-  if (room > tpl.h * 0.07) {
-    t.y = (low + room / 2) / tpl.h;
-    t.size = Math.min(t.size, (room * 0.85) / ((FONTS[t.font] || FONTS.sans).lh * tpl.w * String(t.text).split('\n').length));
-  } else t.y = tpl.photo ? 0.85 : 0.5; // ảnh lẻ: gần mép dưới
   shrink(t, tpl);
 }
 

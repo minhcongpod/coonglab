@@ -2,6 +2,7 @@
 // các khối bên dưới nảy lên lần lượt, mỗi khối cách nhau 45ms. Bấm nút thì nút lún xuống, thả ra thì nảy.
 const OFF = matchMedia('(prefers-reduced-motion: reduce)').matches || !Element.prototype.animate;
 const SPRING = 'cubic-bezier(.34,1.4,.64,1)';
+const SMOOTH = 'cubic-bezier(.22,1,.36,1)';
 
 const pop = (el, delay, from = '0 16px') => el.animate(
   [{ opacity: 0, translate: from, scale: 0.97 }, { opacity: 1, translate: '0 0', scale: 1 }],
@@ -29,6 +30,20 @@ export function lineIn(list, dir, first = 60, at = 0) {
     const a = pop(el, first + Math.min(k, 12) * STEP, FROM[dir]);
     if (at) a.currentTime = at;
   });
+}
+
+// Thẻ nhô lên từ từ khỏi mép dưới của hàng, lần lượt từ trái qua phải (hàng khung)
+export function riseIn(list, first = 60) {
+  if (OFF) return;
+  [...list].filter(shown).forEach((el, k) => el.animate(
+    [{ opacity: 0, translate: '0 100%' }, { opacity: 1, offset: 0.5 }, { opacity: 1, translate: '0 0' }],
+    { duration: 640, delay: first + Math.min(k, 12) * 50, easing: SMOOTH, fill: 'backwards' },
+  ));
+}
+// Phần nền dưới (lớp ::after của el) vừa đổi chỗ dy px: trượt từ chỗ cũ sang chỗ mới, cùng nhịp với .cx-board.fit
+export function slideEdge(el, dy) {
+  if (OFF || !dy) return;
+  el.animate([{ translate: `0 ${dy}px` }, { translate: '0 0' }], { duration: 560, easing: SMOOTH, pseudoElement: '::after' });
 }
 
 // ----- vào trang -----

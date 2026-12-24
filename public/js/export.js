@@ -13,10 +13,10 @@ import { canEncode, collectClips, playPreview } from './clip.js';
 import { clipFor, clipStale, dropClip } from './clip-job.js';
 import { photoBlob, saveFile } from './save.js';
 import { canvasDpr } from './fit.js';
-import { lineIn, popIn } from './fx.js';
+import { lineIn, popIn, riseIn } from './fx.js';
 import { track } from './firebase.js';
 import { BACK, LOGO, app, hideBusy, mico, sayBusy, sheet, showBusy, toast } from './ui.js';
-import { clamp, freeCanvas, newCanvas, onFrame } from './util.js';
+import { freeCanvas, newCanvas, onFrame } from './util.js';
 import { pinchZoom } from './zoom.js';
 
 const SHARP = 2400; // px, cạnh dài nhất của hình xem trước khi phóng to
@@ -219,7 +219,8 @@ function render() {
     if (m === 'text') drawWordPanel(true);
     fit();
     // bảng công cụ nảy lên, ảnh phía trên đứng yên
-    if (opened) popIn(app.querySelectorAll(`.p-${m} :is(.cx-ftabs,.xp-fr,.cx-slider,.xp-colors,.xp-txrow), .xp-ok`), 0);
+    if (opened) popIn(app.querySelectorAll(`.p-${m} :is(.cx-ftabs,.cx-slider,.xp-colors,.xp-txrow), .xp-ok`), 0);
+    if (opened && m === 'frame') riseIn(app.querySelectorAll('.p-frame .xp-fr'));
     if (opened && m === 'filter') lineIn(app.querySelectorAll('.p-filter .cx-adj'), 'x', 0);
   };
   const closeFilter = async (keep) => {
@@ -265,7 +266,7 @@ function render() {
     S.tpl = id;
     t = tplNow();
     ensureSlots();
-    S.texts.forEach((x) => { if (!x.moved) place(x, t); });
+    S.texts.forEach((x, i) => { if (!x.moved) place(x, t, i); });
     frames.follow();
     fit();
     sharpen();
@@ -286,7 +287,7 @@ function render() {
     if (!v) { removeText(i); return; }
     x.text = v;
     await ensureFonts([x]);
-    if (!x.moved) place(x, area());
+    if (!x.moved) place(x, area(), i);
     shrink(x, area());
     words.draw(); paint(); drawWordPanel();
   }
@@ -298,8 +299,7 @@ function render() {
     const before = snapshot(), a = area(), k = base.width / a.w;
     x.text = v;
     await ensureFonts([x]);
-    place(x, a);
-    if (texts().length) x.y = clamp(x.y - 0.08 * texts().length, 0.05, 0.95); // chữ thêm sau không đè lên chữ trước
+    place(x, a, texts().length);
     const b = boxOf(x, a);
     x.color = isLight(base, { x: b.x * k, y: b.y * k, w: b.w * k, h: b.h * k }) ? '#000000' : '#ffffff';
     texts().push(x);

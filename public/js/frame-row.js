@@ -57,22 +57,22 @@ function frameRow(root, pick) {
     if (l < row.scrollLeft || l + on.offsetWidth > row.scrollLeft + row.clientWidth) row.scrollLeft = l - 16;
   }
   // Hình khung: vẽ ngay những khung đang thấy, phần khuất vẽ dần để mở bảng không khựng
-  function paint() {
+  function paint(wait) {
     const mine = ++run;
     const from = Math.max(0, items.findIndex(({ el }) => el.offsetLeft - row.offsetLeft + el.offsetWidth > row.scrollLeft));
     const todo = [...items.slice(from), ...items.slice(0, from)];
     const some = (n) => todo.splice(0, n).forEach(({ id, img }) => { const url = mini(id, PX); if (img.src !== url) img.src = url; });
     const next = () => { if (mine !== run || !row.isConnected || !todo.length) return; some(STEP); requestAnimationFrame(next); };
     some(FIRST);
-    requestAnimationFrame(next);
+    if (wait) setTimeout(next, 700); else requestAnimationFrame(next); // vừa mở bảng: đợi thẻ nhô lên xong mới vẽ phần khuất
   }
-  return ({ n = 0, cat = '' }) => {
+  return ({ n = 0, cat = '', wait = false }) => {
     count = n;
     const list = TEMPLATES.filter((t) => (!n || t.slots.length === n) && (!cat || t.cat === cat)).sort((a, b) => !!a.mine - !!b.mine);
     const ids = list.map((t) => `${t.id}/${t.slots.length}`).join();
     if (ids !== shown) { shown = ids; build(list); }
     mark();
-    paint();
+    paint(wait);
   };
 }
 
@@ -82,14 +82,14 @@ export function framePicker(root, pick) {
   root.insertAdjacentHTML('beforeend', `<div class="cx-ftabs">${TABS.map((k) => `<button data-n="${k}">${k === 'newyear' ? 'New Year' : k ? `${k} ảnh` : 'Tất cả'}</button>`).join('')}</div>`);
   const tabs = [...root.querySelector('.cx-ftabs').children], drawRow = frameRow(root, pick);
   let tab = 0;
-  const draw = () => {
+  const draw = (wait = false) => {
     tabs.forEach((b, i) => b.classList.toggle('on', TABS[i] === tab));
-    drawRow(tab === 'newyear' ? { cat: tab } : { n: tab });
+    drawRow(tab === 'newyear' ? { cat: tab, wait } : { n: tab, wait });
   };
   tabs.forEach((b, i) => { b.onclick = () => { tab = TABS[i]; draw(); }; });
   return {
-    draw,
-    open() { tab = 0; draw(); },
+    draw: () => draw(),
+    open() { tab = 0; draw(true); },
     // vừa đổi khung: khung mới không thuộc tab đang mở (khung tải lên) thì chuyển sang tab có nó
     follow() {
       const t = tplNow(), n = t.slots.length;

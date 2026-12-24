@@ -91,7 +91,7 @@ Quy ước:
 3. **Xuất** (`export.js`, chữ ở `words.js`, bộ lọc ở `filter.js`; Figma `682:1481`): xem to một thứ, dải chọn 52px gồm ảnh ghép, clip hậu trường (nếu có) và từng ảnh lẻ.
    - Nút quay lại: về thẳng màn chụp để chụp lại (đang mở bảng khung/chữ/bộ lọc thì bỏ thay đổi, đóng bảng). Nút **Mới**: popup giữa màn hình hỏi lại, rồi về trang chủ chọn khung, chụp bộ mới. Nút **✓**: giữ thay đổi.
    - **Đổi khung**: chỉ cho ảnh ghép (chọn ảnh lẻ thì nút mờ). Chọn được mọi khung (24/12/2026), cùng bảng tab với màn chụp (`framePicker` trong `frame-row.js`). Khung ít ô hơn: ảnh xếp theo thứ tự ô, ảnh dư vẫn ở dải ảnh lẻ và clip. Khung nhiều ô hơn: ô thiếu để đen, chạm vào ô để chụp thêm.
-   - **Chữ**: chọn ảnh ghép thì chữ nằm trên ảnh ghép (`S.texts`), chọn ảnh lẻ thì chữ thuộc ảnh đó (`S.slots[i].texts`) và đi theo ảnh vào ảnh ghép. Mỗi chữ có text, font, color, x, y, size theo tỉ lệ, rot, bg. Kéo để dời, kéo góc hoặc 2 ngón để đổi cỡ và xoay, nút chữ A đầu hàng font đổi nền (không, đặc, mờ), chạm lại để sửa, × để xoá. 6 font Google có tiếng Việt (`FONTS` trong `render.js`), 9 màu.
+   - **Chữ**: chữ mới hiện ngay giữa ảnh để khách biết mà kéo (24/12/2026), chữ thêm sau nằm dưới chữ trước. chọn ảnh ghép thì chữ nằm trên ảnh ghép (`S.texts`), chọn ảnh lẻ thì chữ thuộc ảnh đó (`S.slots[i].texts`) và đi theo ảnh vào ảnh ghép. Mỗi chữ có text, font, color, x, y, size theo tỉ lệ, rot, bg. Kéo để dời, kéo góc hoặc 2 ngón để đổi cỡ và xoay, nút chữ A đầu hàng font đổi nền (không, đặc, mờ), chạm lại để sửa, × để xoá. 6 font Google có tiếng Việt (`FONTS` trong `render.js`), 9 màu.
    - **Bộ lọc**: ảnh lẻ thì chỉnh ảnh đó, ảnh ghép thì chỉnh mọi ảnh. Vẽ lại từ ảnh gốc (`photo.raw`) với `photo.params` lúc chụp nên thanh trượt bắt đầu đúng mức đang có, kéo về 0 là ra ảnh gốc. Clip hậu trường không đổi theo.
    - **Lưu**: iPhone mở bảng chia sẻ (có Lưu hình ảnh và gửi đi), máy khác tải file. iPhone đòi thao tác chạm mới cho mở bảng này, nên tạo file lâu quá thì hiện thêm nút xác nhận (`nativeShare`).
    - Chụp không bao giờ được im lặng mất ảnh: `takeShot` ghi ảnh vào ô trước mọi việc khác, làm đẹp hoặc nhận diện mặt lỗi thì lấy ảnh gốc của camera, lỗi khác thì hiện thông báo. `beauty.js` tự tải lại bộ nhận diện sau 5 lỗi liên tiếp. Canvas dùng xong trả bộ nhớ ngay (iPhone có giới hạn).
@@ -122,9 +122,10 @@ Quy ước:
 - Chụp xong: để yên 0,28 giây rồi khung trượt sang ô trống kế tiếp. Đủ ảnh: ẩn bộ lọc, thu ra cả khung (`.whole`), tạm dừng làm đẹp và ghi clip.
 - Chạm vào một ảnh để phóng lại và chụp thay ảnh đó. Chạm viền khung để xem cả khung, chạm lần nữa để quay về. Đang xem cả khung mà bấm nút chụp hoặc icon ảnh thì phóng về ô gần nhất trước, bấm lần nữa mới làm (để không thay nhầm ảnh).
 - `camTarget(-1)` = mở màn chụp ở chế độ xem cả khung.
-- Bộ lọc Mắt chỉ còn chiều to lên (0 đến 1). Nền thẻ bộ lọc đặc: `#1a1a1a`, đang chọn và Auto bật `#312701`; ở màn chụp thẻ cao 66px, trang Xuất 76px.
+- Bộ lọc Mắt chỉ còn chiều to lên (0 đến 1). Nền thẻ bộ lọc đặc: `#1a1a1a`, đang chọn và Auto bật `#312701`, thẻ đang chọn thêm viền vàng 1px; ở màn chụp thẻ cao 66px, trang Xuất 76px.
 - Khung ảnh tràn ra dưới thanh trên và bảng dưới, phủ đen 80% (`.cx-shade`). Chụp xong ô ảnh tối 20% một nhịp (`.cx-blink`), rồi khung trượt 0,8 giây sang ô kế tiếp.
 - Hình khung nhỏ bên phải nút chụp (24/12/2026): ảnh vừa chụp hiện ngay trong ô, ô đang chụp vàng, ô trống đen; bấm để mở phần đổi khung, lúc đó chỗ này thành nút ✓ vàng 44px để chốt khung.
+- Mở và đóng bảng chọn khung (24/12/2026): khung lớn co giãn mượt theo chỗ còn lại (`board.refit`), nền bảng trượt (`slideEdge`), hình khung nhỏ thu lại thành nút ✓, thẻ khung nhô lên lần lượt (`riseIn`).
 - Các dòng dưới đây về cột trái, sơ đồ và dải ô là bản cũ.
 
 

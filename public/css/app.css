@@ -48,7 +48,7 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 .busy{position:absolute;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.5);font-weight:700}
 
 /* ===== Màn chụp ảnh (Figma 621:1365 / 621:1887) ===== */
-.camx{background:#000;overflow:hidden}
+.camx{background:#000;overflow:hidden;overflow:clip} /* clip: khung tràn ra ngoài cũng không cuộn lệch màn được */
 .cx-top{display:flex;align-items:center;justify-content:space-between;padding:32px 16px 16px;flex:none}
 .mico{display:block;background:currentColor;-webkit-mask-size:contain;mask-size:contain;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-position:center;mask-position:center}
 .cx-export{height:40px;padding:0 24px;border-radius:100px;background:var(--yellow);color:#000;font:700 16px/20px var(--font)}
@@ -74,7 +74,12 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 /* ===== Màn chụp v2 (Figma 644:1900): khung ngắm bo góc giữa 2 cột nút ===== */
 /* khung ảnh tràn ra cả dưới thanh trên và bảng dưới; .cx-shade phủ đen 80% mọi chỗ ngoài vùng nhìn (Figma 724:1133) */
 .cx-main{flex:1;min-height:0;min-width:0;position:relative}
-.cx-shade{position:absolute;inset:0;box-shadow:0 0 0 2000px rgba(0,0,0,.8);pointer-events:none}
+.cx-shade{position:absolute;inset:0;pointer-events:none}
+.cx-shade::before,.cx-shade::after{content:"";position:absolute;left:0;right:0;height:1200px;background:rgba(0,0,0,.8)}
+.cx-shade::before{bottom:100%}
+.cx-shade::after{top:100%} /* trượt theo bảng dưới, xem slideEdge trong fx.js */
+.land .cx-shade{box-shadow:0 0 0 2000px rgba(0,0,0,.8)}
+.land .cx-shade::before,.land .cx-shade::after{display:none}
 .cx-top,.cx-tools,.cx-pickf,.cx-row2{position:relative;z-index:1}
 .camx .cx-vf{position:absolute;overflow:hidden;background:#1c1c1c}
 .camx .cx-row2{padding:20px 16px max(28px,var(--sab))}
@@ -130,7 +135,8 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 .cx-main.zoomed{cursor:grab}
 /* khung thật: .cx-board trượt và phóng trong .cx-main (camera-board.js) */
 .cx-board{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
-.cx-board.go{transition:.8s cubic-bezier(.6,0,.3,1);transition-property:transform,scale,translate} /* nhích từ từ, trượt đều rồi dừng êm */
+.cx-board.go{transition:.8s cubic-bezier(.6,0,.3,1);transition-property:transform,scale,translate}
+.cx-board.fit{transition-duration:.56s;transition-timing-function:cubic-bezier(.22,1,.36,1)} /* nhích từ từ, trượt đều rồi dừng êm */
 .cx-cell{position:absolute;background:#1c1c1c;overflow:hidden;display:flex;align-items:center;justify-content:center;font:700 60px/76px var(--font);color:rgba(255,255,255,.1);cursor:pointer}
 .cx-cell canvas{width:100%;height:100%;object-fit:cover;display:block}
 .cx-art{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
@@ -160,13 +166,14 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 .cx-pickf{display:none;flex:none;padding:20px 0 24px;min-width:0}
 .camx.pickf .cx-pickf{display:block}
 .camx.pickf .cx-tools{display:none}
-.cx-frm{width:60px;height:60px;padding:0;display:flex;align-items:center;justify-content:center;flex:none} /* khung đang dùng, chạm để đổi */
+.cx-frm{width:60px;height:60px;padding:0;display:grid;place-items:center;flex:none} /* khung đang dùng, chạm để đổi */
 .cx-frm img{display:block;border-radius:2px;box-shadow:0 0 0 1px rgba(255,255,255,.1)}
 .cx-frm img:not([src]){visibility:hidden}
 /* đang chọn khung: hình khung đổi thành nút ✓ để chốt */
-.cx-frm b{display:none;width:44px;height:44px;border-radius:50%;background:var(--yellow);color:#000;align-items:center;justify-content:center}
-.camx.pickf .cx-frm b{display:flex}
-.camx.pickf .cx-frm img{display:none}
+.cx-frm img,.cx-frm b{grid-area:1/1;transition:opacity .28s,transform .44s cubic-bezier(.22,1,.36,1)}
+.cx-frm b{display:flex;opacity:0;transform:scale(.3);width:44px;height:44px;border-radius:50%;background:var(--yellow);color:#000;align-items:center;justify-content:center}
+.camx.pickf .cx-frm b{opacity:1;transform:none}
+.camx.pickf .cx-frm img{opacity:0;transform:scale(.5)} /* hình khung thu nhỏ lại, nút ✓ hiện ra */
 .cx-ftabs{display:flex;gap:4px;padding:0 16px;margin-bottom:16px;overflow-x:auto;scrollbar-width:none}
 .cx-ftabs::-webkit-scrollbar{display:none}
 .cx-ftabs button{height:28px;padding:0 16px;border-radius:100px;font:700 14px/18px var(--font);color:rgba(255,255,255,.3);flex:none}
@@ -179,6 +186,7 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 /* 3 trạng thái (Figma 567:3372): chưa chỉnh; đang chọn = nền vàng sẫm; đã chỉnh = chữ vàng. Auto đang bật cũng có nền vàng */
 .cx-adj.on,.cx-adj[data-k=auto].set{background:#312701}
 .camx .cx-adjrow,.camx .cx-adj{height:66px} /* màn chụp thấp hơn trang Xuất (Figma 730:1392) */
+.cx-adj.on{box-shadow:inset 0 0 0 1px var(--yellow)} /* đang chọn: thêm viền; Auto bật thì chỉ có nền */
 .cx-adj.on,.cx-adj.set{color:var(--yellow)} /* set: đã chỉnh */
 
 /* Trang Xuất (Figma 662:1520): xem to + dải chọn */
@@ -197,7 +205,7 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 /* đang chỉnh: dải chọn và hàng nút vẫn giữ chỗ, bảng chỉnh nằm đè lên, nên ảnh đứng yên */
 .xp.edit .xp-strip,.xp.edit .xp-act{visibility:hidden}
 .xp.edit .xp-ok{display:flex}
-.xp-frames,.xp-fonts{display:flex;gap:7px;overflow-x:auto;scrollbar-width:none;padding:0 16px}
+.xp-frames,.xp-fonts{display:flex;gap:7px;overflow:auto hidden;scrollbar-width:none;padding:0 16px}
 .xp-frames::-webkit-scrollbar,.xp-fonts::-webkit-scrollbar{display:none}
 .xp-fr{position:relative;height:60px;min-width:47.3px;padding:0 7.3px;border-radius:7.3px;background:#141414;color:#fff;flex:none;display:flex;align-items:center;justify-content:center}
 .xp-fr img{display:block;border-radius:.7px}
