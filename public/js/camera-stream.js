@@ -49,7 +49,8 @@ export async function setTorch(on) {
   if (!tr || (!on && !torchOn)) return torchOn;
   const send = async (c) => { try { await tr.applyConstraints(c); return true; } catch (e) { return false; } };
   const keep = tr.getConstraints ? tr.getConstraints() : {};
-  const full = { ...keep, advanced: [{ torch: on }] }, bare = { advanced: [{ torch: on }] };
+  const set = { torch: on, ...(wideMin() < 1 ? { zoom: lens } : {}) }; // gửi kèm góc rộng, không thì máy có thể trả về 1x
+  const full = { ...keep, advanced: [set] }, bare = { advanced: [set] };
   torchOn = on;
   const a = await send(full), b = a || await send(bare);
   if (run !== torchRun) return torchOn;
@@ -59,6 +60,42 @@ export async function setTorch(on) {
     send(i ? bare : full).then((ok) => { if (ok && run === torchRun) torchOn = on; });
   }, ms));
   return torchOn;
+}
+
+// ----- góc rộng: nhỏ hơn 1 là dùng ống kính siêu rộng của máy (iPhone 11 trở lên, camera sau; một số máy Android) -----
+let lens = 1, lensBusy = false;
+const wideOf = (z) => (z && z.min < 1 && z.max >= 1 ? Math.max(0.5, z.min) : 1);
+const capsOf = (x) => { try { return (x && x.getCapabilities && x.getCapabilities()) || {}; } catch (e) { return {}; } };
+/** Thu nhỏ nhất được bao nhiêu; 1 là camera này không có góc rộng */
+export const wideMin = () => wideOf(capsOf(videoTrack()).zoom);
+/** v từ wideMin() tới 1. Gọi dồn dập thì chỉ gửi giá trị mới nhất, máy nhận lệnh khá chậm */
+export async function setLens(v) {
+  lens = Math.min(1, Math.max(v, wideMin()));
+  if (lensBusy || wideMin() === 1) return;
+  lensBusy = true;
+  try {
+    for (let sent = null; sent !== lens;) {
+      sent = lens;
+      const tr = videoTrack();
+      if (!tr) break;
+      await tr.applyConstraints({ ...(tr.getConstraints ? tr.getConstraints() : {}), advanced: [{ zoom: sent, ...(torchOn ? { torch: true } : {}) }] });
+    }
+  } catch (e) { console.warn('[camera] góc rộng', e); } finally { lensBusy = false; }
+}
+// Camera sau vừa mở không có góc rộng: tìm trong các camera sau của máy cái có (iPhone đặt tên theo ngôn ngữ máy nên xét khả năng, không xét tên)
+let wideId; // undefined: chưa tìm, null: máy không có
+async function preferWide(st) {
+  if (wideId !== undefined || wideOf(capsOf(st.getVideoTracks()[0]).zoom) < 1) return st;
+  wideId = null;
+  const cam = (await navigator.mediaDevices.enumerateDevices()).find((d) => {
+    if (d.kind !== 'videoinput') return false;
+    const c = capsOf(d);
+    return [].concat(c.facingMode || []).includes('environment') && wideOf(c.zoom) < 1;
+  });
+  if (!cam) return st;
+  wideId = cam.deviceId;
+  stopStream(st);
+  return gum({ deviceId: { exact: wideId } }).catch(() => { wideId = null; return gum({ facingMode: { exact: 'environment' } }); });
 }
 
 // ----- mở camera trước / sau -----
@@ -74,11 +111,15 @@ const isDenied = (e) => e && (e.name === 'NotAllowedError' || e.name === 'Securi
 // Trả về luồng của đúng camera cần; không có camera đó thì ném lỗi 'no-side'
 async function openSide(side) {
   let st = null;
+  if (side === 'environment' && wideId) {
+    try { return await gum({ deviceId: { exact: wideId } }); } catch (e) { if (isDenied(e)) throw e; wideId = null; }
+  }
   try { st = await gum({ facingMode: { exact: side } }); } catch (e) {
     if (isDenied(e)) throw e;
     if (side === 'user') st = await gum({ facingMode: { ideal: 'user' } }); // máy tính: webcam không báo trước hay sau
   }
-  if (st && (side === 'user' || sideOf(st) === side)) return st;
+  if (st && side === 'user') return st;
+  if (st && sideOf(st) === side) return preferWide(st);
   stopStream(st);
   // máy không hiểu facingMode: tìm camera sau theo tên
   const cams = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput');
@@ -113,6 +154,7 @@ async function openInto(video, side) {
 async function switchTo(side) {
   const old = stream;
   torchOn = false;
+  lens = 1;
   // iPhone: mở camera mới rồi mới tắt camera cũ thì không bị hỏi quyền lại. Máy khác thường không mở được 2 camera cùng lúc.
   if (!isIOS) { stopStream(old); stream = null; }
   try {

@@ -127,11 +127,11 @@ export function pinchZoom(area, { els, box, on, done = () => {} }) {
 /**
  * Hai ngón phóng ra thu vào để đổi một con số (zoom camera). Máy tính: chụm trên trackpad hoặc Ctrl + lăn chuột.
  * @param {HTMLElement} area
- * @param {{on: () => boolean, get: () => number, set: (v: number) => void, start?: () => void, max: number}} o từ 1 đến max
+ * @param {{on: () => boolean, get: () => number, set: (v: number) => void, start?: () => void, min?: () => number, max: number}} o từ min (thường là 1) đến max
  */
-export function pinchValue(area, { on, get, set, start = () => {}, max }) {
+export function pinchValue(area, { on, get, set, start = () => {}, min = () => 1, max }) {
   const far = (ts) => Math.hypot(ts[0].clientX - ts[1].clientX, ts[0].clientY - ts[1].clientY) || 1;
-  const put = (v) => { const n = clamp(v, 1, max); set(n < 1.04 ? 1 : n); };
+  const put = (v) => { const n = clamp(v, min(), max); set(Math.abs(n - 1) < 0.04 ? 1 : n); }; // gần 1 thì dừng ở 1
   let g = null; // { d: khoảng cách hai ngón lúc đầu, v: số lúc đầu }; còn giữ tới khi nhấc hết tay
   area.addEventListener('touchstart', (e) => {
     if (e.touches.length !== 2 || !on()) return;

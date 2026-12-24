@@ -2,7 +2,7 @@
 // (camera-board.js); dưới: thanh trượt + thẻ bộ lọc, rồi ảnh từ máy, nút chụp, đổi khung. Đủ ảnh thì thu ra cả khung, ẩn bộ lọc.
 import { S, camTarget, dropSet, ensureSlots, firstEmpty, getCamSlot, hasPhotos, putPhoto, tplNow } from './state.js';
 import { definePage, go } from './nav.js';
-import { alive, facing, opening, parkStream, setTorch, startStream, stopCamera, torchLost, torchable } from './camera-stream.js';
+import { alive, facing, opening, parkStream, setLens, setTorch, startStream, stopCamera, torchLost, torchable, wideMin } from './camera-stream.js';
 import { cameraBoard } from './camera-board.js';
 import { beautyParams, live } from './live.js';
 import { SLIDER, bindSlider, cardRow } from './adjust.js';
@@ -107,8 +107,10 @@ function render() {
   const open = () => video.isConnected; // còn đang ở màn chụp này
 
   // ----- khung ngắm -----
-  let zoom = 1; // hai ngón phóng camera; ảnh và clip lấy đúng phần đang thấy (view.js)
-  const viewSize = () => ({ W: vf.clientWidth, H: vf.clientHeight, zoom });
+  // hai ngón phóng camera; ảnh và clip lấy đúng phần đang thấy (view.js). Dưới 1 là góc rộng, do ống kính của máy làm
+  let zoom = 1;
+  const crop = () => Math.max(1, zoom);
+  const viewSize = () => ({ W: vf.clientWidth, H: vf.clientHeight, zoom: crop() });
   const flip = () => facing === 'user'; // selfie luôn lật gương để chữ trên ảnh không bị ngược
 
   // ----- khung và các ô ảnh -----
@@ -158,13 +160,17 @@ function render() {
   const syncBeauty = () => { vf.classList.toggle('bty-on', live.active()); if (whole) live.pause(); else live.sync(); };
   const applyAdjust = () => { syncBeauty(); drawAdjust(); };
   const mirror = () => {
-    const tf = `scale(${flip() ? -zoom : zoom},${zoom})`;
+    const tf = `scale(${flip() ? -crop() : crop()},${crop()})`;
     video.style.transform = tf;
     if (live.canvas) live.canvas.style.transform = tf;
   };
   pinchValue(main, {
-    max: ZOOM_MAX, on: () => !whole && !shooting && alive(), get: () => zoom,
-    set(v) { zoom = v; mirror(); },
+    min: wideMin, max: ZOOM_MAX, on: () => !whole && !shooting && alive(), get: () => zoom,
+    set(v) {
+      if (Math.min(1, v) !== Math.min(1, zoom)) setLens(Math.min(1, v));
+      zoom = v;
+      mirror();
+    },
     start() { showOrig(false); touched = performance.now(); live.rest(false); },
   });
   // giữ trên khung ngắm để xem ảnh gốc (giống iPhone)
@@ -233,6 +239,8 @@ function render() {
     return open();
   };
   const onVideo = () => {
+    if (zoom < wideMin()) zoom = 1;
+    setLens(Math.min(1, zoom));
     if (!open()) return;
     mirror();
     if (vf.classList.contains('wait')) settle();
