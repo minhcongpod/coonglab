@@ -59,7 +59,8 @@ Sắp lại ngày 23/12/2026: mỗi trang một file, phần dùng chung tách r
 | `camera-board.js` | Khung thật phóng to trên màn chụp: camera nằm trong ô đang chụp, trượt sang ô kế, thu ra cả khung; viền nút chụp |
 | `view.js` | Cắt hình đúng khung ngắm |
 | `live.js` | Làm đẹp trên khung ngắm, trạng thái Auto |
-| `beauty.js` | Bộ vẽ WebGL + MediaPipe Face Landmarker (tải từ jsDelivr, chỉ khi dùng Son hoặc Mắt). Thuật toán GPUPixel, LUT ở `public/img/beauty/` |
+| `face.js`, `face-worker.js` | Tìm khuôn mặt bằng MediaPipe (tải từ jsDelivr, chỉ khi dùng Son hoặc Mắt), chạy ở luồng riêng để không khựng nút bấm và hiệu ứng. Máy cũ không chạy được luồng riêng thì tự về luồng chính. Worker phải là kiểu cũ, không phải module |
+| `beauty.js` | Bộ vẽ WebGL. Thuật toán GPUPixel, LUT ở `public/img/beauty/` |
 | `recorder.js` | Ghi hậu trường: giữ mấy giây gần nhất, cắt gắn vào ô khi chụp |
 | `shoot.js` | Vào màn chụp, chọn ảnh từ máy |
 
@@ -178,4 +179,5 @@ Camera chỉ chạy trên https hoặc localhost.
 - **Màn chưa cấp quyền** (Figma 655:1491): nút "Cấp quyền" xin lại quyền, nếu vẫn bị chặn thì hiện 3 bước hướng dẫn. Web không tự mở được Cài đặt của máy.
 - **Clip hậu trường**: `recorder.js` dùng H264Ring (`clip.js`) nén H.264 bằng WebCodecs ngay khi chụp, mỗi khung camera (30/giây) là một khung clip, 720px cạnh ngắn; ở trang Xuất `makeClip` giải nén, cắt 2 giây cuối mỗi đoạn và nén lại ở nền (`composeFoot` làm một lần, `composeEnd` làm lại khi đổi khung/chữ/bộ lọc), `mp4.js` ghép file. Dựng lỗi thì ghép thẳng các đoạn như cũ. Máy không có WebCodecs dùng cách cũ (JPEG + MediaRecorder, tối đa 20/giây).
 - **Làm đẹp** chỉ vẽ khi camera có khung mới.
-- **Giảm nóng máy**: khung ngắm vẽ ở cạnh dài 960 (ảnh chụp vẫn 1920), nhận diện mặt 12 lần/giây (2 lần/giây khi không có ai), 60 giây không ai chạm thì vẽ 15 hình/giây và ngừng ghi clip, app ghim rời màn chụp 90 giây thì tắt hẳn camera.
+- **Giảm nóng máy** (sửa 24/12/2026): khung ngắm vẽ ở cạnh dài 960 (ảnh chụp vẫn 1920); máy chưa vẽ kịp khung trước thì bỏ khung sau (`_behind`). Tìm mặt khoảng 7 lần/giây, mặt đang di chuyển thì 11, không có ai thì 2, không dùng Son và Mắt thì không tìm. Đang bật hẹn giờ thì bấm chụp mới ghi clip; chụp tay thì ghi sẵn, 60 giây không ai chạm mới ngừng. 20 giây không ai chạm thì vẽ 15 hình/giây. App ghim rời màn chụp 90 giây thì tắt hẳn camera.
+- **Lúc chụp**: giữ lại đúng một khung hình (`grabFrame`), ảnh gốc, ảnh đã lọc và vị trí mặt đều lấy từ khung đó; tìm mặt quá 0,4 giây thì dùng vị trí gần nhất.

@@ -15,6 +15,14 @@ export function drawView(ctx, src, view, flip, w, h) {
   ctx.drawImage(src, r.x + (r.w - cw) / 2, r.y + (r.h - ch) / 2, cw, ch, 0, 0, w, h);
 }
 
+// Chép nguyên khung hình hiện tại của camera
+export function grabFrame(video) {
+  const c = document.createElement('canvas');
+  c.width = video.videoWidth; c.height = video.videoHeight;
+  c.getContext('2d', { alpha: false }).drawImage(video, 0, 0);
+  return c;
+}
+
 // Chụp đúng những gì khung ngắm đang hiện. max: giới hạn cạnh dài; out: canvas dùng lại
 export function grab(src, view, flip, max = 0, out = document.createElement('canvas')) {
   const r = seen(src, view), k = max ? Math.min(1, max / Math.max(r.w, r.h)) : 1;

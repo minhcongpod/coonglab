@@ -135,7 +135,7 @@ async def flow_edge(b):  # từ chối quyền, dừng hẹn giờ, máy không 
     check('bấm lần nữa thì dừng hẹn giờ', (await g.evaluate(STATE))['anh'] == 0 and await g.evaluate("document.querySelector('.cx-count').hidden"))
     await c.close()
     c, g = await page(b, js='delete window.VideoEncoder;')
-    await g.click('[data-tpl=ny-1-2]'); await g.click('[data-act=use]'); await g.wait_for_timeout(2500); await shoot_by_hand(g)
+    await g.click('[data-tpl=ny-1-2]'); await g.click('[data-act=use]'); await g.wait_for_timeout(2500); await shoot_by_hand(g); await g.wait_for_timeout(2200) # tắt hẹn giờ mới bắt đầu ghi sẵn clip
     for _ in range(2): await g.click('[data-a=shoot]'); await g.wait_for_timeout(2200)
     s = await g.evaluate(STATE); check('không có WebCodecs: vẫn chụp và có clip', s['anh'] == 2 and s['clip'] == 2, s)
     await g.click('[data-a=export]'); await g.wait_for_timeout(800); await g.click('.xp-it.k-clip'); await g.wait_for_timeout(1500)
@@ -148,7 +148,7 @@ async def flow_edge(b):  # từ chối quyền, dừng hẹn giờ, máy không 
 
 async def main():
     html = open(JS + '../index.html').read()
-    files = {os.path.basename(f) for f in glob.glob(JS + '*.js')} - {'main.js', 'beauty.js'}
+    files = {os.path.basename(f) for f in glob.glob(JS + '*.js')} - {'main.js', 'beauty.js', 'face-worker.js'}
     pre = set(re.findall(r'modulepreload" href="/js/([\w-]+\.js)', html))
     check('index.html tải sẵn đủ module', files == pre, files ^ pre)
     async with async_playwright() as p:

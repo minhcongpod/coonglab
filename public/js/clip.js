@@ -99,6 +99,7 @@ export class H264Ring {
       chunks: use.map((c, i) => ({ data: c.data, key: c.key, dur: Math.min(200000, i + 1 < use.length ? use[i + 1].ts - c.ts : gap) })),
     };
   }
+  clear() { this.list = []; this.lastKey = -1e9; }
   close() { if (this.enc.state !== 'closed') this.enc.close(); this.list = []; }
 }
 

@@ -39,8 +39,8 @@ export const live = {
     if (!beauty.ready && beauty.needsFace()) beauty.init().catch(() => {});
   },
   pause() { if (beauty) beauty.stop(); },
-  // Vẽ khung hiện tại ở cỡ chụp; trả về canvas hoặc null nếu không làm đẹp được
-  shoot: () => (live.active() && beauty.renderFrame(beauty.opts.captureSide) ? beauty.canvas : null),
+  // Vẽ khung hình đã giữ lại (canvas) ở cỡ chụp; trả về canvas kết quả hoặc null nếu không làm đẹp được
+  shoot: async (frame) => (live.active() && await beauty.renderShot(frame, 400) ? beauty.canvas : null),
   // Gắn vào khung ngắm mới. put(canvas): đặt canvas vào trang; trả về false nếu đã rời trang hoặc máy không chạy được
   async attach(video, put) {
     try { await loadBeautyLib(); } catch (e) { return false; }

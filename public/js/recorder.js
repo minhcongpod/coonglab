@@ -1,4 +1,4 @@
-// Ghi hậu trường trên màn chụp: liên tục giữ mấy giây khung hình gần nhất, đúng như khung ngắm (đã làm đẹp).
+// Ghi hậu trường trên màn chụp: lúc cần ghi (o.idle) thì giữ mấy giây khung hình gần nhất, đúng như khung ngắm (đã làm đẹp).
 // Bấm chụp thì cắt đoạn đó gắn vào ô ảnh. Trang Xuất dựng các đoạn thành clip (clip.js).
 import { CLIP_MS, CLIP_FPS, H264Ring, h264Config, clipSize } from './clip.js';
 import { drawView, grab } from './view.js';
@@ -10,7 +10,7 @@ import { freeCanvas, newCanvas, toBlob } from './util.js';
  * @param {() => HTMLVideoElement|HTMLCanvasElement} o.source hình đang hiện: video hoặc canvas làm đẹp
  * @param {() => {W: number, H: number}} o.view cỡ khung ngắm
  * @param {() => boolean} o.flip lật gương
- * @param {() => boolean} o.idle lâu không ai chạm: ngừng ghi
+ * @param {() => boolean} o.idle lúc này không cần ghi (gọi mỗi khung hình)
  */
 export function clipRecorder(o) {
   const { video } = o;
@@ -23,10 +23,12 @@ export function clipRecorder(o) {
     h264 = new H264Ring(cfg);
     const cv = newCanvas(w, h), ctx = cv.getContext('2d', { alpha: false });
     // mỗi khung mới của camera = một khung của clip, nên không giật
+    let paused = false;
     const tick = (now) => {
       if (stopped) { freeCanvas(cv); return; }
       video.requestVideoFrameCallback(tick);
-      if (off() || o.idle()) return;
+      if (off() || o.idle()) { paused = true; return; }
+      if (paused) { paused = false; h264.clear(); } // hình cũ trước lúc nghỉ không dính vào clip
       try {
         drawView(ctx, o.source(), o.view(), o.flip(), w, h);
         h264.add(cv, now);
@@ -39,7 +41,7 @@ export function clipRecorder(o) {
     const cv = document.createElement('canvas');
     let busy = false;
     timer = setInterval(async () => {
-      if (busy || off()) return;
+      if (busy || off() || o.idle()) return;
       busy = true;
       try {
         grab(o.source(), o.view(), o.flip(), 640, cv);

@@ -9,7 +9,7 @@ import { SLIDER, bindSlider, cardRow } from './adjust.js';
 import { clipRecorder } from './recorder.js';
 import { dropClip } from './clip-job.js';
 import { framePicker } from './frame-row.js';
-import { grab } from './view.js';
+import { grab, grabFrame } from './view.js';
 import { makePhoto } from './photo.js';
 import { mini } from './previews.js';
 import { pickPhoto } from './shoot.js';
@@ -25,7 +25,8 @@ const TIMERS = [[3, 'timer3'], [5, 'timer5'], [0, 'timerOff']]; // giây, icon; 
 // Các icon của một nút nằm chồng sẵn lên nhau, đổi trạng thái là hiện ngay và nảy nhẹ. Không dựng lại icon nên không bị chớp
 const swapIcons = (names, at) => `<span class="cx-swap">${names.map((n, i) => mico(n, 28).replace('class="mico"', `class="mico${i === at ? ' now' : ''}"`)).join('')}</span>`;
 const showIcon = (btn, at) => btn.querySelectorAll('.mico').forEach((el, i) => el.classList.toggle('now', i === at));
-const IDLE_MS = 60000; // lâu không ai chạm: giảm nhịp vẽ, ngừng ghi clip
+const REST_MS = 20000; // không ai chạm: giảm nhịp vẽ
+const IDLE_MS = 60000; // chụp tay mà lâu không ai chạm: ngừng ghi clip
 const COARSE = matchMedia('(pointer:coarse)').matches;
 
 // lựa chọn giữ lại giữa các lần mở màn chụp
@@ -324,15 +325,18 @@ function render() {
       if (await connect()) toast('Camera vừa bị ngắt, bấm chụp lại nhé');
       return false;
     }
-    const shotAt = performance.now();
-    const slot = putPhoto(idx, takePhoto()); // có ảnh là ghi vào ô ngay, trước mọi việc khác
+    // giữ lại đúng khung hình lúc bấm: ảnh gốc, ảnh đã lọc và khuôn mặt đều lấy từ đây
+    const at = idx, shotAt = performance.now(), size = viewSize(), side = flip(), frame = grabFrame(video);
     setTorch(false);
     flashFx.classList.remove('on');
-    try { recorder.take(slot, shotAt); } catch (e) { console.warn('[chụp] clip', e); }
     // khung ngắm tối lại một nhịp = đã chụp
     const blink = vf.querySelector('.cx-blink');
     blink.classList.remove('on'); void blink.offsetWidth; blink.classList.add('on');
-    const next = firstEmpty(idx + 1);
+    const slot = putPhoto(at, await takePhoto(frame, size, side)); // có ảnh là ghi vào ô ngay, trước mọi việc khác
+    freeCanvas(frame);
+    try { recorder.take(slot, shotAt); } catch (e) { console.warn('[chụp] clip', e); }
+    if (!open()) return false;
+    const next = firstEmpty(at + 1);
     if (next >= 0) aim(next); else { whole = true; camTarget(-1); }
     if (picking()) frames.draw();
     drawCurrentFrame();
@@ -341,14 +345,13 @@ function render() {
     return next >= 0;
   }
   // Làm đẹp lỗi thì vẫn lấy ảnh gốc của camera, không để mất tấm ảnh
-  function takePhoto() {
-    const size = viewSize();
+  async function takePhoto(frame, size, side) {
     let pretty = null;
-    try { const cv = live.shoot(); if (cv) pretty = grab(cv, size, flip()); } catch (e) { console.warn('[chụp] làm đẹp', e); }
-    if (!pretty) return makePhoto(grab(video, size, flip()));
-    // giữ ảnh gốc chưa lọc để sang trang Xuất còn chỉnh lại được. Lấy ngay cho cùng khoảnh khắc với ảnh đã lọc
+    try { const cv = await live.shoot(frame); if (cv) pretty = grab(cv, size, side); } catch (e) { console.warn('[chụp] làm đẹp', e); }
+    if (!pretty) return makePhoto(grab(frame, size, side));
+    // giữ ảnh gốc chưa lọc để sang trang Xuất còn chỉnh lại được
     let raw = null;
-    try { raw = grab(video, size, flip()); } catch (e) { console.warn('[chụp] ảnh gốc', e); }
+    try { raw = grab(frame, size, side); } catch (e) { console.warn('[chụp] ảnh gốc', e); }
     const photo = makePhoto(pretty);
     if (raw) Object.assign(photo, { raw: toBlob(raw).finally(() => freeCanvas(raw)), params: live.params, auto: live.auto });
     return photo;
@@ -362,15 +365,19 @@ function render() {
     source: () => (live.active() && live.canvas.width > 300 ? live.canvas : video),
     idle() {
       if (whole) return true;
-      const rest = !running && !shooting && performance.now() - touched > IDLE_MS;
-      live.rest(rest);
-      return rest;
+      const busy = running || shooting, quiet = performance.now() - touched;
+      live.rest(!busy && quiet > REST_MS);
+      // có hẹn giờ: đếm 3 hoặc 5 giây đã đủ cho đoạn clip 2 giây, bấm chụp mới ghi. Chụp tay: phải ghi sẵn
+      return timer ? !busy : !busy && quiet > IDLE_MS;
     },
   });
 
   // ----- rời màn chụp -----
   q('left').onclick = () => { if (!backToCell()) pickPhoto(idx); };
-  q('export').onclick = () => { if (hasPhotos()) go('export'); };
+  q('export').onclick = async () => {
+    if (shooting) await shooting; // tấm đang chụp dở cũng tính
+    if (open() && hasPhotos()) go('export');
+  };
   // về trang chủ: đã có ảnh thì hỏi lại vì cả bộ sẽ mất; chưa có ảnh nào thì về luôn
   let leaving = false;
   q('back').onclick = async () => {
