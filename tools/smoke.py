@@ -28,8 +28,6 @@ def check(name, ok, got=''):
     print(('đạt  ' if ok else 'HỎNG ') + name, '' if ok else got)
     if not ok: bad.append(name)
 
-def photo(path, color):
-    Image.new('RGB', (1600, 1200), color).save(path)
 def frame(path):  # khung 2 ô trong suốt, bố cục riêng
     im = Image.new('RGBA', (1200, 1800), (200, 30, 60, 255)); d = ImageDraw.Draw(im)
     for y in (100, 950): d.rectangle((150, y, 1050, y + 700), fill=(0, 0, 0, 0))
@@ -75,10 +73,21 @@ async def flow_camera(b):  # chụp tự động, chụp lại, chữ, bộ lọ
     check('bộ lọc Mắt chỉ chỉnh to lên', await g.evaluate("document.querySelector('.cx-thumb').style.left === '0%' && window.CoongBeauty.PARAMS.find((p) => p.key === 'eye').min === 0"))
     await g.mouse.click(4, 300); await g.wait_for_timeout(700)
     first = "import('/js/state.js').then(({ S }) => S.slots[0].photo.id)"
-    old = await g.evaluate("import('/js/state.js').then(({ S }) => { window.__old = S.slots[0].photo; return __old.id; })")
+    old = await g.evaluate(first)
     await g.click('[data-slot="0"]'); await g.click('[data-a=shoot]'); await g.wait_for_timeout(900)
     check('chụp lại ô 1: ảnh mới thay ảnh cũ', await g.evaluate(first) != old)
-    check('ảnh cũ đã trả bộ nhớ', await g.evaluate('__old.full.width + __old.preview.width') == 0)
+    kho = "import('/js/state.js').then(({ S }) => ({ kho: S.shots.map((s) => s.photo.id), o: S.slots.map((s) => s.photo && s.photo.id) }))"
+    k = await g.evaluate(kho); check('ảnh cũ vẫn trong kho', len(k['kho']) == 5 and old in k['kho'], k)
+    await g.wait_for_timeout(1200); check('chồng ảnh có số đếm', await g.locator('.cx-left em').inner_text() == '5')
+    await g.click('[data-a=kho]'); await g.wait_for_timeout(700); await g.click('[data-slot="1"]'); await g.click('.cx-kho button:nth-child(1)'); k = await g.evaluate(kho)
+    check('kho: đặt ảnh cũ vào ô 2', k['o'][1] == old, k)
+    await g.evaluate("import('/js/state.js').then(({ S }) => { window.__old = S.shots[0].photo; })"); await g.click('[data-a=del]'); await g.click('[data-v="1"]'); await g.wait_for_timeout(400); k = await g.evaluate(kho)
+    check('kho: xoá ảnh, ô 2 lấy lại ảnh trước', len(k['kho']) == 4 and all(k['o']) and len(set(k['o'])) == 4, k)
+    check('ảnh đã xoá trả bộ nhớ', await g.evaluate('__old.full.width + __old.preview.width') == 0)
+    await g.click('[data-a=kho]'); await g.wait_for_timeout(500)
+    for _ in range(6): await g.click('[data-slot="3"]'); await g.wait_for_timeout(300); await g.click('[data-a=shoot]'); await g.wait_for_timeout(1300)
+    k = await g.evaluate(kho); await g.click('[data-a=shoot]'); await g.wait_for_timeout(1500)
+    check('đủ 10 ảnh: bấm chụp thì mở kho, không chụp thêm', len(k['kho']) == 10 and len((await g.evaluate(kho))['kho']) == 10 and await g.evaluate("document.querySelector('.camx').classList.contains('khom')"), k)
     await g.click('[data-a=export]'); await g.wait_for_timeout(1500)
     check('trang Xuất tắt hẳn camera', await g.evaluate("__tracks.every((t) => t.readyState === 'ended')"))
     await g.click('.xp-act [data-a=text]'); await g.keyboard.type('Chào 2027'); await g.click('.tx-in button'); await g.wait_for_timeout(300)
@@ -103,21 +112,20 @@ async def flow_camera(b):  # chụp tự động, chụp lại, chữ, bộ lọ
     check('chụp bộ mới: về trang chủ, hết ảnh', s['view'] == 'home' and s['anh'] == 0, s)
     check('không có lỗi', not g.errs, g.errs); await c.close()
 
-async def flow_files(b, tmp):  # ảnh từ máy, khung tự tải lên
+async def flow_files(b, tmp):  # khung tự tải lên, ảnh màu trơn để soát vị trí
     c, g = await page(b)
-    photo(f'{tmp}/a.jpg', (220, 60, 60)); photo(f'{tmp}/b.jpg', (60, 120, 220)); frame(f'{tmp}/khung.png')
+    frame(f'{tmp}/khung.png')
     await g.click('[data-act=frames]'); await pick(g, g.click('[data-a=up]'), f'{tmp}/khung.png'); await g.wait_for_selector('.fr [data-a=use]'); s = await g.evaluate(STATE)
     check('tải khung lên, dò ra 2 ô', s['tpl'].startswith('mine-') and await g.locator('.fr-tabs .on').inner_text() == '2 ảnh', s)
+    await g.evaluate("(async () => { const { putPhoto } = await import('/js/state.js'), { makePhoto } = await import('/js/photo.js'); ['rgb(220,60,60)', 'rgb(60,120,220)'].forEach((m, i) => { const c = document.createElement('canvas'); c.width = 1600; c.height = 1200; const x = c.getContext('2d'); x.fillStyle = m; x.fillRect(0, 0, 1600, 1200); putPhoto(i, makePhoto(c)); }); })()")
     await g.click('[data-a=use]'); await g.wait_for_timeout(1500)
-    for f in 'ab': await pick(g, g.click('[data-a=left]'), f'{tmp}/{f}.jpg'); await g.wait_for_timeout(900)
-    check('chọn 2 ảnh từ máy, camera vẫn chạy', (await g.evaluate(STATE))['anh'] == 2 and await g.evaluate("__tracks.length === 1 && __tracks[0].readyState === 'live'"))
     await g.click('[data-a=export]'); await g.wait_for_timeout(700); _, data = await save(g); im = Image.open(io.BytesIO(data)).convert('RGB')
     near = lambda p, q: all(abs(x - y) < 14 for x, y in zip(im.getpixel(p), q))
     check('ảnh nằm đúng ô của khung tự tải', near((600, 400), (220, 60, 60)) and near((600, 1300), (60, 120, 220)) and near((50, 50), (200, 30, 60)), [im.getpixel(p) for p in ((600, 400), (600, 1300), (50, 50))])
     for turn in (1, 2):
         await g.click('.xp-act [data-a=filter]'); await g.wait_for_selector('.xp.m-filter', timeout=60000); await g.click('.p-filter [data-k=auto]'); await g.wait_for_timeout(400); await g.click('[data-a=ok]')
         await g.wait_for_function("!document.getElementById('busy') && !document.querySelector('.xp.edit')", timeout=60000)
-        check(f'lọc ảnh từ máy lần {turn}', await g.evaluate("import('/js/state.js').then(({ S }) => S.slots.slice(0, 2).every((s) => s.photo.full.width === 1600))"))
+        check(f'lọc ảnh không có bản gốc lần {turn}', await g.evaluate("import('/js/state.js').then(({ S }) => S.slots.slice(0, 2).every((s) => s.photo.full.width === 1600))"))
     await g.click('.xp-top [data-a=back]'); await g.wait_for_timeout(800); await g.click('.camx [data-a=back]'); await g.click('[data-v=leave]'); await g.wait_for_timeout(600)
     await g.reload(); await g.wait_for_timeout(1800); await g.click('[data-cat=mine]'); await g.wait_for_timeout(400)
     check('mở lại app vẫn còn khung', await g.locator('.hm-it').count() == 1)

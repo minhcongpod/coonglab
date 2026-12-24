@@ -1,6 +1,6 @@
 // Màn chụp ảnh (Figma 727:1273). Thanh trên: về, flash, đổi camera, hẹn giờ, Xuất; giữa: khung thật, camera nằm trong ô đang chụp
-// (camera-board.js); dưới: thanh trượt + thẻ bộ lọc, rồi ảnh từ máy, nút chụp, đổi khung. Đủ ảnh thì thu ra cả khung, ẩn bộ lọc.
-import { S, camTarget, dropSet, ensureSlots, firstEmpty, getCamSlot, hasPhotos, putPhoto, tplNow } from './state.js';
+// (camera-board.js); dưới: thanh trượt + thẻ bộ lọc, rồi kho ảnh, nút chụp, đổi khung. Đủ ảnh thì thu ra cả khung, ẩn bộ lọc.
+import { MAX_SHOTS, S, camTarget, dropSet, dropShot, ensureSlots, firstEmpty, getCamSlot, hasPhotos, putPhoto, shotsFull, tplNow } from './state.js';
 import { definePage, go } from './nav.js';
 import { adoptCamera, alive, cameras, currentCamera, external, facing, mirrored, opening, parkStream, pickCamera, setLens, setMirror, setTorch, startStream, stopCamera, torchLost, torchable, wideMin } from './camera-stream.js';
 import { cameraBoard } from './camera-board.js';
@@ -12,7 +12,7 @@ import { framePicker } from './frame-row.js';
 import { grab, grabFrame } from './view.js';
 import { makePhoto } from './photo.js';
 import { mini } from './previews.js';
-import { pickPhoto } from './shoot.js';
+import { shotTray } from './tray.js';
 import { lineIn, popIn } from './fx.js';
 import { pinchValue } from './zoom.js';
 import { isIOS, isWide, STANDALONE } from './fit.js';
@@ -41,7 +41,6 @@ function close() {
 }
 function leave(next) {
   close();
-  if (next === 'camera') return; // chọn xong ảnh từ máy, vẽ lại màn chụp: giữ camera và mức chỉnh
   live.leave();
   if (next === 'export') stopCamera(); else parkStream();
 }
@@ -77,10 +76,11 @@ const page = () => `
       <div class="cx-adjrow"></div>
     </div>
     <div class="cx-pickf"></div>
+    <div class="cx-kho"></div>
     <div class="cx-row2">
-      <div class="cx-side"><button class="cx-left photo" data-a="left" aria-label="Chọn ảnh từ máy">${mico('imageFill', 32)}</button></div>
+      <div class="cx-side"><button class="cx-left none" data-a="kho" aria-label="Kho ảnh"><span></span><b>${mico('check')}</b></button></div>
       <button class="cx-shutter" data-a="shoot" aria-label="Chụp"><svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="38" pathLength="1"/></svg><i></i></button>
-      <div class="cx-side end"><button class="cx-frm" data-a="frame" aria-label="Đổi khung"><img alt=""><u>${mico('khung', 32)}</u><b>${mico('check')}</b></button></div>
+      <div class="cx-side end"><button class="cx-frm" data-a="frame" aria-label="Đổi khung"><img alt=""><u>${mico('khung', 32)}</u><b>${mico('check')}</b></button><button class="cx-del" data-a="del" aria-label="Xoá ảnh đang chọn">${mico('xoa')}</button></div>
     </div>
     <div class="flashfx"></div>
   </div>`;
@@ -118,10 +118,45 @@ function render() {
   // ----- khung và các ô ảnh -----
   const aim = (i) => { idx = i; whole = false; camTarget(i); };
   const board = cameraBoard(main, {
-    pick(i) { if (running || shooting || (i === idx && !whole)) return; aim(i); drawBoard(); },
+    pick(i) {
+      if (running || shooting) return;
+      if (inKho()) { idx = i; sel = shotAt(i); drawKho(); return; }
+      if (i !== idx || whole) { aim(i); drawBoard(); }
+    },
     // chạm vào phần khung ngoài các ô: thu ra xem cả bộ, chạm lần nữa thì quay về ô đang chụp
-    toggle() { if (running || shooting || !hasPhotos()) return; whole = !whole; drawBoard(); },
+    toggle() { if (running || shooting || inKho() || !hasPhotos()) return; whole = !whole; drawBoard(); },
   });
+  // ----- kho ảnh -----
+  // Mở kho: khung thu nhỏ, ô đang chọn có viền vàng. Chạm ô rồi chạm ảnh để đặt ảnh vào ô.
+  const inKho = () => camx.classList.contains('khom');
+  const shotAt = (i) => (S.slots[i] && S.slots[i].photo ? S.slots[i] : null);
+  let sel = null, undo = null; // ảnh đang chọn; lần đặt gần nhất { at, old, shot }
+  const tray = shotTray(app.querySelector('.cx-kho'), q('kho'), (shot) => {
+    if (shotAt(idx) !== shot) {
+      undo = { at: idx, old: shotAt(idx), shot };
+      S.slots[idx] = shot;
+      const e = firstEmpty(idx + 1);
+      if (e >= 0) idx = e; // còn ô trống thì chuyển sang ô đó để chọn tiếp
+    }
+    sel = shot;
+    drawKho();
+  });
+  const drawKho = () => { tray.draw(sel); q('del').disabled = !sel; drawBoard(); };
+  const drawFull = () => { shutter.classList.toggle('full', shotsFull()); shutter.setAttribute('aria-label', shotsFull() ? 'Kho đã đủ ảnh, mở kho để xoá bớt' : 'Chụp'); };
+  function openKho() {
+    if (running || shooting || inKho() || !S.shots.length) return;
+    if (picking()) q('frame').click();
+    camx.classList.add('khom');
+    whole = true; undo = null; sel = shotAt(idx);
+    drawKho();
+    lineIn(app.querySelectorAll('.cx-kho button'), 'x', 0);
+  }
+  // at: về chụp ô đó; không có thì về ô còn trống, đủ ảnh thì xem cả khung
+  function closeKho(at = firstEmpty()) {
+    camx.classList.remove('khom');
+    if (at >= 0) aim(at); else { whole = true; camTarget(-1); }
+    drawBoard();
+  }
   let later = 0; // vừa chụp xong: để yên một nhịp cho khách thấy, rồi mới trượt sang ô kế tiếp
   const drawBoard = () => {
     clearTimeout(later);
@@ -184,6 +219,17 @@ function render() {
   // ----- chọn lại khung ngay trên màn chụp (Figma 668:6663, 682:1751) -----
   const panel = app.querySelector('.cx-pickf'), picking = () => camx.classList.contains('pickf');
   const frames = framePicker(panel, useFrame);
+  q('kho').onclick = () => { if (inKho()) closeKho(); else openKho(); };
+  q('del').onclick = async () => {
+    const shot = sel;
+    if (!shot || await sheet('<div class="fr-ask"><b>Xoá ảnh này?</b><p>Ảnh đã xoá không lấy lại được</p><div class="fr-n"><button class="btn" data-v="">Giữ lại</button><button class="btn red" data-v="1">Xoá</button></div></div>', true) !== '1' || !open()) return;
+    const back = undo && undo.shot === shot && S.shots.includes(undo.old) ? undo : null; // ảnh vừa đặt nhầm để xoá: ô đó lấy lại ảnh trước
+    dropShot(shot);
+    if (back) { S.slots[back.at] = back.old; idx = back.at; }
+    undo = null; sel = shotAt(idx);
+    tray.stack(); drawFull();
+    if (S.shots.length) drawKho(); else closeKho();
+  };
   // hình khung đang dùng ở bên phải nút chụp: ảnh đã chụp nằm trong ô, ô đang chụp màu vàng, ô còn trống màu đen
   const drawCurrentFrame = () => {
     const im = q('frame').querySelector('img'), now = t;
@@ -236,7 +282,7 @@ function render() {
     if (got === 'gone') return false;
     errBox.hidden = got === 'ok';
     if (got !== 'ok') {
-      errBox.querySelector('p').textContent = got === 'denied' ? 'Vui lòng cấp quyền camera trong trình duyệt và thử lại.' : 'Không mở được camera trên máy này. Bạn có thể chọn ảnh có sẵn.';
+      errBox.querySelector('p').textContent = got === 'denied' ? 'Vui lòng cấp quyền camera trong trình duyệt và thử lại.' : 'Không mở được camera trên máy này. Kiểm tra camera rồi thử lại.';
       q('allow').textContent = got === 'denied' ? 'Cấp quyền' : 'Thử lại';
       return false;
     }
@@ -343,6 +389,8 @@ function render() {
   }, { signal: off.signal });
   shutter.onclick = async () => {
     if (running || counting) { stopRun(); return; } // vừa bấm dừng: chờ hết giây đang đếm
+    if (shotsFull()) { openKho(); toast(`Kho đã đủ ${MAX_SHOTS} ảnh, xoá bớt để chụp tiếp`); return; }
+    if (inKho()) { closeKho(idx); return; }
     if (backToCell()) return;
     if (!video.srcObject || !video.videoWidth) return;
     if (!timer) { await capture(); return; }
@@ -354,7 +402,7 @@ function render() {
     }
     stopRun();
   };
-  // đang xem cả khung: về ô gần nhất cho khách thấy sẽ thay ảnh nào, bấm lần nữa mới chụp (hoặc chọn ảnh từ máy)
+  // đang xem cả khung: về ô gần nhất cho khách thấy sẽ thay ảnh nào, bấm lần nữa mới chụp
   const backToCell = () => { if (!whole) return false; aim(idx); drawBoard(); return true; };
   let shooting = null; // đang chờ flash thì bấm thêm không chụp chồng
   const capture = () => shooting || (shooting = takeShot().catch((e) => {
@@ -365,7 +413,7 @@ function render() {
     toast('Chụp chưa được, bấm lại nhé');
     return false;
   }).finally(() => { shooting = null; }));
-  // Chụp vào ô đang chọn; trả về true nếu còn ô trống
+  // Chụp vào ô đang chọn; trả về true nếu còn ô trống và kho còn chỗ
   async function takeShot() {
     if (flash && facing === 'environment') {
       await setTorch(true);
@@ -388,6 +436,8 @@ function render() {
     blink.classList.remove('on'); void blink.offsetWidth; blink.classList.add('on');
     const slot = putPhoto(at, await takePhoto(frame, size, side)); // có ảnh là ghi vào ô ngay, trước mọi việc khác
     freeCanvas(frame);
+    drawFull();
+    if (open()) tray.fly(slot, vf, camx);
     try { recorder.take(slot, shotAt); } catch (e) { console.warn('[chụp] clip', e); }
     if (!open()) return false;
     const next = firstEmpty(at + 1);
@@ -396,7 +446,7 @@ function render() {
     drawCurrentFrame();
     board.fill(); // vẽ sẵn ảnh vừa chụp vào ô, lúc trượt máy chỉ còn việc trượt
     later = setTimeout(drawBoard, 280);
-    return next >= 0;
+    return next >= 0 && !shotsFull();
   }
   // Làm đẹp lỗi thì vẫn lấy ảnh gốc của camera, không để mất tấm ảnh
   async function takePhoto(frame, size, side) {
@@ -427,7 +477,6 @@ function render() {
   });
 
   // ----- rời màn chụp -----
-  q('left').onclick = () => { if (!backToCell()) pickPhoto(idx); };
   q('export').onclick = async () => {
     if (shooting) await shooting; // tấm đang chụp dở cũng tính
     if (open() && hasPhotos()) go('export');
@@ -436,6 +485,7 @@ function render() {
   let leaving = false;
   q('back').onclick = async () => {
     if (leaving) return;
+    if (inKho()) { closeKho(); return; }
     leaving = true;
     stopRun();
     if (shooting) await shooting; // tấm đang chụp dở cũng tính
@@ -457,11 +507,11 @@ function render() {
     recorder.stop();
     video.srcObject = null;
   };
-  buildCards(); drawAdjust(); drawTimer(); drawBoard(); mirror();
+  buildCards(); drawAdjust(); drawTimer(); tray.stack(); drawFull(); drawBoard(); mirror();
   watch.observe(main);
   connect();
   const first = t.slots[0];
-  recorder.start(S.slots.map((x) => x && x.photo && x.clip).find((c) => c && c.chunks), first.w / first.h);
+  recorder.start(S.shots.map((x) => x.clip).find((c) => c && c.chunks), first.w / first.h);
   live.attach(video, (cv) => vf.insertBefore(cv, vf.querySelector('.cx-blink'))).then((ok) => {
     if (!ok) { if (open()) tools.classList.add('none'); return; } // máy không chạy được bộ lọc
     mirror(); syncBeauty();

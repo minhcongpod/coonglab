@@ -137,7 +137,7 @@ Quy ước:
 - Bố cục v3 (22/12/2026): thanh trên có Back (về trang chủ, cũng là chỗ đổi khung), Flash, Đổi camera trước/sau, Hẹn giờ, Xuất. Flash bật/tắt đổi icon tia sét / tia sét gạch chéo, màu trắng; nút đổi camera luôn trắng; hẹn giờ đang bật thì vàng (Figma 673:7254). Không có logo.
   - Cột trái 52px: sơ đồ ô của khung (ô cách nhau 1px, ô đang chụp trắng mờ 25%), dưới là dải ô dọc 52×52 (ô đang chụp viền vàng, chạm để chụp lại ô đó). Mép dải mờ dần 52px ở phía còn ô bị khuất.
   - Khung 1 ảnh cũng có cột trái như các khung khác (22/12/2026, người dùng đổi lại).
-  - Hàng nút dưới (Figma 682:1751): bên trái icon ảnh dạng đặc (`imageFill.svg`, 32px), giữa nút chụp 80px, bên phải là hình khung đang dùng (cạnh dài 60px, bo góc 2, viền trắng 10% 1px, ô ảnh màu đen), chạm để mở bảng chọn khung, chạm lại để đóng.
+  - Hàng nút dưới (Figma 682:1751): bên trái là kho ảnh (mục 4e), giữa nút chụp 80px, bên phải là hình khung đang dùng (cạnh dài 60px, bo góc 2, viền trắng 10% 1px, ô ảnh màu đen), chạm để mở bảng chọn khung, chạm lại để đóng.
   - Thanh trượt bộ lọc (`SLIDER`, `bindSlider` trong `adjust.js`, dùng chung màn chụp và trang Xuất) có 5 khấc 0, 25, 50, 75, 100%; kéo tới cách khấc 3,5% thì hút vào.
   - Hàng bộ lọc màn chụp (Figma 655:1235) chỉ có 6 thẻ: Auto, Mịn da, Sáng da, Son, Mắt, Reset (`CAM_KEYS`; Reset đưa mọi bộ lọc về 0). Trang Xuất vẫn đủ mọi bộ lọc. Icon thẻ dạng đặc, vẽ trong `ICONS` của `adjust.js`, dùng chung hai nơi.
   - Sơ đồ khung (góc trên cột trái) chỉ để xem, chạm vào không mở gì (23/12/2026). Chọn lại khung bằng hình khung bên phải nút chụp (Figma 668:6663): tab theo số ảnh, hàng khung, nút tải khung lên, nút ✓. Ảnh đã chụp giữ nguyên theo thứ tự ô; khung ít ô hơn thì ảnh dư ẩn đi, chọn lại khung nhiều ô thì hiện lại.
@@ -160,9 +160,18 @@ Quy ước:
 - Chỉ chạy ở bố cục MacBook (`isWide()`). Mở trang Xuất là bộ ảnh được tải lên ngay, vì mã QR hiện trên ảnh ghép và khách có thể quét từ màn hình. Điện thoại không tải gì lên.
 - `share.js`: tạo ID ngẫu nhiên, tải file `m` trước (lên được thì mới hiện mã), rồi ảnh ghép, clip, ảnh lẻ. Sửa khung, chữ, bộ lọc rồi bấm ✓ thì thành link mới; ảnh lẻ không đổi thì dùng lại file cũ. Không lưu lịch sử link.
 - `qr.js`: tạo mã và bảng `SPOT` ghi chỗ đặt mã trên từng khung, 124 đến 155 px (1 đến 1,3 cm khi in). Thêm khung mới thì thêm một dòng vào `SPOT`; thiếu thì app tự tìm chỗ không chạm ô ảnh. Khung 2, 4, 6 ảnh in xong cắt đôi nên mã luôn nằm trọn ở nửa bên phải; hai khung `basic-6`, `ny-10-6` không còn chỗ trống nên mã chạm nhẹ góc dưới của ảnh cuối.
-- `shared.js`: trang `/x/{ID}`, chỉ xem, lưu, chép link, tạo bộ mới.
+- `shared.js`: trang `/x/{ID}`, chỉ xem, lưu, tạo bộ mới (Figma `758:1213`). Nút chép link nằm ở trang Xuất trên MacBook.
 - `storage.rules`: không liệt kê, không sửa, không xoá; quá 3 ngày thì không đọc được. File thật do quy tắc vòng đời của bucket xoá.
 - Bật lần đầu: nâng gói Blaze → Console → Storage → Get started → `npx firebase-tools deploy --only storage --config firebase.storage.json --project coonglab` → đặt CORS và vòng đời 3 ngày cho bucket (Cloud Shell). `storage.rules` để ở file cấu hình riêng để lệnh deploy Hosting không bị lỗi khi Storage chưa bật.
+
+## 4e. Kho ảnh (24/12/2026, Figma `755:1062`, `755:1268`)
+
+- `S.shots` là mọi ảnh đã chụp, tối đa `MAX_SHOTS` = 10. `S.slots[i]` trỏ tới một ảnh trong kho hoặc là ô trống; một ảnh dùng được ở nhiều ô. Chụp lại một ô thì ảnh cũ vẫn ở trong kho. Chỉ `dropShot` và `dropSet` mới trả bộ nhớ ảnh.
+- `tray.js`: chồng ảnh cạnh nút chụp (0 ảnh: trống, 1 ảnh: một tấm, từ 2 ảnh: xoè ra kèm số đếm), hàng ảnh vuốt ngang, ảnh bay vào kho (`flyTo` trong `fx.js`, 0,6 giây).
+- Mở kho (lớp `khom`): chạm ô trên khung rồi chạm ảnh để đặt; số vàng là ô đang dùng ảnh. Nút đỏ xoá ảnh đang chọn, có hỏi lại. Ảnh vừa đặt mà xoá luôn thì ô lấy lại ảnh trước đó.
+- Đủ 10 ảnh: nút chụp mờ, bấm vào thì mở kho.
+- Trang Xuất: dải chọn có mọi ảnh trong kho; clip chỉ nối các ảnh đang nằm trong khung.
+- Đã bỏ phần chọn ảnh có sẵn từ máy.
 
 ## 5. Thiết kế
 

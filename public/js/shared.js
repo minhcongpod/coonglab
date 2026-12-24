@@ -9,7 +9,6 @@ const LABEL = { sheet: 'Ảnh ghép', clip: 'Clip hậu trường', one: 'Ảnh'
 export async function copyLink(id) {
   try { await navigator.clipboard.writeText(linkOf(id)); toast('Đã chép link, mở được trong 3 ngày'); } catch (e) { toast(linkOf(id)); }
 }
-const leftText = (ms) => (ms > 864e5 ? `Còn ${Math.ceil(ms / 864e5)} ngày` : `Còn ${Math.max(1, Math.ceil(ms / 36e5))} giờ`);
 
 let open = null; // { urls } của lần mở này
 function leave() {
@@ -17,7 +16,7 @@ function leave() {
   open = null;
 }
 
-const top = '<div class="xp-top"><span></span><span class="hm-logo">' + LOGO + '</span><button class="xp-new" data-a="new">Tạo bộ mới</button></div>';
+const top = '<div class="xp-top"><span></span><span class="hm-logo">' + LOGO + '</span><button class="xp-new" data-a="new" aria-label="Tạo bộ mới">Mới</button></div>';
 function message(title, text, btn, act) {
   app.innerHTML = `<div class="screen xp sh sh-msg"><span class="hm-logo">${LOGO}</span><div><b>${title}</b><p>${text}</p></div><button class="btn lg y">${btn}</button></div>`;
   app.querySelector('.btn').onclick = act;
@@ -47,7 +46,7 @@ async function render() {
       <div class="xp-view"></div>
       <div class="xp-strip">${items.map((it, i) => `<button class="xp-it k-${it.k}" data-k="${i}" aria-label="${LABEL[it.k]}">${it.k === 'clip' ? `<i>${mico('play', 12)}</i>` : ''}</button>`).join('')}</div>
     </div>
-    <div class="xp-act"><p class="sh-left">${leftText(s.end - Date.now())} để lưu ảnh</p><button class="rbtn" data-a="link" aria-label="Chép link">${mico('link')}</button><button class="btn lg y" data-a="save">${mico('inboxDown')}<span></span></button></div>
+    <div class="xp-act"><button class="btn lg y" data-a="save">${mico('inboxDown')}<span></span></button></div>
   </div>`;
   const q = (a) => app.querySelector(`[data-a=${a}]`), view = app.querySelector('.xp-view'), thumbs = [...app.querySelectorAll('.xp-it')];
   const show = () => {
@@ -59,7 +58,6 @@ async function render() {
     q('save').disabled = !cur.file;
   };
   thumbs.forEach((b, i) => { b.onclick = () => { cur = items[i]; show(); }; });
-  q('link').onclick = () => copyLink(id);
   q('new').onclick = () => go('home');
   q('save').onclick = async () => {
     const { k, file } = cur;

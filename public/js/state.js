@@ -38,12 +38,14 @@ import { freePhoto } from './photo.js';
  * @property {() => 0|1|2} [art]               0 chưa tải, 1 có bản nhỏ, 2 có bản đủ cỡ
  */
 
-/** @type {{view: string, tpl: string, tplCat: string, slots: Slot[], texts: Word[], qr: {id: string, m: number[][]}|null}} */
+export const MAX_SHOTS = 10;
+/** @type {{view: string, tpl: string, tplCat: string, shots: Slot[], slots: Slot[], texts: Word[], qr: {id: string, m: number[][]}|null}} */
 export const S = {
   view: 'home',
   tpl: DEFAULT_TPL,
   tplCat: 'all', // tab đang chọn ở trang chủ
-  slots: [],
+  shots: [], // kho ảnh: mọi ảnh đã chụp theo thứ tự chụp, tối đa MAX_SHOTS
+  slots: [], // ô của khung: trỏ tới một ảnh trong kho, hoặc ô trống. Một ảnh dùng được ở nhiều ô
   texts: [], // chữ trên ảnh ghép; chữ riêng của một ảnh nằm trong slot.texts
   qr: null, // { id, m } mã QR của link xem ảnh, xem share.js; null thì ảnh không có mã
 };
@@ -64,14 +66,21 @@ export function firstEmpty(from = 0) {
   }
   return -1;
 }
-export const hasPhotos = () => S.slots.slice(0, nSlots()).some((s) => s && s.photo);
+export const hasPhotos = () => S.shots.length > 0;
+export const shotsFull = () => S.shots.length >= MAX_SHOTS;
 
-// Đặt ảnh vào ô, trả bộ nhớ của ảnh cũ
+// Ảnh mới chụp: cất vào kho và đặt vào ô i. Ảnh cũ của ô vẫn còn trong kho
 export function putPhoto(i, photo) {
-  const old = S.slots[i] && S.slots[i].photo;
-  S.slots[i] = newSlot(photo);
-  if (old) freePhoto(old);
-  return S.slots[i];
+  const shot = newSlot(photo);
+  S.shots.push(shot);
+  S.slots[i] = shot;
+  return shot;
+}
+// Xoá hẳn một ảnh khỏi kho; ô nào đang dùng ảnh đó thì thành ô trống
+export function dropShot(shot) {
+  S.shots = S.shots.filter((s) => s !== shot);
+  S.slots = S.slots.map((s) => (s === shot ? newSlot() : s));
+  freePhoto(shot.photo);
 }
 
 // ô mà màn chụp sẽ mở
@@ -81,7 +90,7 @@ export const getCamSlot = () => camSlot;
 
 // Bỏ cả bộ ảnh đang làm (ảnh, chữ, clip) để bắt đầu lại
 export function dropSet() {
-  S.slots.forEach((s) => { if (s && s.photo) freePhoto(s.photo); });
-  S.slots = []; S.texts = []; S.qr = null;
+  S.shots.forEach((s) => freePhoto(s.photo));
+  S.shots = []; S.slots = []; S.texts = []; S.qr = null;
   ensureSlots(); camTarget(0);
 }

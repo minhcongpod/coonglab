@@ -32,6 +32,22 @@ export function lineIn(list, dir, first = 60, at = 0) {
   });
 }
 
+// el bay cong từ chỗ của from vào giữa nút to, nhỏ dần và nghiêng nhẹ. Đo theo tỉ lệ của layer vì app bị phóng bằng zoom
+export async function flyTo(el, from, to, layer) {
+  if (OFF) return;
+  const L = layer.getBoundingClientRect(), k = L.width / layer.offsetWidth;
+  const box = (n) => { const r = n.getBoundingClientRect(); return { x: (r.left + r.width / 2 - L.left) / k, y: (r.top + r.height / 2 - L.top) / k, w: r.width / k, h: r.height / k }; };
+  const a = box(from), b = box(to), end = 55 / a.h, mid = { x: a.x + (b.x - a.x) * 0.15, y: a.y + (b.y - a.y) * 0.75 };
+  el.style.cssText = `width:${a.w}px;height:${a.h}px;left:${a.x - a.w / 2}px;top:${a.y - a.h / 2}px`;
+  layer.appendChild(el);
+  const steps = [...Array(13)].map((_, i) => {
+    const p = i / 12, q = 1 - p, x = q * q * a.x + 2 * q * p * mid.x + p * p * b.x, y = q * q * a.y + 2 * q * p * mid.y + p * p * b.y;
+    return { transform: `translate(${x - a.x}px,${y - a.y}px) rotate(${-12 * Math.sin(p * Math.PI)}deg) scale(${1 + (end - 1) * (1 - q * q)})`, borderRadius: `${6 / (1 + (end - 1) * (1 - q * q))}px` };
+  });
+  await el.animate(steps, { duration: 600, easing: 'cubic-bezier(.45,.05,.4,1)', fill: 'forwards' }).finished.catch(() => {});
+  el.remove();
+}
+
 // Phần nền dưới (lớp ::after của el) vừa đổi chỗ dy px: trượt từ chỗ cũ sang chỗ mới, cùng nhịp với .cx-board.fit
 export function slideEdge(el, dy) {
   if (OFF || !dy) return;

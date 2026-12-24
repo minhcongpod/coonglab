@@ -9,7 +9,7 @@ export const LOGO = `<svg viewBox="0 8.58 153.6 27.42" width="140" height="25" f
 export const mico = (name, s = 24) => `<span class="mico" style="width:${s}px;height:${s}px;-webkit-mask-image:url(/img/cam/${name}.svg?v=2);mask-image:url(/img/cam/${name}.svg?v=2)"></span>`;
 export const BACK = '<svg class="ic"><use href="#i-back"/></svg>';
 // Icon đổi theo trạng thái chỉ được tải khi hiện ra lần đầu nên bấm vào bị trễ: tải sẵn hết ngay khi mở app, giữ trong một lớp ẩn
-const WARM = ['imageFill', 'timer3', 'timer5', 'timerOff', 'bolt', 'boltSlash', 'camSwitch', 'check', 'khung', 'text', 'filter', 'inboxDown', 'link', 'bgNone', 'bgSolid', 'bgSoft', 'scale', 'times'];
+const WARM = ['timer3', 'timer5', 'timerOff', 'bolt', 'boltSlash', 'camSwitch', 'check', 'khung', 'text', 'filter', 'inboxDown', 'link', 'xoa', 'bgNone', 'bgSolid', 'bgSoft', 'scale', 'times'];
 export const warmIcons = () => document.body.insertAdjacentHTML('beforeend', `<div aria-hidden="true" style="position:fixed;left:0;top:0;width:0;height:0;overflow:hidden;pointer-events:none">${WARM.map((k) => mico(k)).join('')}</div>`);
 
 let toastTimer = 0;
@@ -38,21 +38,17 @@ export function hideBusy() {
   document.getElementById('busy')?.remove();
 }
 
-// ----- popup báo xong ở giữa màn hình: tự tắt sau 1,8 giây, chạm vào đâu cũng tắt -----
+// ----- báo đã lưu ở giữa màn hình (Figma 758:827, 758:1012): tự tắt sau 1,8 giây, không chặn thao tác -----
+let doneTimer = 0;
 export function donePop(msg) {
   document.getElementById('done')?.remove();
+  clearTimeout(doneTimer);
   const d = document.createElement('div');
-  d.className = 'scrim mid';
   d.id = 'done';
-  d.innerHTML = `<div class="sheet done" role="status"><i>${mico('check', 32)}</i><b>${msg}</b></div>`;
+  d.setAttribute('role', 'status');
+  d.innerHTML = `<div>${mico('check')}<b>${msg}</b></div>`;
   app.appendChild(d);
-  const close = () => {
-    if (!d.isConnected) return;
-    d.classList.add('out');
-    setTimeout(() => d.remove(), 200);
-  };
-  d.onclick = close;
-  setTimeout(close, 1800);
+  doneTimer = setTimeout(() => { d.classList.add('out'); setTimeout(() => d.remove(), 200); }, 1800);
 }
 
 // ----- bảng hỏi: trả về data-v của nút được bấm, chạm ra ngoài thì trả về '' -----

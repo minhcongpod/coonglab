@@ -16,7 +16,6 @@ export function scaleTo(src, max) {
 let nextId = 1;
 /** @returns {import('./state.js').Photo} */
 export const makePhoto = (canvas) => ({ id: nextId++, full: canvas, preview: scaleTo(canvas, PREVIEW), thumb: scaleTo(canvas, THUMB) });
-export const openPhoto = (file) => withImage(file, (im) => makePhoto(scaleTo(im, FULL)));
 export const openRaw = (blob) => withImage(blob, (im) => scaleTo(im, FULL));
 export const freePhoto = (p) => [p.full, p.preview, p.thumb].forEach(freeCanvas);
 

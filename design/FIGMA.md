@@ -50,6 +50,10 @@ Không chọn: `653:885` (lưới thẻ), `704:781` (vuốt từng khung), `704:
 
 Component thêm: Lab · Frame (`651:831`), Frame card (`652:804`), Frame row (`652:833`), Photo slot (`651:837`), Camera button (`651:838`), Camera top bar (`652:834`), Camera dock (`652:884`), Shutter (`651:841`), Slider 1 chiều (`651:844`), Button nhỏ (`652:805`).
 
+## Màn thêm ngày 24/12/2026 (cùng section `734:908`)
+
+Kho ảnh: 16 kho trống `755:673`, 17 ảnh bay `755:891`, 18 chọn ảnh `755:1062`, 19 đủ 10 ảnh `755:1268`, 20 Xuất ảnh `755:1480`, 21 trạng thái `755:1736`, component `754:661`. Popup đã lưu ảnh `758:827`, đã lưu clip `758:1012`. Khách quét QR `758:1213`. Khung có QR: section `747:632`.
+
 ## Khung ảnh New Year 2027: section "Frame" (node `682:1779`)
 
 Đúng cỡ in (1200 × 1800, bản 2 ảnh 1800 × 1200). Xuất khung: ẩn lớp "Ảnh mẫu (ẩn khi xuất khung)", xuất PNG 1x.

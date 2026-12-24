@@ -31,11 +31,11 @@ function leave() {
 }
 
 // ----- các phần không phụ thuộc trang đang mở -----
-// Những thứ xem và lưu được: ảnh ghép, clip, từng ảnh lẻ
-function listItems(slots, clips) {
+// Những thứ xem và lưu được: ảnh ghép, clip, mọi ảnh trong kho
+function listItems(shots, clips) {
   const items = [{ kind: 'sheet', label: 'Ảnh ghép' }];
   if (clips.length && canEncode(clips)) items.push({ kind: 'clip', label: 'Clip hậu trường' });
-  slots.forEach((s, i) => { if (s && s.photo) items.push({ kind: 'one', i, label: `Ảnh ${i + 1}` }); });
+  shots.forEach((s, i) => items.push({ kind: 'one', i, label: `Ảnh ${i + 1}` }));
   return items;
 }
 // Ảnh nhỏ của một ảnh lẻ, kèm chữ riêng của ảnh đó
@@ -65,18 +65,19 @@ function render() {
   if (!hasPhotos()) { go('home'); return; }
   clipStale(); // khung hoặc ảnh có thể đã đổi từ lần mở trước
   let t = tplNow();
-  const slots = S.slots.slice(); // cả những ảnh mà khung đang chọn không đủ ô để xếp
-  const clips = collectClips(slots);
-  const clipSlot = Math.max(0, slots.findIndex((s) => s && s.clip && s.clip === clips[0]));
+  const shots = S.shots.slice(); // cả những ảnh không nằm trong khung
+  const used = () => [...new Set(S.slots.filter((s) => s && s.photo))]; // ảnh đang ở trong khung
+  const clips = collectClips(used());
+  const clipSlot = Math.max(0, shots.findIndex((s) => s.clip && s.clip === clips[0]));
   const clipRatio = clips[0] && clips[0].w ? clips[0].w / clips[0].h : t.slots[0].w / t.slots[0].h;
-  const items = listItems(slots, clips), hasClip = items.some((it) => it.kind === 'clip');
+  const items = listItems(shots, clips), hasClip = items.some((it) => it.kind === 'clip');
   let cur = items[0]; // thứ đang xem
   let mode = ''; // '' (xem) | 'frame' (đổi khung) | 'text' (chữ) | 'filter' (bộ lọc)
   let sel = -1, undo = null; // chữ đang chọn; trạng thái trước khi mở bảng
   let filter = null; // phiên chỉnh bộ lọc
   let stopPreview = null;
 
-  const thumbOf = (it) => (it.kind === 'sheet' ? sheetMini() : it.kind === 'clip' ? photoThumb(slots[clipSlot].photo) : slotThumb(slots[it.i]));
+  const thumbOf = (it) => (it.kind === 'sheet' ? sheetMini() : it.kind === 'clip' ? photoThumb(shots[clipSlot].photo) : slotThumb(shots[it.i]));
   app.innerHTML = `
   <div class="screen xp">
     <div class="xp-top"><button class="cbtn clear" data-a="back" aria-label="Quay lại">${BACK}</button><span class="hm-logo">${LOGO}</span><button class="xp-new" data-a="new" aria-label="Chọn khung và chụp bộ mới">Mới</button><button class="cbtn y xp-ok" data-a="ok" aria-label="Xong">${mico('check')}</button></div>
@@ -95,17 +96,17 @@ function render() {
 
   // ----- xem trước thứ đang chọn -----
   // chữ thuộc về ảnh ghép hoặc riêng một ảnh lẻ, tuỳ thứ đang chọn
-  const texts = () => (cur.kind === 'one' ? (slots[cur.i].texts = slots[cur.i].texts || []) : S.texts);
+  const texts = () => (cur.kind === 'one' ? (shots[cur.i].texts = shots[cur.i].texts || []) : S.texts);
   // khung chứa chữ: khung ghép, hoặc chính ảnh lẻ
   const area = () => {
     if (cur.kind !== 'one') return t;
-    const { width: w, height: h } = slots[cur.i].photo.full;
+    const { width: w, height: h } = shots[cur.i].photo.full;
     return { w, h, photo: true, slots: [{ x: 0, y: 0, w, h }] };
   };
   const ratioOf = (it) => {
     if (it.kind === 'sheet') return t.w / t.h;
     if (it.kind === 'clip') return clipRatio;
-    const f = slots[it.i].photo.full;
+    const f = shots[it.i].photo.full;
     return f.width / f.height;
   };
   const base = document.createElement('canvas'); // hình chưa có chữ, để kéo chữ cho mượt
@@ -122,7 +123,7 @@ function render() {
     const cv = view.firstElementChild, ctx = base.getContext('2d');
     if (base.width !== cv.width || base.height !== cv.height) { base.width = cv.width; base.height = cv.height; } // cùng cỡ thì khỏi cấp lại bộ nhớ
     if (cur.kind === 'sheet') renderComposite(ctx, { ...S, texts: [] }, { scale: cv.width / t.w, quality });
-    else { ctx.imageSmoothingQuality = 'high'; ctx.drawImage(slots[cur.i].photo[quality], 0, 0, base.width, base.height); }
+    else { ctx.imageSmoothingQuality = 'high'; ctx.drawImage(shots[cur.i].photo[quality], 0, 0, base.width, base.height); }
     paint();
   };
   let words = null; // lớp chạm của chữ
@@ -205,12 +206,12 @@ function render() {
     const r = e.currentTarget.getBoundingClientRect();
     const x = (e.clientX - r.left) / r.width * t.w, y = (e.clientY - r.top) / r.height * t.h;
     const i = t.slots.findIndex((s) => x >= s.x && x <= s.x + s.w && y >= s.y && y <= s.y + s.h);
-    const one = items.find((k) => k.kind === 'one' && k.i === i);
+    const one = items.find((k) => k.kind === 'one' && shots[k.i] === S.slots[i]);
     if (one) select(one); else if (i >= 0) { camTarget(i); go('camera'); } // ô còn trống: đi chụp thêm
   }
 
   // ----- mở / đóng bảng khung, chữ, bộ lọc -----
-  const snapshot = () => ({ tpl: S.tpl, texts: copy(S.texts), own: slots.map((s) => s && s.texts && copy(s.texts)) });
+  const snapshot = () => ({ tpl: S.tpl, texts: copy(S.texts), own: shots.map((s) => s.texts && copy(s.texts)) });
   const setMode = (m, before = snapshot()) => {
     const opened = mode !== m;
     undo = before;
@@ -246,7 +247,7 @@ function render() {
       if (hasClip) setTimeout(() => { if (view.isConnected && !mode) clipFor(clips); }, 300);
     } else {
       S.tpl = undo.tpl; S.texts = undo.texts;
-      slots.forEach((x, i) => { if (x) x.texts = undo.own[i]; });
+      shots.forEach((x, i) => { x.texts = undo.own[i]; });
       t = tplNow();
     }
     mode = ''; sel = -1; undo = null;
@@ -260,19 +261,20 @@ function render() {
   };
 
   // ----- link xem ảnh 3 ngày và mã QR trên ảnh ghép (chỉ MacBook) -----
-  const shareKey = () => JSON.stringify([S.tpl, S.texts, slots.map((s) => s && s.photo && [s.photo.id, s.photo.params, s.photo.auto, s.texts])]);
+  const shareKey = () => JSON.stringify([S.tpl, S.texts, S.slots.map((s) => shots.indexOf(s)), shots.map((s) => [s.photo.id, s.photo.params, s.photo.auto, s.texts])]);
   let sharing = Promise.resolve();
   function share() {
     if (!isWide()) { S.qr = null; return; }
     const key = shareKey();
     // giữ nguyên bộ ảnh lúc này: khách sửa tiếp trong khi file đang được tạo thì link vẫn đúng với mã
-    const st = { tpl: S.tpl, texts: copy(S.texts), slots: slots.map((s) => (s ? { ...s, texts: s.texts && copy(s.texts) } : s)) };
+    const twin = (s) => (s ? { ...s, texts: s.texts && copy(s.texts) } : s);
+    const st = { tpl: S.tpl, texts: copy(S.texts), slots: S.slots.map(twin), shots: shots.map(twin) };
     S.qr = null;
     const qrOf = (id) => ({ id, m: qrMatrix(qrText(id)) });
     sharing = publish(key, (id) => items.map((it) => ({
       k: it.kind,
-      key: it.kind === 'one' ? JSON.stringify([st.slots[it.i].photo.id, st.slots[it.i].photo.params, st.slots[it.i].photo.auto, st.slots[it.i].texts]) : '',
-      blob: async () => (it.kind === 'sheet' ? exportBlob({ ...st, qr: qrOf(id) }) : it.kind === 'one' ? photoBlob(st.slots[it.i]) : (await clipFor(clips).promise).blob),
+      key: it.kind === 'one' ? JSON.stringify([st.shots[it.i].photo.id, st.shots[it.i].photo.params, st.shots[it.i].photo.auto, st.shots[it.i].texts]) : '',
+      blob: async () => (it.kind === 'sheet' ? exportBlob({ ...st, qr: qrOf(id) }) : it.kind === 'one' ? photoBlob(st.shots[it.i]) : (await clipFor(clips).promise).blob),
     }))).then((id) => {
       if (!view.isConnected || key !== shareKey()) return;
       S.qr = qrOf(id);
@@ -341,7 +343,7 @@ function render() {
     const one = cur.kind === 'one';
     showBusy('Đang mở bộ lọc…');
     try {
-      const f = await filterSession(one ? [slots[cur.i]] : slots.filter((x) => x && x.photo), one ? 1280 : 720, () => { if (view.isConnected && mode === 'filter') drawBase(); });
+      const f = await filterSession(one ? [shots[cur.i]] : used(), one ? 1280 : 720, () => { if (view.isConnected && mode === 'filter') drawBase(); });
       if (!view.isConnected || mode) { f.cancel(); return; }
       filter = f;
       filterPanel(app.querySelector('.p-filter'), f);
@@ -356,7 +358,8 @@ function render() {
   // quay lại màn chụp để chụp lại (đang mở bảng thì bỏ thay đổi, đóng bảng)
   q('back').onclick = () => {
     if (mode) { closeMode(false); return; }
-    camTarget(cur.kind === 'one' && cur.i < t.slots.length ? cur.i : firstEmpty());
+    const at = cur.kind === 'one' ? S.slots.indexOf(shots[cur.i]) : -1; // đang xem ảnh lẻ có trong khung: về đúng ô đó
+    camTarget(at >= 0 && at < t.slots.length ? at : firstEmpty());
     go('camera');
   };
   // chọn khung và chụp bộ mới
@@ -383,7 +386,7 @@ function render() {
     showBusy('Đang xuất ảnh…');
     try {
       if (it.kind === 'sheet') await Promise.race([sharing, sleep(3000)]); // chờ mã QR
-      const [blob, name] = it.kind === 'sheet' ? [await exportBlob(S), t.id] : [await photoBlob(slots[it.i]), `anh${it.i + 1}`];
+      const [blob, name] = it.kind === 'sheet' ? [await exportBlob(S), t.id] : [await photoBlob(shots[it.i]), `anh${it.i + 1}`];
       return new File([blob], `CoongLab-${name}-${stamp()}.jpg`, { type: 'image/jpeg' });
     } finally { hideBusy(); }
   };
@@ -408,7 +411,7 @@ function render() {
   select(cur);
   sharpen();
   share();
-  const all = allTexts({ texts: S.texts, slots });
+  const all = allTexts({ texts: S.texts, slots: shots });
   if (all.length) ensureFonts(all).then(() => { if (view.isConnected && cur.kind !== 'clip') { drawBase(); words.draw(); } });
   if (hasClip) setTimeout(() => { if (view.isConnected) clipFor(clips); }, 600);
 }

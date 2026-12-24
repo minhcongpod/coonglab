@@ -40,14 +40,13 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 .scrim.mid{align-items:center;padding:0 24px}
 .scrim.mid .sheet{max-width:342px;border-radius:24px;padding:24px;text-align:center;animation:pop .42s cubic-bezier(.34,1.4,.64,1)}
 .scrim.mid .btn{height:48px}
-#done{transition:opacity .2s}
+#done{position:absolute;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;pointer-events:none;transition:opacity .2s}
 #done.out{opacity:0}
-.scrim.mid .done{width:auto;min-width:200px;display:flex;flex-direction:column;align-items:center;gap:16px;padding:28px 32px}
-.done i{width:64px;height:64px;border-radius:50%;background:var(--yellow);color:#000;display:flex;align-items:center;justify-content:center}
-.done b{font:700 20px/28px var(--font)}
+#done div{display:flex;align-items:center;gap:8px;height:56px;padding:0 20px;border-radius:32px;background:rgba(0,0,0,.8);color:#fff;animation:pop .42s cubic-bezier(.34,1.4,.64,1)}
+#done b{font:700 16px/20px var(--font)}
 @keyframes pop{from{transform:translateY(16px) scale(.94);opacity:0}}
 .tx-in{animation:fade .18s}
-@media (prefers-reduced-motion:reduce){.scrim,.sheet,.scrim.mid .sheet,.tx-in{animation:none}}
+@media (prefers-reduced-motion:reduce){#done div,.scrim,.sheet,.scrim.mid .sheet,.tx-in{animation:none}}
 #toast{position:fixed;left:50%;top:calc(72px + var(--sat));transform:translate(-50%,-20px);background:#fff;color:#000;font-weight:700;font-size:14px;padding:10px 18px;border-radius:999px;opacity:0;pointer-events:none;transition:.25s;z-index:99;max-width:90vw;text-align:center}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 .busy{position:absolute;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.5);font-weight:700}
@@ -72,8 +71,6 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 .adj-ic{width:24px;height:24px;position:relative}
 .cx-row2{display:flex;align-items:center;gap:8px;padding:16px 24px 24px}
 .cx-side{flex:1;display:flex;align-items:center;min-width:0}
-.cx-side.end{justify-content:flex-end}
-.cx-left.photo{border-radius:16px;overflow:hidden} /* Figma 652:884 */
 .sheet{max-height:92%;overflow-y:auto;overscroll-behavior:contain}
 
 /* ===== Màn chụp v2 (Figma 644:1900): khung ngắm bo góc giữa 2 cột nút ===== */
@@ -88,7 +85,6 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 .cx-top,.cx-tools,.cx-pickf,.cx-row2{position:relative;z-index:1}
 .camx .cx-vf{position:absolute;overflow:hidden;background:#1c1c1c}
 .camx .cx-row2{padding:20px 16px max(28px,var(--sab))}
-.camx .cx-left.photo,.camx .cx-side .cbtn{width:52px;height:52px}
 .camx .cx-side{justify-content:center}
 
 /* ===== Trang chủ (Figma 644:1968) ===== */
@@ -168,6 +164,43 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 .cx-tick.mid{top:6px;height:12px;border-radius:0} /* mốc 0 của thanh hai chiều */
 .cx-thumb{position:absolute;top:0;width:24px;height:24px;margin-left:-12px;border-radius:50%;background:#fff}
 /* chọn lại khung trên màn chụp: thay chỗ bộ lọc, nút đưa về 0 thành nút ✓ (Figma 668:6663) */
+/* ----- kho ảnh (Figma 754:661, 755:1062, 755:1268) ----- */
+.cx-left>span,.cx-left b,.cx-del{transition:opacity .28s,transform .44s cubic-bezier(.22,1,.36,1)}
+.cx-left>span,.cx-left b{grid-area:1/1}
+.cx-left.none{visibility:hidden}
+.cx-left>span{position:relative;width:44px;height:55px}
+.cx-left>span.in{animation:khoin .42s cubic-bezier(.34,1.6,.64,1)}
+@keyframes khoin{0%{scale:1.18}100%{scale:1}}
+.cx-left img{position:absolute;inset:0;width:44px;height:55px;object-fit:cover;border-radius:6px;border:1.5px solid #fff}
+.cx-left img:nth-last-of-type(2){transform:translate(5px,1px) rotate(9deg)}
+.cx-left img:nth-last-of-type(3){transform:translate(-5px,1px) rotate(-10deg)}
+.cx-left em,.cx-kho em{position:absolute;display:flex;align-items:center;justify-content:center;border-radius:100px;background:var(--yellow);color:#000;font:700 12px/1 var(--font);font-style:normal}
+.cx-left em{right:-13px;top:-9px;min-width:22px;height:22px;padding:0 6px;box-shadow:0 0 0 2px #000}
+.cx-left b,.cx-del{display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%}
+.cx-left b{background:var(--yellow);color:#000;opacity:0;transform:scale(.3)}
+.khom .cx-left{visibility:visible}
+.khom .cx-left>span{opacity:0;transform:scale(.5)}
+.khom .cx-left b{opacity:1;transform:none}
+.cx-side.end{display:grid;place-items:center}
+.cx-side.end>*{grid-area:1/1}
+.cx-del{padding:0;background:rgba(255,56,60,.16);color:#ff383c;opacity:0;transform:scale(.3);pointer-events:none}
+.khom .cx-del{opacity:1;transform:none;pointer-events:auto}
+.khom .cx-del:disabled{opacity:.35}
+.khom .cx-frm{opacity:0;pointer-events:none}
+.btn.red{background:#ff383c;color:#fff}
+.cx-shutter.full{opacity:.3}
+.cx-fly{position:absolute;z-index:5;object-fit:cover;border:2px solid #fff;pointer-events:none;will-change:transform}
+.cx-kho{display:none;flex:none;gap:8px;min-width:0;padding:16px 16px 0;margin-bottom:-13px;overflow:auto hidden;scrollbar-width:none;position:relative;z-index:1}
+.cx-kho::-webkit-scrollbar{display:none}
+.khom .cx-kho{display:flex}
+.cx-kho button{position:relative;flex:none;width:65px;height:65px;padding:0;border-radius:12px;overflow:hidden;background:#1c1c1c}
+.cx-kho button:first-child{margin-left:auto}
+.cx-kho button:last-child{margin-right:auto}
+.cx-kho img{display:block;width:100%;height:100%;object-fit:cover}
+.cx-kho .on::after{content:"";position:absolute;inset:0;border:2.5px solid var(--yellow);border-radius:12px}
+.cx-kho em{right:5px;top:5px;min-width:18px;height:18px;padding:0 5px;font-size:11px}
+.camx.khom .cx-ring{display:block}
+.short .cx-kho{padding-top:8px;margin-bottom:0}
 .cx-pickf{display:none;flex:none;padding:20px 0 24px;min-width:0}
 .camx.pickf .cx-pickf{display:block}
 .camx.pickf .cx-tools{display:none}
@@ -286,7 +319,7 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 .fr-two .btn{flex:1;font-size:16px}
 .cx-acts{display:flex;align-items:center;gap:16px;margin-left:auto;margin-right:16px} /* Figma 724:1210 */
 .cx-top{height:92px;padding:32px 16px 16px}
-.cx-left{display:flex;align-items:center;justify-content:center;padding:0;flex:none;color:#fff}
+.cx-left{display:grid;place-items:center;width:72px;height:68px;padding:0;flex:none;color:#fff}
 .cx-shutter{width:80px;height:80px;padding:0;flex:none;border-radius:50%;border:4px solid #3e3e3e;display:flex;align-items:center;justify-content:center;position:relative}
 .cx-shutter svg{position:absolute;inset:-4px;width:calc(100% + 8px);height:calc(100% + 8px);transform:rotate(-90deg);pointer-events:none}
 .cx-shutter circle{fill:none;stroke:#fff;stroke-width:4;stroke-dasharray:1 1;stroke-dashoffset:1;opacity:0;transition:stroke-dashoffset .35s ease-out}
@@ -441,7 +474,7 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 .sh .xp-main{min-width:0}
 .sh .xp-view{flex:1;min-height:0;min-width:0}
 .sh .xp-view img,.sh .xp-view video{display:block;max-width:100%;max-height:100%;border-radius:7px;background:#141414}
-.sh .xp-view p,.sh-left{font:500 14px/20px var(--font);color:rgba(255,255,255,.6);text-align:center}
+.sh .xp-view p{font:500 14px/20px var(--font);color:rgba(255,255,255,.6);text-align:center}
 .sh .xp-top{grid-template-columns:auto 1fr auto}
 .sh .xp-top .hm-logo{justify-self:start}
 .sh .btn:disabled{opacity:.4}
@@ -449,6 +482,9 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 .xp.sh-msg{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;padding:24px;text-align:center}
 .sh-msg b{font:700 24px/32px var(--font)}
 .sh-msg p{margin-top:8px;font:500 16px/24px var(--font);color:rgba(255,255,255,.6)}
-.sh .xp-act{flex-wrap:wrap}
-.sh-left{flex:1 0 100%}
 .land .sh .xp-view{height:100%}
+.land .cx-kho{grid-column:2;grid-row:2;align-self:end;margin:0;padding:8px 16px 0 0}
+.wide .cx-kho{grid-row:2/4;padding:16px 24px 0}
+.wide .cx-kho button{width:80px;height:80px;border-radius:14px}
+.wide .khom .cx-done{display:none}
+.wide .whole.khom .cx-export{display:block}
