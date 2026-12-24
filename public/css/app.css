@@ -16,7 +16,7 @@
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 html,body{margin:0;height:100%;scrollbar-width:none;background:#000;color:var(--text);font-family:var(--font);overscroll-behavior:none}
 body{display:flex;justify-content:center;-webkit-font-smoothing:antialiased;-webkit-user-select:none;user-select:none}
-button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation} /* bấm nhanh hai lần: iPhone không chờ và không phóng trang */
 input,textarea{font:inherit;color:inherit;-webkit-user-select:text;user-select:text}
 svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #app{position:fixed;left:var(--ax,0);top:var(--ay,0);width:var(--aw,100%);height:var(--ah,100dvh);overflow:hidden;background:var(--bg);isolation:isolate} /* cỡ khung do js/fit.js đặt */
@@ -139,6 +139,10 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 .cx-cb{width:40px;height:40px;border-radius:100px;color:#fff;display:flex;align-items:center;justify-content:center;padding:0;flex:none}
 .cx-cb.on{color:var(--yellow)}
 .cx-cb img{display:block}
+.cx-swap{display:grid}
+.cx-swap .mico{grid-area:1/1;opacity:0;transform:scale(.88);will-change:opacity,transform}
+.cx-swap .mico.now{opacity:1;transform:none;transition:transform .24s cubic-bezier(.22,1,.36,1)} /* hiện ngay, chỉ nảy nhẹ: mờ qua nhau sẽ tối đi một nhịp */
+[data-a=timer] .mico:not(:last-child){color:var(--yellow)} /* 3 và 5 giây; icon tắt màu trắng */
 .cx-tools{flex:none;padding:16px 0 0;display:flex;flex-direction:column;gap:16px}
 .cx-tools.none{display:none}
 .cx-slider{height:24px;padding:0 28px;touch-action:none;cursor:pointer}

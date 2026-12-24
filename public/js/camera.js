@@ -19,7 +19,10 @@ import { BACK, app, mico, sheet, toast } from './ui.js';
 import { freeCanvas, sleep, toBlob } from './util.js';
 
 const CAM_KEYS = ['smooth', 'white', 'lipstick', 'eye']; // màn chụp chỉ hiện các bộ lọc này cùng Auto và Reset (Figma 655:1235); trang Xuất có đủ
-const TIMER_ICON = { 0: 'timerOff', 3: 'timer3', 5: 'timer5' };
+const TIMERS = [[3, 'timer3'], [5, 'timer5'], [0, 'timerOff']]; // giây, icon; bấm thì đi theo thứ tự này
+// Các icon của một nút nằm chồng sẵn lên nhau, đổi trạng thái là hiện ngay và nảy nhẹ. Không dựng lại icon nên không bị chớp
+const swapIcons = (names, at) => `<span class="cx-swap">${names.map((n, i) => mico(n, 28).replace('class="mico"', `class="mico${i === at ? ' now' : ''}"`)).join('')}</span>`;
+const showIcon = (btn, at) => btn.querySelectorAll('.mico').forEach((el, i) => el.classList.toggle('now', i === at));
 const IDLE_MS = 60000; // lâu không ai chạm: giảm nhịp vẽ, ngừng ghi clip
 const COARSE = matchMedia('(pointer:coarse)').matches;
 
@@ -45,9 +48,9 @@ const page = () => `
     <div class="cx-top">
       <button class="cbtn clear" data-a="back" aria-label="Về trang chủ">${BACK}</button>
       <div class="cx-acts">
-        <button class="cx-cb" data-a="flash" aria-label="Flash">${mico(flash ? 'bolt' : 'boltSlash', 28)}</button>
+        <button class="cx-cb" data-a="flash" aria-label="Flash">${swapIcons(['boltSlash', 'bolt'], +flash)}</button>
         <button class="cx-cb" data-a="switch" aria-label="Đổi camera trước/sau">${mico('camSwitch', 28)}</button>
-        <button class="cx-cb" data-a="timer" aria-label="Hẹn giờ"></button>
+        <button class="cx-cb" data-a="timer">${swapIcons(TIMERS.map((x) => x[1]), TIMERS.findIndex((x) => x[0] === timer))}</button>
       </div>
       <button class="cx-export" data-a="export">Xuất</button>
     </div>
@@ -243,14 +246,20 @@ function render() {
   // Bật flash: chỉ lóe lúc chụp. Camera sau dùng đèn máy, camera trước dùng màn hình trắng.
   const drawFlash = async () => {
     const b = q('flash');
-    b.innerHTML = mico(flash ? 'bolt' : 'boltSlash', 28);
+    showIcon(b, +flash);
     b.setAttribute('aria-pressed', flash);
     if (facing === 'environment' && !torchable()) await sleep(600); // Android báo khả năng đèn chậm hơn hình một chút
     b.classList.toggle('off', facing === 'environment' && alive() && !torchable()); // máy không có đèn
   };
   q('flash').onclick = () => { flash = !flash; drawFlash(); };
-  const drawTimer = () => { q('timer').innerHTML = mico(TIMER_ICON[timer], 28); q('timer').classList.toggle('on', timer > 0); };
-  q('timer').onclick = () => { timer = timer === 0 ? 3 : timer === 3 ? 5 : 0; drawTimer(); };
+  const timerAt = () => TIMERS.findIndex((x) => x[0] === timer);
+  const drawTimer = () => {
+    const b = q('timer');
+    showIcon(b, timerAt());
+    b.classList.toggle('on', timer > 0);
+    b.setAttribute('aria-label', timer ? `Hẹn giờ ${timer} giây` : 'Hẹn giờ đang tắt');
+  };
+  q('timer').onclick = () => { timer = TIMERS[(timerAt() + 1) % TIMERS.length][0]; drawTimer(); };
 
   // ----- chụp -----
   // Tắt hẹn giờ = chụp thủ công (bấm là chụp 1 ảnh).
