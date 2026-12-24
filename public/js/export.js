@@ -1,6 +1,6 @@
 // Trang Xuất (Figma 662:1520, 682:1481): xem to một thứ, dải chọn gồm ảnh ghép, clip hậu trường, từng ảnh lẻ;
 // bên dưới là đổi khung, chữ, bộ lọc và lưu.
-import { S, camTarget, dropSet, ensureSlots, firstEmpty, hasPhotos, tplNow } from './state.js';
+import { S, camTarget, dropSet, fillFrame, firstEmpty, hasPhotos, tplNow } from './state.js';
 import { definePage, go } from './nav.js';
 import { allTexts, drawText, ensureFonts, exportBlob, renderComposite } from './render.js';
 import { askText, boxOf, place, shrink, wordLayer } from './words.js';
@@ -67,7 +67,7 @@ function render() {
   let t = tplNow();
   const shots = S.shots.slice(); // cả những ảnh không nằm trong khung
   const used = () => [...new Set(S.slots.filter((s) => s && s.photo))]; // ảnh đang ở trong khung
-  const clips = collectClips(used());
+  let clips = collectClips(used());
   const clipSlot = Math.max(0, shots.findIndex((s) => s.clip && s.clip === clips[0]));
   const clipRatio = clips[0] && clips[0].w ? clips[0].w / clips[0].h : t.slots[0].w / t.slots[0].h;
   const items = listItems(shots, clips), hasClip = items.some((it) => it.kind === 'clip');
@@ -211,7 +211,7 @@ function render() {
   }
 
   // ----- mở / đóng bảng khung, chữ, bộ lọc -----
-  const snapshot = () => ({ tpl: S.tpl, texts: copy(S.texts), own: shots.map((s) => s.texts && copy(s.texts)) });
+  const snapshot = () => ({ tpl: S.tpl, slots: S.slots.slice(), texts: copy(S.texts), own: shots.map((s) => s.texts && copy(s.texts)) });
   const setMode = (m, before = snapshot()) => {
     const opened = mode !== m;
     undo = before;
@@ -243,10 +243,11 @@ function render() {
       if (!view.isConnected) return;
     }
     if (keep) {
+      if (changed) { const c = collectClips(used()); if (c.length) clips = c; } // khung mới có thêm ảnh từ kho
       clipStale();
       if (hasClip) setTimeout(() => { if (view.isConnected && !mode) clipFor(clips); }, 300);
     } else {
-      S.tpl = undo.tpl; S.texts = undo.texts;
+      S.tpl = undo.tpl; S.slots = undo.slots; S.texts = undo.texts;
       shots.forEach((x, i) => { x.texts = undo.own[i]; });
       t = tplNow();
     }
@@ -292,9 +293,10 @@ function render() {
     x.load().then(() => { if (view.isConnected && t === x && cur.kind === 'sheet') drawBase(); }).catch(() => {});
   };
   const frames = framePicker(app.querySelector('.p-frame'), (id) => {
+    const from = t.slots.length;
     S.tpl = id;
     t = tplNow();
-    ensureSlots();
+    fillFrame(from);
     S.texts.forEach((x, i) => { if (!x.moved) place(x, t, i); });
     frames.follow();
     fit();

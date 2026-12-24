@@ -1,6 +1,6 @@
 // Màn chụp ảnh (Figma 727:1273). Thanh trên: về, flash, đổi camera, hẹn giờ, Xuất; giữa: khung thật, camera nằm trong ô đang chụp
 // (camera-board.js); dưới: thanh trượt + thẻ bộ lọc, rồi kho ảnh, nút chụp, đổi khung. Đủ ảnh thì thu ra cả khung, ẩn bộ lọc.
-import { MAX_SHOTS, S, camTarget, dropSet, dropShot, ensureSlots, firstEmpty, getCamSlot, hasPhotos, putPhoto, shotsFull, tplNow } from './state.js';
+import { MAX_SHOTS, S, camTarget, dropSet, dropShot, ensureSlots, fillFrame, firstEmpty, getCamSlot, hasPhotos, putPhoto, shotsFull, tplNow } from './state.js';
 import { definePage, go } from './nav.js';
 import { adoptCamera, alive, cameras, currentCamera, external, facing, mirrored, opening, parkStream, pickCamera, setLens, setMirror, setTorch, startStream, stopCamera, torchLost, torchable, wideMin } from './camera-stream.js';
 import { cameraBoard } from './camera-board.js';
@@ -242,10 +242,12 @@ function render() {
     if (now.loadSmall) now.loadSmall().then(set, set); else set();
   };
   function useFrame(id) {
+    const from = t.slots.length;
     S.tpl = id;
     t = tplNow();
+    fillFrame(from); // ảnh đang ở ô nào vẫn ở ô đó, ô trống lấy ảnh còn dư trong kho
     const n = t.slots.length;
-    const e = firstEmpty(); // ảnh đã chụp giữ nguyên theo thứ tự ô
+    const e = firstEmpty();
     aim(e >= 0 ? e : Math.min(idx, n - 1));
     if (e < 0) { whole = true; camTarget(-1); }
     frames.follow(); drawBoard();

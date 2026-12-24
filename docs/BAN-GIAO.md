@@ -100,7 +100,7 @@ Quy ước:
    - Mở bảng khung / chữ / bộ lọc thì ảnh giữ nguyên cỡ và vị trí: dải chọn và hàng nút chỉ ẩn đi (`visibility`), bảng nằm đè lên chỗ đó.
    - Gõ chữ: nút ✓ trên bàn phím iPhone (blur) = nút ✓ vàng, về màn chữ và kéo được ngay. Nút nền chữ (`.xp-bg`) nằm ngoài dải font. Icon đổi khung là `img/cam/khung.svg`; SVG được trình duyệt nhớ đệm nên đổi hình icon thì đổi luôn tên file.
 - Ảnh ghép không áp thêm màu; màu và làm đẹp nằm sẵn trong từng ảnh.
-- **Clip hậu trường** (`clip.js`, `mp4.js`), từ 24/12/2026: nối thẳng 2 giây trước mỗi lần chụp theo thứ tự ô, rồi 2 giây ảnh ghép; không hiệu ứng chuyển cảnh, không chiếu chậm, không phát lại. Khung 1 / 2 / 4 / 6 ảnh dài 4 / 6 / 10 / 14 giây; chụp liền tay chưa đủ 2 giây thì đoạn đó ngắn hơn. Ảnh chọn từ máy không có clip.
+- **Clip hậu trường** (`clip.js`, `mp4.js`), từ 24/12/2026: nối thẳng 2 giây trước mỗi lần chụp theo thứ tự ô, rồi 3 giây ảnh ghép (2 giây đầu phóng to dần từ 35% và xoay 30 độ về thẳng, 1 giây đứng yên); không hiệu ứng chuyển cảnh, không chiếu chậm, không phát lại. Khung 1 / 2 / 4 / 6 ảnh dài 5 / 7 / 11 / 15 giây; chụp liền tay chưa đủ 2 giây thì đoạn đó ngắn hơn. Ảnh chọn từ máy không có clip.
 - Màn chỉnh sửa cũ (preset màu, cắt, xoay) đã bỏ hẳn khỏi mã ngày 23/12/2026 (`imageproc.js`, `beauty-panel.js` không còn).
 
 - **Khung cơ bản** (`TEMPLATES` trong `templates.js`): 4 khung 1 / 2 / 4 / 6 ảnh, nền trắng, không chữ, không logo. Giấy luôn 10 × 15 cm (1200 × 1800 px; khung 2 ảnh nằm ngang 1800 × 1200). Mọi ô tỉ lệ 4:5, toạ độ nằm trong `layout(n)`: lề trên/hai bên 48px (4 mm), khe giữa các hàng 24px, khe trục giữa = 2 × lề bên để cắt đôi chia 2 người; khung 6 ảnh lề trên = dưới = 48px, hai bên 79px. Khung Giáng sinh sẽ thiết kế sau; 10 kiểu khung cũ trên 4 bố cục này (gồm Noel) còn trong git, commit `238bc76`.
@@ -169,6 +169,7 @@ Quy ước:
 - `S.shots` là mọi ảnh đã chụp, tối đa `MAX_SHOTS` = 10. `S.slots[i]` trỏ tới một ảnh trong kho hoặc là ô trống; một ảnh dùng được ở nhiều ô. Chụp lại một ô thì ảnh cũ vẫn ở trong kho. Chỉ `dropShot` và `dropSet` mới trả bộ nhớ ảnh.
 - `tray.js`: chồng ảnh cạnh nút chụp (0 ảnh: trống, 1 ảnh: một tấm, từ 2 ảnh: xoè ra kèm số đếm), hàng ảnh vuốt ngang, ảnh bay vào kho (`flyTo` trong `fx.js`, 0,6 giây).
 - Mở kho (lớp `khom`): chạm ô trên khung rồi chạm ảnh để đặt; số vàng là ô đang dùng ảnh. Nút đỏ xoá ảnh đang chọn, có hỏi lại. Ảnh vừa đặt mà xoá luôn thì ô lấy lại ảnh trước đó.
+- Đổi khung (màn chụp và trang Xuất): `fillFrame` tự lấy ảnh chưa dùng trong kho, theo thứ tự chụp, điền vào các ô trống. Kho không đủ thì điền hết số có, còn thiếu mới phải chụp.
 - Đủ 10 ảnh: nút chụp mờ, bấm vào thì mở kho.
 - Trang Xuất: dải chọn có mọi ảnh trong kho; clip chỉ nối các ảnh đang nằm trong khung.
 - Đã bỏ phần chọn ảnh có sẵn từ máy.

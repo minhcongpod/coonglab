@@ -76,6 +76,15 @@ export function putPhoto(i, photo) {
   S.slots[i] = shot;
   return shot;
 }
+// Vừa đổi sang khung khác: lấy ảnh chưa dùng trong kho điền vào ô trống, theo thứ tự chụp. from: số ô của khung trước,
+// ô mới lộ ra mà trùng ảnh với ô phía trước thì cũng coi là trống
+export function fillFrame(from) {
+  ensureSlots();
+  const n = nSlots();
+  for (let i = from; i < n; i++) if (S.slots[i].photo && S.slots.indexOf(S.slots[i]) < i) S.slots[i] = newSlot();
+  const now = S.slots.slice(0, n), rest = S.shots.filter((s) => !now.includes(s));
+  for (let i = 0; i < n && rest.length; i++) if (!S.slots[i].photo) S.slots[i] = rest.shift();
+}
 // Xoá hẳn một ảnh khỏi kho; ô nào đang dùng ảnh đó thì thành ô trống
 export function dropShot(shot) {
   S.shots = S.shots.filter((s) => s !== shot);

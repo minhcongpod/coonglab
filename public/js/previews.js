@@ -27,7 +27,7 @@ export function mini(id, px, { texts = [], empty = '#8e8e8e', mark = -1 } = {}) 
 }
 export const sheetMini = () => mini(S.tpl, 120, { texts: S.texts, empty: '#000' });
 
-// Ảnh ghép hiện tại, dùng cho 2 giây cuối của clip
+// Ảnh ghép hiện tại, dùng cho phần cuối của clip
 export async function sheetCanvas() {
   const t = tplNow(), k = 1100 / Math.max(t.w, t.h);
   if (t.load) await t.load().catch(() => {});

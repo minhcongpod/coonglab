@@ -89,6 +89,10 @@ async def flow_camera(b):  # chụp tự động, chụp lại, chữ, bộ lọ
     k = await g.evaluate(kho); await g.click('[data-a=shoot]'); await g.wait_for_timeout(1500)
     check('đủ 10 ảnh: bấm chụp thì mở kho, không chụp thêm', len(k['kho']) == 10 and len((await g.evaluate(kho))['kho']) == 10 and await g.evaluate("document.querySelector('.camx').classList.contains('khom')"), k)
     await g.click('[data-a=export]'); await g.wait_for_timeout(1500)
+    await g.click('.xp-act [data-a=frame]'); await g.wait_for_timeout(500); await g.click('.p-frame [data-id=basic-6]'); await g.wait_for_timeout(300); k = await g.evaluate(kho)
+    check('đổi sang khung 6 ảnh: tự lấy ảnh trong kho', len(k['o']) == 6 and all(k['o']) and len(set(k['o'])) == 6, k)
+    await g.click('.xp-top [data-a=back]'); await g.wait_for_timeout(400)
+    check('quay lại thì khung cũ giữ nguyên', (await g.evaluate(STATE))['tpl'] == 'ny-1-4' and len((await g.evaluate(kho))['o']) == 4)
     check('trang Xuất tắt hẳn camera', await g.evaluate("__tracks.every((t) => t.readyState === 'ended')"))
     await g.click('.xp-act [data-a=text]'); await g.keyboard.type('Chào 2027'); await g.click('.tx-in button'); await g.wait_for_timeout(300)
     where = "import('/js/state.js').then(({ S }) => S.texts[0].y)"

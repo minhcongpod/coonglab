@@ -171,7 +171,8 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 .cx-left>span{position:relative;width:44px;height:55px}
 .cx-left>span.in{animation:khoin .42s cubic-bezier(.34,1.6,.64,1)}
 @keyframes khoin{0%{scale:1.18}100%{scale:1}}
-.cx-left img{position:absolute;inset:0;width:44px;height:55px;object-fit:cover;border-radius:6px;border:1.5px solid #fff}
+.cx-left img{position:absolute;inset:0;width:44px;height:55px;object-fit:cover;border-radius:6px}
+.cx-left img:last-of-type{inset:1.5px;width:41px;height:52px;border-radius:4.5px;box-shadow:0 0 0 1.5px #fff} /* chỉ tấm trên cùng có viền; dùng bóng vì border bị làm tròn còn 1px */
 .cx-left img:nth-last-of-type(2){transform:translate(5px,1px) rotate(9deg)}
 .cx-left img:nth-last-of-type(3){transform:translate(-5px,1px) rotate(-10deg)}
 .cx-left em,.cx-kho em{position:absolute;display:flex;align-items:center;justify-content:center;border-radius:100px;background:var(--yellow);color:#000;font:700 12px/1 var(--font);font-style:normal}

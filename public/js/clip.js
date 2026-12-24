@@ -1,4 +1,4 @@
-// Clip hậu trường: ghép nối tiếp 2 giây trước mỗi lần chụp, cuối cùng là 2 giây ảnh thành phẩm. Cắt thẳng, không hiệu ứng chuyển cảnh.
+// Clip hậu trường: ghép nối tiếp 2 giây trước mỗi lần chụp, cuối cùng là 3 giây ảnh thành phẩm: phóng to dần, xoay 30 độ về thẳng. Các đoạn cắt thẳng, không hiệu ứng chuyển cảnh.
 // Khung 4 ảnh: 4 × 2 + 2 = 10 giây. Chụp liền tay chưa đủ 2 giây thì đoạn đó ngắn hơn.
 // Cách chính (H264Ring): nén H.264 bằng chip ngay khi chụp. Ở trang Xuất, makeClip giải nén, cắt đúng 2 giây cuối mỗi đoạn, nén lại
 // thành một file. Lỗi ở bước này thì ghép thẳng các đoạn.
@@ -112,7 +112,7 @@ async function outSize(clips) {
 }
 
 async function drawFrame(ctx, blob, w, h) {
-  if (blob instanceof HTMLCanvasElement) { ctx.drawImage(blob, 0, 0, w, h); return; }
+  if (typeof blob === 'function') { ctx.drawImage(blob(), 0, 0, w, h); return; } // ảnh thành phẩm, xem endCard
   const bm = await createImageBitmap(blob);
   // phủ kín khung (cover)
   const s = Math.max(w / bm.width, h / bm.height);
@@ -123,7 +123,8 @@ async function drawFrame(ctx, blob, w, h) {
 
 // ===== Dựng clip =====
 const FPS = 30;
-const PART = CLIP_MS / 1000 * FPS, END = 2 * FPS; // số khung của mỗi đoạn và của ảnh thành phẩm
+const PART = CLIP_MS / 1000 * FPS, END_S = 3, END = END_S * FPS; // số khung của mỗi đoạn; ảnh thành phẩm ở cuối 3 giây
+const MOVE_S = 2, TILT = 30 * Math.PI / 180, SMALL = 0.35; // ảnh thành phẩm phóng to dần từ 35%, vừa phóng vừa xoay 30 độ về thẳng, rồi đứng yên
 const secs = (c) => c.chunks.reduce((a, x) => a + x.dur, 0) / 1e6;
 
 // Giải nén một đoạn từ giây start: next(t) trả về khung hình tại giây t (VideoFrame, không được đóng)
@@ -235,29 +236,45 @@ async function composeFoot(clips, onProgress) {
   } catch (e) { if (src) src.close(); out.abort(); throw e; } finally { freeCanvas(cv); }
 }
 
-// Ảnh thành phẩm nằm gọn trong khung hình, nền là chính ảnh đó làm mờ
+// Ảnh thành phẩm trên nền là chính ảnh đó làm mờ. at(giây) vẽ khung hình tại giây đó rồi trả về canvas
 function endCard(sheet, w, h) {
-  const c = newCanvas(w, h), x = c.getContext('2d', { alpha: false });
+  const c = newCanvas(w, h), x = c.getContext('2d', { alpha: false }), bg = newCanvas(w, h), b = bg.getContext('2d', { alpha: false });
   const s = newCanvas(18, Math.max(2, Math.round((18 * h) / w))), sx = s.getContext('2d');
   const k = Math.max(s.width / sheet.width, s.height / sheet.height);
   sx.imageSmoothingQuality = 'high';
   sx.drawImage(sheet, (s.width - sheet.width * k) / 2, (s.height - sheet.height * k) / 2, sheet.width * k, sheet.height * k);
-  x.imageSmoothingQuality = 'high';
-  x.drawImage(s, 0, 0, w, h);
+  b.imageSmoothingQuality = 'high';
+  b.drawImage(s, 0, 0, w, h);
   freeCanvas(s);
-  x.fillStyle = 'rgba(0,0,0,.45)';
-  x.fillRect(0, 0, w, h);
-  const f = Math.min(w / sheet.width, h / sheet.height) * 0.94, fw = sheet.width * f, fh = sheet.height * f;
-  x.drawImage(sheet, (w - fw) / 2, (h - fh) / 2, fw, fh);
-  return c;
+  b.fillStyle = 'rgba(0,0,0,.45)';
+  b.fillRect(0, 0, w, h);
+  x.imageSmoothingQuality = 'high';
+  const f = Math.min(w / sheet.width, h / sheet.height) * 0.94;
+  let last = -1;
+  return {
+    at(sec) {
+      const p = Math.min(1, sec / MOVE_S), e = (1 - Math.cos(Math.PI * p)) / 2; // êm ở cả hai đầu
+      if (e === last) return c;
+      last = e;
+      x.setTransform(1, 0, 0, 1, 0, 0);
+      x.drawImage(bg, 0, 0);
+      x.translate(w / 2, h / 2);
+      x.rotate(-TILT * (1 - e));
+      const z = f * (SMALL + (1 - SMALL) * e);
+      x.scale(z, z);
+      x.drawImage(sheet, -sheet.width / 2, -sheet.height / 2);
+      return c;
+    },
+    free() { [c, bg, sheet].forEach(freeCanvas); },
+  };
 }
-// Phần cuối: 2 giây ảnh thành phẩm. sheet dùng xong là trả bộ nhớ
+// Phần cuối của clip. sheet dùng xong là trả bộ nhớ
 async function composeEnd({ w, h }, sheet) {
   const card = endCard(sheet, w, h), out = await writer(w, h);
   try {
-    for (let j = 0; j < END; j++) await out.add(card);
+    for (let j = 0; j < END; j++) await out.add(card.at(j / FPS));
     return await out.end();
-  } catch (e) { out.abort(); throw e; } finally { [card, sheet].forEach(freeCanvas); }
+  } catch (e) { out.abort(); throw e; } finally { card.free(); }
 }
 
 // Tạo clip. job: { clips, p: tiến độ 0..1, foot: phần hậu trường đã dựng, dùng lại khi chỉ đổi khung / chữ / bộ lọc }
@@ -280,13 +297,13 @@ export async function makeClip(job, sheet) {
   }
 }
 
-// Dự phòng: danh sách hình theo thời gian, cũng 2 giây mỗi đoạn + 2 giây ảnh thành phẩm
-function timeline(clips, sheet) {
+// Dự phòng: danh sách hình theo thời gian, cũng 2 giây mỗi đoạn + phần ảnh thành phẩm
+function timeline(clips, card) {
   const out = clips.flatMap((c) => {
     const dur = 1000 / (c.fps || CLIP_FPS);
     return c.frames.slice(-Math.ceil(CLIP_MS / dur)).map((img) => ({ img, dur }));
   });
-  for (let i = 0; i < 40; i++) out.push({ img: sheet, dur: 50 });
+  for (let i = 0; i < END_S * 20; i++) out.push({ img: () => card.at(i / 20), dur: 50 });
   return out;
 }
 
