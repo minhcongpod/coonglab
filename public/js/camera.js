@@ -2,7 +2,7 @@
 // (camera-board.js); dưới: thanh trượt + thẻ bộ lọc, rồi ảnh từ máy, nút chụp, đổi khung. Đủ ảnh thì thu ra cả khung, ẩn bộ lọc.
 import { S, camTarget, dropSet, ensureSlots, firstEmpty, getCamSlot, hasPhotos, putPhoto, tplNow } from './state.js';
 import { definePage, go } from './nav.js';
-import { alive, facing, opening, parkStream, setLens, setTorch, startStream, stopCamera, torchLost, torchable, wideMin } from './camera-stream.js';
+import { adoptCamera, alive, cameras, currentCamera, external, facing, mirrored, opening, parkStream, pickCamera, setLens, setMirror, setTorch, startStream, stopCamera, torchLost, torchable, wideMin } from './camera-stream.js';
 import { cameraBoard } from './camera-board.js';
 import { beautyParams, live } from './live.js';
 import { SLIDER, bindSlider, cardRow } from './adjust.js';
@@ -15,7 +15,7 @@ import { mini } from './previews.js';
 import { pickPhoto } from './shoot.js';
 import { lineIn, popIn } from './fx.js';
 import { pinchValue } from './zoom.js';
-import { isIOS, STANDALONE } from './fit.js';
+import { isIOS, isWide, STANDALONE } from './fit.js';
 import { BACK, app, mico, sheet, toast } from './ui.js';
 import { freeCanvas, sleep, toBlob } from './util.js';
 
@@ -70,6 +70,8 @@ const page = () => `
       </div>
       <i class="cx-shade"></i>
     </div>
+    <button class="cx-big" data-a="big" aria-label="Đổi khung"><img alt=""></button>
+    <button class="btn lg y cx-done" data-a="done">Xuất ảnh</button>
     <div class="cx-tools">
       ${SLIDER}
       <div class="cx-adjrow"></div>
@@ -78,7 +80,7 @@ const page = () => `
     <div class="cx-row2">
       <div class="cx-side"><button class="cx-left photo" data-a="left" aria-label="Chọn ảnh từ máy">${mico('imageFill', 32)}</button></div>
       <button class="cx-shutter" data-a="shoot" aria-label="Chụp"><svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="38" pathLength="1"/></svg><i></i></button>
-      <div class="cx-side end"><button class="cx-frm" data-a="frame" aria-label="Đổi khung"><img alt=""><b>${mico('check')}</b></button></div>
+      <div class="cx-side end"><button class="cx-frm" data-a="frame" aria-label="Đổi khung"><img alt=""><u>${mico('khung', 32)}</u><b>${mico('check')}</b></button></div>
     </div>
     <div class="flashfx"></div>
   </div>`;
@@ -111,7 +113,7 @@ function render() {
   let zoom = 1;
   const crop = () => Math.max(1, zoom);
   const viewSize = () => ({ W: vf.clientWidth, H: vf.clientHeight, zoom: crop() });
-  const flip = () => facing === 'user'; // selfie luôn lật gương để chữ trên ảnh không bị ngược
+  const flip = mirrored; // selfie luôn lật gương; camera ngoài thì tuỳ khách chọn
 
   // ----- khung và các ô ảnh -----
   const aim = (i) => { idx = i; whole = false; camTarget(i); };
@@ -189,6 +191,7 @@ function render() {
       if (now !== t || !open()) return;
       im.src = mini(now.id, 240, { empty: '#000', mark: whole ? -1 : idx });
       im.style.cssText = now.w > now.h ? 'width:60px' : 'height:60px';
+      if (isWide()) q('big').firstElementChild.src = mini(now.id, 800, { empty: '#000', mark: whole ? -1 : idx }); // màn lớn: khung xem to ở bảng bên phải
     };
     if (now.loadSmall) now.loadSmall().then(set, set); else set();
   };
@@ -201,6 +204,8 @@ function render() {
     if (e < 0) { whole = true; camTarget(-1); }
     frames.follow(); drawBoard();
   }
+  q('done').onclick = () => q('export').click();
+  q('big').onclick = () => q('frame').click();
   q('frame').onclick = () => {
     camx.classList.toggle('pickf');
     q('frame').setAttribute('aria-label', picking() ? 'Xong' : 'Đổi khung');
@@ -219,15 +224,15 @@ function render() {
     while (open() && run === settling) {
       const now = performance.now(), w = video.videoWidth, h = video.videoHeight;
       if (`${w}x${h}` !== size) { size = `${w}x${h}`; since = now; }
-      const right = !COARSE || w === h || (h > w) === (innerHeight > innerWidth);
+      const right = !COARSE || external() || w === h || (h > w) === (innerHeight > innerWidth);
       if (w && ((video.readyState >= 2 && right && now - since >= 200) || now - t0 > 1000)) break;
       await sleep(30);
     }
     if (run === settling) vf.classList.remove('wait');
   };
   // Mở camera (đang chạy sẵn thì chỉ gắn lại vào khung ngắm). Trả về true nếu có hình
-  const connect = async (side) => {
-    const got = await startStream(video, side);
+  const connect = async (side, again) => {
+    const got = await startStream(video, side, again);
     if (got === 'gone') return false;
     errBox.hidden = got === 'ok';
     if (got !== 'ok') {
@@ -236,6 +241,8 @@ function render() {
       return false;
     }
     onVideo();
+    // lần đầu cấp quyền, mở xong mới đọc được tên camera: có camera ngoài thì chuyển sang
+    if (isWide() && !again && open() && await adoptCamera() && open()) return connect(undefined, true);
     return open();
   };
   const onVideo = () => {
@@ -246,8 +253,38 @@ function render() {
     if (vf.classList.contains('wait')) settle();
     drawFlash();
   };
+  const useCamera = async (c) => {
+    pickCamera(c);
+    vf.classList.add('wait');
+    zoom = 1;
+    if (!await connect(undefined, true) && open()) toast('Không mở được camera này');
+  };
+  // Màn lớn có nhiều camera: hiện danh sách để chọn. Điện thoại, iPad không cắm gì: đổi trước / sau như cũ
+  async function cameraList() {
+    const list = await cameras(), now = currentCamera() || {};
+    if (!list.length || (COARSE && !list.some((c) => c.ext))) return false;
+    const on = (c) => (now.id ? c.id === now.id : c.label === now.label), esc = (x) => x.replace(/[<&"]/g, (m) => ({ '<': '&lt;', '&': '&amp;', '"': '&quot;' })[m]);
+    const v = await sheet(`<div class="cx-cams"><b>Camera</b>${list.map((c, i) => `<button class="${on(c) ? 'on' : ''}" data-v="${i}"><span>${esc(c.label)}</span>${on(c) ? mico('check', 20) : ''}</button>`).join('')}<button class="flip" data-v="flip"><span>Lật gương</span><i class="${mirrored() ? 'on' : ''}"></i></button></div>`, true);
+    if (v === 'flip') { pickCamera(list.find(on) || list[0]); setMirror(!mirrored()); mirror(); } else if (v && !on(list[v])) await useCamera(list[v]);
+    return true;
+  }
+  // cắm thêm hoặc rút camera ngoài
+  if (isWide() && navigator.mediaDevices && navigator.mediaDevices.addEventListener) {
+    let known = null, wait = 0;
+    cameras().then((l) => { known = l; });
+    navigator.mediaDevices.addEventListener('devicechange', () => {
+      clearTimeout(wait);
+      wait = setTimeout(async () => {
+        const list = await cameras(), fresh = known && list.find((c) => c.ext && !known.some((k) => k.id === c.id));
+        known = list;
+        if (!open() || opening) return;
+        if (fresh && !running && !shooting) { await useCamera(fresh); toast(`Đang dùng ${fresh.label}`); } else if (!alive()) { vf.classList.add('wait'); await connect(undefined, true); toast('Camera vừa bị rút, đã về camera của máy'); }
+      }, 500);
+    }, { signal: off.signal });
+  }
   q('switch').onclick = async () => {
     if (opening) return;
+    if (isWide() && await cameraList()) return;
     // chỉ đổi khi camera kia đã mở xong; máy chỉ có một camera thì giữ nguyên, không lật hình
     vf.classList.add('wait');
     if (await connect(facing === 'user' ? 'environment' : 'user')) { zoom = 1; mirror(); } else onVideo();
@@ -295,6 +332,15 @@ function render() {
     countEl.hidden = true;
     counting = false;
   }
+  // bàn phím, nút bấm từ xa Bluetooth: phím cách hoặc Enter là chụp. Đang đi bằng phím Tab thì để phím bấm nút đang chọn
+  let tabbing = false;
+  addEventListener('pointerdown', () => { tabbing = false; }, { signal: off.signal });
+  addEventListener('keydown', (e) => {
+    if (e.key === 'Tab') tabbing = true;
+    if ((e.key !== ' ' && e.key !== 'Enter') || tabbing || app.querySelector('.scrim, .busy')) return;
+    e.preventDefault();
+    if (!e.repeat) shutter.click();
+  }, { signal: off.signal });
   shutter.onclick = async () => {
     if (running || counting) { stopRun(); return; } // vừa bấm dừng: chờ hết giây đang đếm
     if (backToCell()) return;

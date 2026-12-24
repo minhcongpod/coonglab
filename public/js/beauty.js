@@ -631,7 +631,7 @@ import { dropFinder, faceFinder } from './face.js';
   CoongBeauty.prototype.renderFrame = function (maxSide, src) {
     var v = src || this.video, gl = this.gl;
     if (!gl || !v.videoWidth || v.readyState < 2) return false;
-    var vw = v.videoWidth, vh = v.videoHeight, sc = Math.min(1, (maxSide || this.opts.maxSide) / Math.max(vw, vh));
+    var vw = v.videoWidth, vh = v.videoHeight, sc = Math.min(1, (maxSide || (src ? 0 : this.liveSide) || this.opts.maxSide) / Math.max(vw, vh));
     var w = Math.round(vw * sc), h = Math.round(vh * sc);
     var prevW = this._w;
     this._resize(w, h);

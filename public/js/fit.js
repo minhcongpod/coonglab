@@ -1,6 +1,7 @@
 // Co giãn theo màn hình, cùng quy tắc với Coong Nợ (fitZoom) và Coong Cafe (fit):
 // - điện thoại (rộng ≤ 500): phóng cả giao diện theo bề ngang 390, máy dài thì cao thêm, luôn lấp kín màn hình
-// - máy tính bảng, máy tính: khung 390 × 844 đặt giữa, phóng vừa cửa sổ, bo góc
+// - MacBook, máy tính dùng chuột, cửa sổ rộng hơn cao: kín màn hình, hình lớn bên trái, bảng điều khiển 390 bên phải; lớp html.wide (kèm .land)
+// - iPad, cửa sổ hẹp: khung 390 × 844 đặt giữa, phóng vừa màn hình, bo góc; lớp html.dev
 // - thêm cho Coong Lab: điện thoại xoay ngang (cao ≤ 500) dùng bố cục 2 cột, lớp html.land;
 //   màn hình lùn (cao dưới 700 sau khi phóng) bớt khoảng trống, lớp html.short
 const FW = 390, FH = 844;
@@ -13,7 +14,8 @@ function fit() {
   const de = document.documentElement;
   const w = innerWidth, h = innerHeight;
   if (!w || !h) return;
-  const land = w > h && h <= 500;
+  const wide = !COARSE && h > 500 && w > h * 1.15;
+  const land = wide || (w > h && h <= 500);
   const phone = w <= 500 && !land;
   // app ghim ra màn hình chính trên iPhone: innerHeight có lúc hụt tới ~50px so với màn hình thật (xem docs Coong Nợ)
   const sa = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
@@ -22,9 +24,11 @@ function fit() {
     const sh = Math.max(screen.width, screen.height);
     if (sh > h && sh - h <= 80) full = sh;
   }
-  Z = land ? h / FW : phone ? w / FW : Math.min(w / FW, h / FH);
-  const aw = land ? w / Z : FW;
-  const ah = land ? FW : phone ? full / Z : FH;
+  // cửa sổ thấp giữ cỡ nút 1:1, thấp quá 700 mới thu nhỏ
+  Z = wide ? (h >= FH ? h / FH : Math.min(1, h / 700)) : land ? h / FW : phone ? w / FW : Math.min(w / FW, h / FH);
+  const dev = !land && !phone;
+  const aw = dev ? FW : w / Z;
+  const ah = dev ? FH : (phone ? full : h) / Z;
   de.style.zoom = Z;
   const set = (k, v) => de.style.setProperty(k, v);
   set('--z', Z);
@@ -32,10 +36,11 @@ function fit() {
   set('--ah', ah + 'px');
   // đặt khung vào đúng pixel nguyên để mép không bị lộ vạch
   set('--ax', Math.round((w - aw * Z) / 2) / Z + 'px');
-  set('--ay', (land || phone ? 0 : Math.round((h - ah * Z) / 2) / Z) + 'px');
+  set('--ay', (dev ? Math.round((h - ah * Z) / 2) / Z : 0) + 'px');
   de.classList.toggle('land', land);
   de.classList.toggle('short', !land && ah < 700);
-  de.classList.toggle('dev', !land && !phone);
+  de.classList.toggle('wide', wide);
+  de.classList.toggle('dev', dev);
   // iPhone chỉ vẽ kín tới đáy khi trang cuộn được, nên trang ghim cao hơn màn hình 1px
   document.body.style.minHeight = sa ? full / Z + 1 + 'px' : '';
 }
@@ -44,6 +49,8 @@ addEventListener('resize', fit);
 // iPhone báo kích thước khác lúc mới mở / xoay máy / quay lại app: đo lại vài lần
 const refit = () => { fit(); dispatchEvent(new Event('refit')); };
 ['pageshow', 'load', 'orientationchange'].forEach((t) => addEventListener(t, () => { refit(); setTimeout(refit, 300); setTimeout(refit, 1200); }));
+
+export const isWide = () => document.documentElement.classList.contains('wide'); // bố cục MacBook
 
 // Độ nét canvas: tính cả mức phóng của giao diện
 export const canvasDpr = () => Math.min((window.devicePixelRatio || 1) * Z, 3);

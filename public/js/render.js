@@ -1,4 +1,5 @@
 // Vẽ thành phẩm (khung + ảnh + chữ) lên canvas. Dùng chung cho xem trước và xuất file.
+import { drawQr, qrSpot } from './qr.js';
 import { resolveTemplate } from './templates.js';
 import { freeCanvas, newCanvas, toBlob } from './util.js';
 
@@ -109,6 +110,8 @@ export function renderComposite(ctx, st, { scale = 1, quality = 'preview', empty
   });
   tpl.fg(ctx, tpl.w, tpl.h);
   st.texts.forEach((t) => drawText(ctx, t, tpl));
+  const spot = st.qr && qrSpot(tpl); // mã QR nằm trên cùng để luôn quét được
+  if (spot) drawQr(ctx, st.qr.m, spot);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
 }
 

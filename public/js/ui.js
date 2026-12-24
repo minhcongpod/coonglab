@@ -9,7 +9,7 @@ export const LOGO = `<svg viewBox="0 8.58 153.6 27.42" width="140" height="25" f
 export const mico = (name, s = 24) => `<span class="mico" style="width:${s}px;height:${s}px;-webkit-mask-image:url(/img/cam/${name}.svg?v=2);mask-image:url(/img/cam/${name}.svg?v=2)"></span>`;
 export const BACK = '<svg class="ic"><use href="#i-back"/></svg>';
 // Icon đổi theo trạng thái chỉ được tải khi hiện ra lần đầu nên bấm vào bị trễ: tải sẵn hết ngay khi mở app, giữ trong một lớp ẩn
-const WARM = ['imageFill', 'timer3', 'timer5', 'timerOff', 'bolt', 'boltSlash', 'camSwitch', 'check', 'khung', 'text', 'filter', 'inboxDown', 'bgNone', 'bgSolid', 'bgSoft', 'scale', 'times'];
+const WARM = ['imageFill', 'timer3', 'timer5', 'timerOff', 'bolt', 'boltSlash', 'camSwitch', 'check', 'khung', 'text', 'filter', 'inboxDown', 'link', 'bgNone', 'bgSolid', 'bgSoft', 'scale', 'times'];
 export const warmIcons = () => document.body.insertAdjacentHTML('beforeend', `<div aria-hidden="true" style="position:fixed;left:0;top:0;width:0;height:0;overflow:hidden;pointer-events:none">${WARM.map((k) => mico(k)).join('')}</div>`);
 
 let toastTimer = 0;

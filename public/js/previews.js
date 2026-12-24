@@ -33,7 +33,7 @@ export async function sheetCanvas() {
   if (t.load) await t.load().catch(() => {});
   await ensureFonts(allTexts(S));
   const c = newCanvas(Math.round(t.w * k), Math.round(t.h * k));
-  renderComposite(c.getContext('2d'), S, { scale: k });
+  renderComposite(c.getContext('2d'), { ...S, qr: null }, { scale: k });
   return c;
 }
 

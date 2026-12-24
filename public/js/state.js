@@ -38,13 +38,14 @@ import { freePhoto } from './photo.js';
  * @property {() => 0|1|2} [art]               0 chưa tải, 1 có bản nhỏ, 2 có bản đủ cỡ
  */
 
-/** @type {{view: string, tpl: string, tplCat: string, slots: Slot[], texts: Word[]}} */
+/** @type {{view: string, tpl: string, tplCat: string, slots: Slot[], texts: Word[], qr: {id: string, m: number[][]}|null}} */
 export const S = {
   view: 'home',
   tpl: DEFAULT_TPL,
   tplCat: 'all', // tab đang chọn ở trang chủ
   slots: [],
   texts: [], // chữ trên ảnh ghép; chữ riêng của một ảnh nằm trong slot.texts
+  qr: null, // { id, m } mã QR của link xem ảnh, xem share.js; null thì ảnh không có mã
 };
 
 export const tplNow = () => resolveTemplate(S.tpl);
@@ -81,6 +82,6 @@ export const getCamSlot = () => camSlot;
 // Bỏ cả bộ ảnh đang làm (ảnh, chữ, clip) để bắt đầu lại
 export function dropSet() {
   S.slots.forEach((s) => { if (s && s.photo) freePhoto(s.photo); });
-  S.slots = []; S.texts = [];
+  S.slots = []; S.texts = []; S.qr = null;
   ensureSlots(); camTarget(0);
 }

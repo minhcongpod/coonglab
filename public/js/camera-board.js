@@ -5,6 +5,7 @@ import { scaleTo } from './photo.js';
 import { freeCanvas } from './util.js';
 import { pinchZoom } from './zoom.js';
 import { slideEdge } from './fx.js';
+import { isWide } from './fit.js';
 
 const WIDE = 0.83;   // ô đang chụp chiếm 83% bề ngang
 const TOP = 32;      // khoảng trống phía trên ô đang chụp
@@ -65,7 +66,7 @@ export function cameraBoard(main, { pick, toggle }) {
       k = zoomOf(r);
       const w = t.w * k;
       x = W / 2 - (r.x + r.w / 2) * k;
-      x = w >= W ? Math.min(0, Math.max(W - w, x)) : (W - w) / 2; // khung luôn phủ kín bề ngang
+      if (!isWide()) x = w >= W ? Math.min(0, Math.max(W - w, x)) : (W - w) / 2; // điện thoại: khung luôn phủ kín bề ngang; màn lớn: ô luôn ở chính giữa
       y = Math.min(TOP, (H - r.h * k) / 2) - r.y * k;
     }
     box = { x, y, w: t.w * k, h: t.h * k };

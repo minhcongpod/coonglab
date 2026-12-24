@@ -9,7 +9,8 @@ Cập nhật: 24/12/2026.
 ## 2. Hạ tầng
 
 - **Firebase project:** `coonglab` (gói Spark miễn phí). **Hosting site:** `coonglab` → coonglab.web.app.
-- Chỉ dùng Hosting + Analytics (`public/js/firebase.js`, tải sau 1,5 giây, lỗi thì bỏ qua). Không có Firestore, không lưu ảnh lên máy chủ: mọi xử lý ảnh chạy trên máy người dùng.
+- **Storage** (cần gói Blaze, xem mục 4d): chỉ cho link xem ảnh 3 ngày ở bố cục MacBook. Chưa bật thì app tự ẩn mã QR.
+- Ngoài ra chỉ dùng Hosting + Analytics (`public/js/firebase.js`, tải sau 1,5 giây, lỗi thì bỏ qua). Không có Firestore, ngoài link 3 ngày thì không lưu ảnh lên máy chủ: mọi xử lý ảnh chạy trên máy người dùng.
 - Không build. Thư viện ngoài: Google Fonts (Space Grotesk, Patrick Hand, Space Mono, đều có tiếng Việt), Firebase JS SDK 10.12.2 từ gstatic.
 
 ## 3. Deploy
@@ -111,7 +112,10 @@ Quy ước:
 ## 4c. Co giãn theo màn hình (`public/js/fit.js`, cùng quy tắc Coong Nợ / Coong Cafe)
 
 - Mọi kích thước trong CSS viết theo khung Figma 390 × 844. `fit()` đặt `zoom` cho `<html>` và các biến `--z`, `--aw`, `--ah`, `--ax`, `--ay` (cỡ và vị trí `#app`).
-- Điện thoại (rộng ≤ 500): zoom = rộng / 390, cao = màn hình / zoom. Máy tính bảng, máy tính (lớp `dev`): khung 390 × 844 ở giữa, zoom = min(rộng/390, cao/844), bo góc 34.
+- Điện thoại (rộng ≤ 500): zoom = rộng / 390, cao = màn hình / zoom.
+- MacBook, máy tính dùng chuột (cao > 500, rộng > 1,15 lần cao): lớp `wide` (luôn kèm `land`), kín màn hình, hình lớn bên trái, bảng điều khiển 390 bên phải. CSS ở cuối `app.css`. Trang chủ có `.hm-side` thay thanh đáy; màn chụp có khung xem to `.cx-big`, đủ ảnh thì có nút Xuất to `.cx-done`.
+- iPad, cửa sổ hẹp (lớp `dev`): khung 390 × 844 ở giữa, zoom = min(rộng/390, cao/844), bo góc 34. POD chốt không làm bố cục riêng cho iPad (24/12/2026).
+- **Camera ngoài** (24/12/2026, `camera-stream.js`): cắm webcam USB là tự chuyển sang, rút ra thì về camera của máy, nhớ lựa chọn trong `localStorage` (`lab-camera`, `lab-mirror:<tên>`). Chỉ chạy ở bố cục MacBook. Nút đổi camera mở danh sách camera và công tắc Lật gương. Camera ngoài xin hình 2560 × 1440. Phím cách hoặc Enter là chụp.
 - Thêm so với hai app kia: xoay ngang (cao ≤ 500, lớp `land`) dùng lưới 2 cột; màn lùn (cao dưới 700 sau zoom, lớp `short`) bớt khoảng trống.
 - `env(safe-area-inset-*)` không bị zoom nên luôn chia cho `--z` (biến `--sat`, `--sab`, `--sal`, `--sar`). Canvas dùng `canvasDpr()` để nét theo zoom. Không dùng `vh`/`dvh` trong CSS.
 - Máy tính dùng chuột: kéo hoặc lăn chuột để cuộn các dải ngang.
@@ -150,6 +154,15 @@ Quy ước:
 - **Tự động** = Mịn da 30% + Sáng da 20% + Son 20%. Son cần nhận diện khuôn mặt nên app tải MediaPipe ngay khi mở camera; son vẽ cho mọi người trong hình (tối đa 4 mặt), chỉnh Mắt chỉ áp dụng cho một mặt. Mỗi lần vào màn chụp đều bật Tự động (đi đổi khung rồi quay lại thì giữ chỉnh đang có). Bật thì thẻ Auto có nền vàng mờ, icon và chữ vàng; bấm lại để tắt hết; kéo tay bất kỳ thanh nào thì Tự động tắt.
 - Thông số chỉ giữ trong phiên chụp (không lấy lại thông số cũ khi mở camera). Bộ nhận diện khuôn mặt (~13MB) chỉ tải khi dùng Mắt hoặc Son.
 - Icon lấy từ Figma đặt ở `public/img/cam/` (bolt, timer3, timer5, timerOff, camSwitch…). Icon các thẻ bộ lọc vẽ riêng trong `ICONS` của `adjust.js`. Icon hẹn giờ: Figma 730:1921 (24/12/2026).
+
+## 4d. Mã QR và link xem ảnh 3 ngày (24/12/2026)
+
+- Chỉ chạy ở bố cục MacBook (`isWide()`). Mở trang Xuất là bộ ảnh được tải lên ngay, vì mã QR hiện trên ảnh ghép và khách có thể quét từ màn hình. Điện thoại không tải gì lên.
+- `share.js`: tạo ID ngẫu nhiên, tải file `m` trước (lên được thì mới hiện mã), rồi ảnh ghép, clip, ảnh lẻ. Sửa khung, chữ, bộ lọc rồi bấm ✓ thì thành link mới; ảnh lẻ không đổi thì dùng lại file cũ. Không lưu lịch sử link.
+- `qr.js`: tạo mã và bảng `SPOT` ghi chỗ đặt mã trên từng khung, 124 đến 155 px (1 đến 1,3 cm khi in). Thêm khung mới thì thêm một dòng vào `SPOT`; thiếu thì app tự tìm chỗ không chạm ô ảnh. Khung 2, 4, 6 ảnh in xong cắt đôi nên mã luôn nằm trọn ở nửa bên phải; hai khung `basic-6`, `ny-10-6` không còn chỗ trống nên mã chạm nhẹ góc dưới của ảnh cuối.
+- `shared.js`: trang `/x/{ID}`, chỉ xem, lưu, chép link, tạo bộ mới.
+- `storage.rules`: không liệt kê, không sửa, không xoá; quá 3 ngày thì không đọc được. File thật do quy tắc vòng đời của bucket xoá.
+- Bật lần đầu: nâng gói Blaze → Console → Storage → Get started → `npx firebase-tools deploy --only storage --config firebase.storage.json --project coonglab` → đặt CORS và vòng đời 3 ngày cho bucket (Cloud Shell). `storage.rules` để ở file cấu hình riêng để lệnh deploy Hosting không bị lỗi khi Storage chưa bật.
 
 ## 5. Thiết kế
 

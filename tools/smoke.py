@@ -61,7 +61,7 @@ async def shoot_by_hand(g):
 
 async def flow_camera(b):  # chụp tự động, chụp lại, chữ, bộ lọc, lưu, bộ mới
     c, g = await page(b)
-    await g.click('[data-tpl=ny-1-4]'); await g.click('[data-act=use]'); await g.wait_for_timeout(1800)
+    await g.click('[data-tpl=ny-1-4]'); await g.click('[data-act=use]:visible'); await g.wait_for_timeout(1800)
     await g.click('[data-a=shoot]'); await until(g, 4); s = await g.evaluate(STATE)
     check('hẹn giờ: tự chụp đủ 4 ô, có clip', s['anh'] == 4 and s['clip'] == 4, s)
     await shoot_by_hand(g)
@@ -127,7 +127,7 @@ async def flow_files(b, tmp):  # ảnh từ máy, khung tự tải lên
 
 async def flow_edge(b):  # từ chối quyền, dừng hẹn giờ, máy không có WebCodecs, màn hình nhỏ và xoay ngang
     c, g = await page(b, denied='true')
-    await g.click('[data-act=use]'); await g.wait_for_timeout(800)
+    await g.click('[data-act=use]:visible'); await g.wait_for_timeout(800)
     check('từ chối quyền: hiện nút Cấp quyền', await g.locator('[data-a=allow]').inner_text() == 'Cấp quyền')
     await g.evaluate('window.__denied = false'); await g.click('[data-a=allow]'); await g.wait_for_timeout(1200)
     check('cấp quyền xong: có hình', await g.evaluate("document.querySelector('.cx-vf video').videoWidth > 0 && document.querySelector('.err').hidden"))
@@ -135,7 +135,7 @@ async def flow_edge(b):  # từ chối quyền, dừng hẹn giờ, máy không 
     check('bấm lần nữa thì dừng hẹn giờ', (await g.evaluate(STATE))['anh'] == 0 and await g.evaluate("document.querySelector('.cx-count').hidden"))
     await c.close()
     c, g = await page(b, js='delete window.VideoEncoder;')
-    await g.click('[data-tpl=ny-1-2]'); await g.click('[data-act=use]'); await g.wait_for_timeout(2500); await shoot_by_hand(g); await g.wait_for_timeout(2200) # tắt hẹn giờ mới bắt đầu ghi sẵn clip
+    await g.click('[data-tpl=ny-1-2]'); await g.click('[data-act=use]:visible'); await g.wait_for_timeout(2500); await shoot_by_hand(g); await g.wait_for_timeout(2200) # tắt hẹn giờ mới bắt đầu ghi sẵn clip
     for _ in range(2): await g.click('[data-a=shoot]'); await g.wait_for_timeout(2200)
     s = await g.evaluate(STATE); check('không có WebCodecs: vẫn chụp và có clip', s['anh'] == 2 and s['clip'] == 2, s)
     await g.click('[data-a=export]'); await g.wait_for_timeout(800); await g.click('.xp-it.k-clip'); await g.wait_for_timeout(1500)
@@ -143,7 +143,7 @@ async def flow_edge(b):  # từ chối quyền, dừng hẹn giờ, máy không 
     check('không có lỗi', not g.errs, g.errs); await c.close()
     for w, h in ((320, 568), (844, 390), (1280, 800)):
         c, g = await page(b, w=w, h=h)
-        await g.click('[data-act=use]'); await g.wait_for_timeout(1500); await shoot_by_hand(g); await g.click('[data-a=shoot]'); await g.wait_for_timeout(900); await g.click('[data-a=export]'); await g.wait_for_timeout(600)
+        await g.click('[data-act=use]:visible'); await g.wait_for_timeout(1500); await shoot_by_hand(g); await g.click('[data-a=shoot]'); await g.wait_for_timeout(900); await g.click('[data-a=export]'); await g.wait_for_timeout(600)
         check(f'màn hình {w} × {h}: chụp và xuất', (await g.evaluate(STATE))['view'] == 'export' and not g.errs, g.errs); await c.close()
 
 async def main():

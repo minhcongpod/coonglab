@@ -100,7 +100,8 @@ async function preferWide(st) {
 
 // ----- mở camera trước / sau -----
 const SIZE = { width: { ideal: 1920 }, height: { ideal: 1920 } };
-const gum = (video) => navigator.mediaDevices.getUserMedia({ audio: false, video: { ...video, ...SIZE, frameRate: { ideal: 30 } } });
+const SHARP = { width: { ideal: 2560 }, height: { ideal: 1440 } }; // camera ngoài nằm ngang, ô ảnh chỉ lấy khoảng giữa nên cần nét hơn
+const gum = (video, size = SIZE) => navigator.mediaDevices.getUserMedia({ audio: false, video: { ...video, ...size, frameRate: { ideal: 30 } } });
 const sideOf = (st) => {
   const tr = st.getVideoTracks()[0];
   const f = tr.getSettings ? tr.getSettings().facingMode : '';
@@ -108,9 +109,43 @@ const sideOf = (st) => {
   return /back|rear|environment|sau/i.test(tr.label) ? 'environment' : 'user';
 };
 const isDenied = (e) => e && (e.name === 'NotAllowedError' || e.name === 'SecurityError');
+
+// ----- chọn đúng một camera: webcam, máy ảnh cắm qua USB (MacBook, iPad cổng USB-C). Nhớ cho lần sau -----
+const KEY = 'lab-camera';
+const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* bỏ qua */ } } };
+let saved = store.get(KEY);  // { id, label } khách đã chọn
+let picked = null;           // { id, label } camera đang chỉ định; null: chọn theo trước / sau
+const BUILTIN = /front|back|rear|trước|sau|facetime|built-?in|integrated|tích hợp|desk view|iphone|ipad/i;
+const info = (d) => ({ id: d.deviceId, label: d.label, ext: !!d.label && !BUILTIN.test(d.label) && ![].concat(capsOf(d).facingMode || []).length });
+/** Các camera của máy; ext: camera cắm ngoài. Chưa được cấp quyền thì tên trống nên không có trong danh sách */
+export async function cameras() {
+  try { return (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput' && d.label).map(info); } catch (e) { return []; }
+}
+export const currentCamera = () => {
+  const tr = videoTrack(), id = tr && tr.getSettings ? tr.getSettings().deviceId : '';
+  return tr ? { id, label: tr.label } : null;
+};
+/** Camera nên dùng: cái đã chọn lần trước nếu còn cắm, không thì camera ngoài đầu tiên */
+const best = (list) => (saved && (list.find((c) => c.id === saved.id) || list.find((c) => c.label === saved.label))) || list.find((c) => c.ext) || null;
+export async function adoptCamera() {
+  const c = best(await cameras()), now = currentCamera();
+  if (!c || (now && (now.id ? now.id === c.id : now.label === c.label))) { if (c) picked = c; return null; }
+  picked = c;
+  return c;
+}
+export function pickCamera(c) { picked = c; saved = { id: c.id, label: c.label }; store.set(KEY, saved); }
+// Lật gương: camera trước và camera ngoài mặc định có lật; đổi được cho từng camera
+const mirrorKey = () => `lab-mirror:${(currentCamera() || {}).label || ''}`;
+export const mirrored = () => (picked ? store.get(mirrorKey()) ?? facing === 'user' : facing === 'user');
+export const setMirror = (on) => store.set(mirrorKey(), on);
+export const external = () => !!(picked && picked.ext);
+
 // Trả về luồng của đúng camera cần; không có camera đó thì ném lỗi 'no-side'
 async function openSide(side) {
   let st = null;
+  if (picked) {
+    try { return await gum({ deviceId: { exact: picked.id } }, picked.ext ? SHARP : SIZE); } catch (e) { if (isDenied(e)) throw e; picked = null; } // đã rút dây: về camera của máy
+  }
   if (side === 'environment' && wideId) {
     try { return await gum({ deviceId: { exact: wideId } }); } catch (e) { if (isDenied(e)) throw e; wideId = null; }
   }
@@ -132,19 +167,21 @@ async function openSide(side) {
  * Gắn camera vào khung ngắm.
  * @param {HTMLVideoElement} video
  * @param {'user'|'environment'} side
+ * @param {boolean} again mở lại dù đang có hình (vừa chọn camera khác)
  * @returns {Promise<'ok'|'denied'|'none'|'gone'>} gone: đã rời màn chụp trong lúc chờ
  */
-export async function startStream(video, side = facing) {
+export async function startStream(video, side = facing, again = false) {
   while (opening) await opening;
   if (!video.isConnected) return 'gone';
   let done;
   opening = new Promise((ok) => { done = ok; });
-  try { return await openInto(video, side); } catch (e) { return isDenied(e) ? 'denied' : 'none'; } finally { opening = null; done(); }
+  try { return await openInto(video, side, again); } catch (e) { return isDenied(e) ? 'denied' : 'none'; } finally { opening = null; done(); }
 }
-async function openInto(video, side) {
+async function openInto(video, side, again) {
   clearTimeout(parkTimer);
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return 'none';
-  if (!alive() || side !== facing) await switchTo(side);
+  if (!alive()) await adoptCamera(); // có tên camera (đã cấp quyền) thì mở thẳng camera ngoài, không thì mở xong mới biết
+  if (!alive() || side !== facing || again) await switchTo(side);
   if (!video.isConnected) { parkStream(); return 'gone'; }
   videoTrack().enabled = true;
   if (video.srcObject !== stream) video.srcObject = stream;
@@ -160,7 +197,7 @@ async function switchTo(side) {
   try {
     stream = await openSide(side);
     if (isIOS) stopStream(old);
-    facing = side;
+    facing = picked ? sideOf(stream) : side;
   } catch (e) {
     if (side === facing || isDenied(e)) throw e;
     // không có camera kia: giữ camera đang dùng

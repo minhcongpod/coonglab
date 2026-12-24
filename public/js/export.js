@@ -12,11 +12,14 @@ import { sheetCanvas, sheetMini } from './previews.js';
 import { canEncode, collectClips, playPreview } from './clip.js';
 import { clipFor, clipStale, dropClip } from './clip-job.js';
 import { photoBlob, saveFile } from './save.js';
-import { canvasDpr } from './fit.js';
+import { publish, qrText, sharesMade } from './share.js';
+import { qrMatrix } from './qr.js';
+import { copyLink } from './shared.js';
+import { canvasDpr, isWide } from './fit.js';
 import { lineIn, popIn } from './fx.js';
 import { track } from './firebase.js';
 import { BACK, LOGO, app, hideBusy, mico, sayBusy, sheet, showBusy, toast } from './ui.js';
-import { freeCanvas, newCanvas, onFrame } from './util.js';
+import { freeCanvas, newCanvas, onFrame, sleep } from './util.js';
 import { pinchZoom } from './zoom.js';
 
 const SHARP = 2400; // px, cạnh dài nhất của hình xem trước khi phóng to
@@ -81,7 +84,7 @@ function render() {
       <div class="xp-view"><canvas></canvas></div>
       <div class="xp-strip">${items.map((it, k) => `<button class="xp-it k-${it.kind}" data-k="${k}" aria-label="${it.label}"><img src="${thumbOf(it)}" alt="">${it.kind === 'clip' ? `<i>${mico('play', 12)}</i>` : ''}</button>`).join('')}</div>
     </div>
-    <div class="xp-act"><button class="rbtn" data-a="frame" aria-label="Đổi khung">${mico('khung')}</button><button class="rbtn" data-a="text" aria-label="Thêm chữ">${mico('text')}</button><button class="rbtn" data-a="filter" aria-label="Bộ lọc">${mico('filter')}</button><button class="btn lg y" data-a="save">${mico('inboxDown')}<span></span></button></div>
+    <div class="xp-act"><button class="rbtn" data-a="frame" aria-label="Đổi khung">${mico('khung')}</button><button class="rbtn" data-a="text" aria-label="Thêm chữ">${mico('text')}</button><button class="rbtn" data-a="filter" aria-label="Bộ lọc">${mico('filter')}</button><button class="rbtn" data-a="link" aria-label="Chép link" hidden>${mico('link')}</button><button class="btn lg y" data-a="save">${mico('inboxDown')}<span></span></button></div>
     <div class="xp-panel p-frame"></div>
     <div class="xp-panel p-filter"></div>
     <div class="xp-panel p-text">${TEXT_PANEL}</div>
@@ -251,9 +254,33 @@ function render() {
     thumbs.forEach((b, k) => { if (items[k].kind !== 'clip') b.querySelector('img').src = thumbOf(items[k]); });
     fit();
     popIn(app.querySelectorAll('.xp-it, .xp-act > *, .xp-new'), 0);
+    share();
     const left = t.slots.filter((_, i) => !(S.slots[i] && S.slots[i].photo)).length;
     if (changed && left) toast(`Còn ${left} ô trống, chạm vào ô để chụp thêm`);
   };
+
+  // ----- link xem ảnh 3 ngày và mã QR trên ảnh ghép (chỉ MacBook) -----
+  const shareKey = () => JSON.stringify([S.tpl, S.texts, slots.map((s) => s && s.photo && [s.photo.id, s.photo.params, s.photo.auto, s.texts])]);
+  let sharing = Promise.resolve();
+  function share() {
+    if (!isWide()) { S.qr = null; return; }
+    const key = shareKey();
+    // giữ nguyên bộ ảnh lúc này: khách sửa tiếp trong khi file đang được tạo thì link vẫn đúng với mã
+    const st = { tpl: S.tpl, texts: copy(S.texts), slots: slots.map((s) => (s ? { ...s, texts: s.texts && copy(s.texts) } : s)) };
+    S.qr = null;
+    const qrOf = (id) => ({ id, m: qrMatrix(qrText(id)) });
+    sharing = publish(key, (id) => items.map((it) => ({
+      k: it.kind,
+      key: it.kind === 'one' ? JSON.stringify([st.slots[it.i].photo.id, st.slots[it.i].photo.params, st.slots[it.i].photo.auto, st.slots[it.i].texts]) : '',
+      blob: async () => (it.kind === 'sheet' ? exportBlob({ ...st, qr: qrOf(id) }) : it.kind === 'one' ? photoBlob(st.slots[it.i]) : (await clipFor(clips).promise).blob),
+    }))).then((id) => {
+      if (!view.isConnected || key !== shareKey()) return;
+      S.qr = qrOf(id);
+      q('link').hidden = false;
+      if (cur.kind === 'sheet') drawBase();
+    }).catch(() => { if (view.isConnected) q('link').hidden = true; });
+  }
+  q('link').onclick = () => { if (S.qr) copyLink(S.qr.id); };
 
   // ----- khung: mọi khung. Ít ô hơn thì ảnh dư vẫn còn ở dải chọn, nhiều ô hơn thì ô thiếu để trống -----
   // khung có hình: tải bản đủ cỡ rồi vẽ lại cho nét
@@ -336,6 +363,9 @@ function render() {
   q('new').onclick = async () => {
     const v = await sheet('<div class="fr-ask"><b>Chụp bộ mới?</b><p>Nhớ lưu ảnh trước nhé!</p><div class="fr-n"><button class="btn" data-v="">Hủy</button><button class="btn y" data-v="new">Chụp bộ mới</button></div></div>', true);
     if (v !== 'new') return;
+    showBusy('Đang hoàn tất link ảnh…');
+    await sharesMade(20000); // chưa tạo xong file cho link thì chờ, vì sắp xoá bộ ảnh
+    hideBusy();
     leave(); dropSet(); dropClip(); go('home');
   };
 
@@ -352,6 +382,7 @@ function render() {
   const photoFile = async (it) => {
     showBusy('Đang xuất ảnh…');
     try {
+      if (it.kind === 'sheet') await Promise.race([sharing, sleep(3000)]); // chờ mã QR
       const [blob, name] = it.kind === 'sheet' ? [await exportBlob(S), t.id] : [await photoBlob(slots[it.i]), `anh${it.i + 1}`];
       return new File([blob], `CoongLab-${name}-${stamp()}.jpg`, { type: 'image/jpeg' });
     } finally { hideBusy(); }
@@ -374,6 +405,7 @@ function render() {
   };
   select(cur);
   sharpen();
+  share();
   const all = allTexts({ texts: S.texts, slots });
   if (all.length) ensureFonts(all).then(() => { if (view.isConnected && cur.kind !== 'clip') { drawBase(); words.draw(); } });
   if (hasClip) setTimeout(() => { if (view.isConnected) clipFor(clips); }, 600);

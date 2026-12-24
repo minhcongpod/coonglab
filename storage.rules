@@ -1,0 +1,13 @@
+rules_version = '2';
+// Link xem ảnh 3 ngày: ai có link thì xem được, không ai liệt kê, sửa hay xoá được.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /x/{id}/{file} {
+      allow get: if request.time < resource.timeCreated + duration.value(3, 'd');
+      allow create: if id.matches('^[A-Z2-7]{16}$') && file.matches('^[a-z0-9]{1,2}$')
+        && ((file == 'm' && request.resource.size < 20 * 1024 && request.resource.contentType == 'application/json')
+          || (file == 'c' && request.resource.size < 80 * 1024 * 1024 && request.resource.contentType.matches('video/.*'))
+          || (file != 'm' && file != 'c' && request.resource.size < 25 * 1024 * 1024 && request.resource.contentType == 'image/jpeg'));
+    }
+  }
+}

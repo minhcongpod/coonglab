@@ -2,7 +2,8 @@
 import { S, ensureSlots, tplNow } from './state.js';
 import { CATEGORIES, TEMPLATES, inCategory, resolveTemplate, wallOrder } from './templates.js';
 import { myFrames } from './custom.js';
-import { trimWall, wallReady, wallThumb } from './previews.js';
+import { isWide } from './fit.js';
+import { mini, trimWall, wallReady, wallThumb } from './previews.js';
 import { definePage } from './nav.js';
 import { openFrame } from './frames.js';
 import { startShoot } from './shoot.js';
@@ -12,7 +13,11 @@ import { LOGO, app, mico } from './ui.js';
 import { esc } from './util.js';
 
 const CAM321 = `<svg width="51" height="44" viewBox="0 0 51 44" aria-hidden="true"><path d="M45.48 8.06h-5.03a2 2 0 0 1-1.62-.92L37.2 3.74C36.75 2.91 35.9 1.23 35.04.74A5.9 5.9 0 0 0 32.17 0h-13.7c-1.01 0-2 .25-2.87.74-.86.49-1.41 2.17-1.86 3l-1.64 3.4a1.9 1.9 0 0 1-1.61.92H5.46C2.44 8.06 0 10.3 0 13.05v25.5c0 2.75 2.44 4.99 5.46 4.99h40.02c3.02 0 5.46-2.24 5.46-4.99v-25.5c0-2.75-2.44-4.99-5.46-4.99Z" fill="#000"/><circle cx="43.66" cy="14.7" r="1.75" fill="#fc0"/><path d="M36.28 24.4a5.36 5.36 0 0 0-9.15-3.78l-5.45 5.45a2.35 2.35 0 1 1 0-3.33l.77.77 2.13-2.13-.77-.77a5.36 5.36 0 1 0 0 7.58l5.45-5.45a2.35 2.35 0 1 1 0 3.33l-.77-.77-2.12 2.13.76.76a5.36 5.36 0 0 0 9.15-3.79Z" fill="#fc0"/><rect x="19.2" y="5.3" width="25" height="2.76" rx="1.38" fill="#fc0"/></svg>`;
-const wallCols = () => (document.documentElement.classList.contains('land') ? 4 : 2);
+const wallCols = () => {
+  const c = document.documentElement.classList;
+  if (c.contains('wide')) return Math.max(3, Math.round((app.clientWidth - 390) / 200)); // bên phải là bảng 390
+  return c.contains('land') ? 4 : 2;
+};
 // tên và dòng phụ của khung ở thanh đang chọn
 function tplLabel(t) {
   const n = `${t.slots.length} ảnh`;
@@ -41,8 +46,15 @@ function render() {
       <div class="hm-wall">${cols.map((c) => `<div>${c.l.map(card).join('')}</div>`).join('')}</div>
     </div>
     <div class="hm-bar"><img alt=""><div><b></b><small></small></div><button class="btn lg y" data-act="use">Lên hình</button></div>
+    <div class="hm-side">
+      <div class="hm-top"><span class="hm-logo">${LOGO}</span><button class="cbtn" data-act="frames" aria-label="Tải khung của bạn lên">${mico('inbox')}</button></div>
+      <div class="hm-321"><i aria-hidden="true">3</i><i aria-hidden="true">2</i><i aria-hidden="true">1</i><button data-act="cam" aria-label="Lên hình">${CAM321}</button></div>
+      <div class="hm-big"><img alt=""></div>
+      <div class="hm-name"><b></b><small></small></div>
+      <button class="btn lg y" data-act="use">Lên hình</button>
+    </div>
   </div>`;
-  const q = (s) => app.querySelector(s), items = [...app.querySelectorAll('.hm-it')], sc = q('.hm-sc'), tabs = q('.hm-tabs'), bar = q('.hm-bar');
+  const q = (s) => app.querySelector(s), items = [...app.querySelectorAll('.hm-it')], sc = q('.hm-sc'), tabs = q('.hm-tabs'), bars = [q('.hm-bar'), q('.hm-side')];
   // tab đang chọn luôn nằm trong tầm nhìn
   const on = tabs.querySelector('.on');
   tabs.scrollLeft = on.offsetLeft - tabs.offsetLeft - (tabs.clientWidth - on.offsetWidth) / 2;
@@ -63,9 +75,16 @@ function render() {
       if (y && !ck) b.insertAdjacentHTML('beforeend', `<span class="hm-ck">${mico('check', 16)}</span>`);
       if (!y && ck) ck.remove();
     });
-    put(bar.querySelector('img'), t);
-    bar.querySelector('b').textContent = name;
-    bar.querySelector('small').textContent = sub;
+    bars.forEach((bar) => {
+      put(bar.querySelector('img'), t);
+      bar.querySelector('b').textContent = name;
+      bar.querySelector('small').textContent = sub;
+    });
+    if (!isWide()) return;
+    // màn lớn: khung đang chọn xem to bên phải, có bản đủ nét thì thay
+    const im = q('.hm-big img');
+    im.style.aspectRatio = `${t.w}/${t.h}`;
+    Promise.resolve(t.load && t.load()).then(() => { if (S.tpl === t.id && im.isConnected) im.src = mini(t.id, 1000, { empty: '#000' }); }, () => {});
   };
   pick();
   items.forEach((b) => put(b.firstElementChild, resolveTemplate(b.dataset.tpl)));
@@ -87,9 +106,8 @@ function render() {
     track('template_select', { id: S.tpl });
     pick();
   }));
-  q('[data-act=frames]').onclick = () => openFrame();
-  q('[data-act=use]').onclick = startShoot;
-  q('[data-act=cam]').onclick = startShoot;
+  app.querySelectorAll('[data-act=frames]').forEach((b) => { b.onclick = () => openFrame(); });
+  app.querySelectorAll('[data-act=use], [data-act=cam]').forEach((b) => { b.onclick = startShoot; });
 }
 // xoay máy: đổi số cột của tường ảnh
 addEventListener('resize', () => {

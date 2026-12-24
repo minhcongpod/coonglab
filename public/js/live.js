@@ -1,5 +1,7 @@
 // Làm đẹp trực tiếp trên khung ngắm: một bộ vẽ (beauty.js) dùng chung cho mọi lần mở camera, cùng trạng thái Auto.
 // Auto = Mịn da 30% + Sáng da 20% + Son 20%. Mỗi lần mở camera đều bật Auto.
+import { isWide } from './fit.js';
+
 export const AUTO = { smooth: 0.3, white: 0.2, lipstick: 0.2 };
 
 let lib = null;
@@ -47,6 +49,7 @@ export const live = {
     const CB = window.CoongBeauty;
     if (!CB || !CB.isSupported() || !video.isConnected) return false;
     if (!beauty) beauty = new CB(video);
+    beauty.liveSide = isWide() ? 1600 : 0; // màn lớn: khung ngắm to, camera nằm ngang chỉ lấy khoảng giữa nên vẽ nét hơn
     if (fresh && !keep) load(AUTO, true);
     fresh = keep = false;
     beauty.stop();
