@@ -50,17 +50,14 @@ export const TEMPLATES = COUNTS.map((n) => {
   };
 });
 
-// ===== Khung New Year 2027: 7 kiểu × 1, 2, 4, 6 ảnh. Thiết kế trên Figma section 682:1779 =====
+// ===== Khung New Year 2027: 4 kiểu × 1, 2, 4, 6 ảnh. Thiết kế trên Figma section 747:632 (bản có chỗ cho mã QR) =====
 // File /img/khung/ny-{kiểu}-{số ảnh}.webp: ô ảnh trong suốt, vẽ đè lên ảnh. Bản "-nho" (rộng 500 px) tải ngay cho danh sách khung,
 // bản đủ cỡ in chỉ tải khi khung được dùng (load). Hết mùa thì xoá ...NEW_YEAR bên dưới.
-// Số đầu là số kiểu trên Figma và trong tên file (kiểu 04, 05, 06, 07 không dùng).
+// Số đầu là số kiểu trên Figma và trong tên file (các số thiếu là kiểu đã bỏ).
 const NY = [
   [1, 'Pháo hoa nửa đêm', '#0d1238'],
   [8, 'Bill cuối năm', '#ff5630'],
-  [3, 'Disco party', '#ff5fa8'],
-  [9, 'Quán bar neon', '#120b26'],
   [2, 'Vang và champagne', '#f8efdf'],
-  [10, 'Đang tải 2027', '#ffb3e1'],
   [11, 'Tranh cắt giấy', '#fff3de'],
 ];
 function artTemplate(k, n) {

@@ -79,7 +79,8 @@ async def flow_camera(b):  # chụp tự động, chụp lại, chữ, bộ lọ
     kho = "import('/js/state.js').then(({ S }) => ({ kho: S.shots.map((s) => s.photo.id), o: S.slots.map((s) => s.photo && s.photo.id) }))"
     k = await g.evaluate(kho); check('ảnh cũ vẫn trong kho', len(k['kho']) == 5 and old in k['kho'], k)
     await g.wait_for_timeout(1200); check('chồng ảnh có số đếm', await g.locator('.cx-left em').inner_text() == '5')
-    await g.click('[data-a=kho]'); await g.wait_for_timeout(700); await g.click('[data-slot="1"]'); await g.click('.cx-kho button:nth-child(1)'); k = await g.evaluate(kho)
+    cao = "document.querySelector('.cx-main').clientHeight"; h0 = await g.evaluate(cao); await g.click('[data-a=frame]'); await g.wait_for_timeout(200); h1 = await g.evaluate(cao)
+    await g.click('[data-a=kho]'); await g.wait_for_timeout(700); check('mở bảng khung, mở kho: vùng khung không đổi cao', h0 == h1 == await g.evaluate(cao), (h0, h1)); await g.click('[data-slot="1"]'); await g.click('.cx-kho button:nth-child(1)'); k = await g.evaluate(kho)
     check('kho: đặt ảnh cũ vào ô 2', k['o'][1] == old, k)
     await g.evaluate("import('/js/state.js').then(({ S }) => { window.__old = S.shots[0].photo; })"); await g.click('[data-a=del]'); await g.click('[data-v="1"]'); await g.wait_for_timeout(400); k = await g.evaluate(kho)
     check('kho: xoá ảnh, ô 2 lấy lại ảnh trước', len(k['kho']) == 4 and all(k['o']) and len(set(k['o'])) == 4, k)

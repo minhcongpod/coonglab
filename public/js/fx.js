@@ -48,12 +48,6 @@ export async function flyTo(el, from, to, layer) {
   el.remove();
 }
 
-// Phần nền dưới (lớp ::after của el) vừa đổi chỗ dy px: trượt từ chỗ cũ sang chỗ mới, cùng nhịp với .cx-board.fit
-export function slideEdge(el, dy) {
-  if (OFF || !dy) return;
-  el.animate([{ translate: `0 ${dy}px` }, { translate: '0 0' }], { duration: 560, easing: SMOOTH, pseudoElement: '::after' });
-}
-
 // ----- vào trang -----
 const byTop = (a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top;
 const BLOCKS = {

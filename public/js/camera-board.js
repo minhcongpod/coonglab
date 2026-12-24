@@ -4,7 +4,6 @@ import { S } from './state.js';
 import { scaleTo } from './photo.js';
 import { freeCanvas } from './util.js';
 import { pinchZoom } from './zoom.js';
-import { slideEdge } from './fx.js';
 import { isWide } from './fit.js';
 
 const WIDE = 0.83;   // ô đang chụp chiếm 83% bề ngang
@@ -20,11 +19,10 @@ const photoAt = (i) => (S.slots[i] && S.slots[i].photo) || null;
  */
 export function cameraBoard(main, { pick, toggle }) {
   const board = main.querySelector('.cx-board'), vf = board.querySelector('.cx-vf'), ringEl = board.querySelector('.cx-ring');
-  const shade = main.querySelector('.cx-shade');
   const art = board.querySelector('.cx-art'), circle = main.parentNode.querySelector('.cx-shutter circle');
   let t = null, base = 1; // base: px trên khung in -> px của board, đổi khi đổi khung hoặc đổi cỡ màn hình
   let cells = [];         // { el, photo, cv }
-  let idx = 0, all = false, seen = '', high = 0; // seen: cỡ vùng nhìn của lần vẽ gần nhất
+  let idx = 0, all = false, seen = ''; // seen: cỡ vùng nhìn của lần vẽ gần nhất
 
   board.addEventListener('click', (e) => {
     const c = e.target.closest('[data-slot]');
@@ -55,8 +53,6 @@ export function cameraBoard(main, { pick, toggle }) {
   function aim(smooth, fit = false) {
     const W = main.clientWidth, H = main.clientHeight, r = t.slots[idx];
     seen = `${W}x${H}`;
-    if (smooth && high) slideEdge(shade, high - H); // bảng dưới vừa cao lên hoặc thấp xuống
-    high = H;
     let k, x, y;
     if (all) {
       k = Math.min((W - PAD * 2 - 2) / t.w, (H - PAD * 2) / t.h);

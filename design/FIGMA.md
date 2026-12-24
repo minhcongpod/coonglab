@@ -54,21 +54,18 @@ Component thêm: Lab · Frame (`651:831`), Frame card (`652:804`), Frame row (`6
 
 Kho ảnh: 16 kho trống `755:673`, 17 ảnh bay `755:891`, 18 chọn ảnh `755:1062`, 19 đủ 10 ảnh `755:1268`, 20 Xuất ảnh `755:1480`, 21 trạng thái `755:1736`, component `754:661`. Popup đã lưu ảnh `758:827`, đã lưu clip `758:1012`. Khách quét QR `758:1213`. Khung có QR: section `747:632`.
 
-## Khung ảnh New Year 2027: section "Frame" (node `682:1779`)
+## Khung ảnh New Year 2027: section "Frame có QR" (node `747:632`)
 
-Đúng cỡ in (1200 × 1800, bản 2 ảnh 1800 × 1200). Xuất khung: ẩn lớp "Ảnh mẫu (ẩn khi xuất khung)", xuất PNG 1x.
+Đúng cỡ in (1200 × 1800, bản 2 ảnh 1800 × 1200). Xuất khung: ẩn lớp "Ảnh mẫu (ẩn khi xuất khung)" và lớp "QR (mẫu, app gắn mã thật)", xuất PNG 1x. Section gốc `682:1779` đã xoá trên Figma; hình khung app đang dùng là bản xuất từ section đó.
 
-| Kiểu (đang có trong app) | 1 ảnh | 2 ảnh | 4 ảnh | 6 ảnh |
+| Kiểu | 1 ảnh | 2 ảnh | 4 ảnh | 6 ảnh |
 |---|---|---|---|---|
-| 01 Pháo hoa nửa đêm | `691:857` | `691:1003` | `688:857` | `691:907` |
-| 02 Vang và champagne | `691:1085` | `691:1291` | `688:930` | `691:1165` |
-| 03 Disco party | `691:1384` | `691:1558` | `688:1019` | `691:1451` |
-| 08 Bill cuối năm | `707:858` | `707:990` | `705:910` | `707:1155` |
-| 09 Quán bar neon | `707:1273` | `707:1523` | `706:841` | `707:1722` |
-| 10 Y2K đang tải 2027 | `707:1981` | `707:2036` | `706:1088` | `707:2124` |
-| 11 Tranh cắt giấy | `707:2179` | `707:2267` | `706:1181` | `707:2373` |
+| 01 Pháo hoa nửa đêm | `747:633` | `747:683` | `747:765` | `747:838` |
+| 02 Vang và champagne | `747:934` | `747:1014` | `747:1107` | `747:1196` |
+| 08 Bill cuối năm | `747:1676` | `747:1808` | `747:1973` | `747:2187` |
+| 11 Tranh cắt giấy | `747:3549` | `747:3637` | `747:3743` | `747:3885` |
 
-Kiểu 04, 05, 06 đã bỏ khỏi app (vẫn còn trên Figma), kiểu 07 (`705:841`) không chọn.
+Đã bỏ hẳn: 03 Disco party, 09 Quán bar neon, 10 Đang tải 2027 (24/12/2026); 04, 05, 06, 07 (trước đó).
 
 ## Bản cũ: Section "CoongLab · Screens" (node `569:3261`), khung 390×844
 
