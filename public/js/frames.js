@@ -3,7 +3,7 @@ import { S, ensureSlots, nSlots } from './state.js';
 import { COUNTS, DEFAULT_TPL, resolveTemplate } from './templates.js';
 import { myFrames, removeFrame, setFrameCount } from './custom.js';
 import { FRAME_FILE, frameUpload } from './frame-row.js';
-import { renderComposite } from './render.js';
+import { loadSample, renderComposite } from './render.js';
 import { definePage, go } from './nav.js';
 import { startShoot } from './shoot.js';
 import { track } from './firebase.js';
@@ -52,6 +52,7 @@ function render() {
   watch = new ResizeObserver(draw);
   watch.observe(box);
   draw();
+  if (mine) loadSample().then(() => { if (box.isConnected) draw(); }); // khung vừa tải lên thì lồng ảnh mẫu
 
   q('back').onclick = () => { if (mine) S.tplCat = 'mine'; go('home'); };
   app.querySelectorAll('[data-n]').forEach((b) => (b.onclick = async () => {

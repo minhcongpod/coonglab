@@ -20,13 +20,6 @@ let sample = null, sampleJob = null;
 export function loadSample() {
   return sampleJob || (sampleJob = loadImage('/img/mau.jpg').then((im) => { sample = im; }, () => {}));
 }
-// Vài cách cắt ảnh mẫu để các ô trong một khung không giống hệt nhau: [phóng, lệch ngang, lệch dọc]
-const SHOTS = [[1, 0, 0], [1.6, 0.3, 0.1], [1.6, -0.3, 0.12], [1.25, 0, 0.05], [1.85, -0.36, 0.2], [1.85, 0.3, 0.12]];
-function sampleSlot(i) {
-  const [scale, x, y] = SHOTS[i % SHOTS.length];
-  return { ...newSlot(), scale, x, y };
-}
-
 const limit = (v, m) => Math.max(-m, Math.min(m, v));
 // Mức phóng và độ lệch (đã giới hạn) để ảnh luôn phủ kín ô
 function slotGeom(r, s, img) {
@@ -107,9 +100,8 @@ const box = (ctx, r, color) => { ctx.fillStyle = color; ctx.fillRect(r.x, r.y, r
  * @param {'full'|'preview'|'thumb'} [opt.quality] lấy bản ảnh nào
  * @param {string} [opt.empty] màu ô chưa có ảnh
  * @param {boolean} [opt.sample] ô chưa có ảnh thì lồng ảnh mẫu
- * @param {number} [opt.shot] cách cắt ảnh mẫu của ô đầu tiên; bỏ trống: ô nào cũng để nguyên ảnh mẫu
  */
-export function renderComposite(ctx, st, { scale = 1, quality = 'preview', empty = '#d8d3c8', sample: withSample = false, shot = null } = {}) {
+export function renderComposite(ctx, st, { scale = 1, quality = 'preview', empty = '#d8d3c8', sample: withSample = false } = {}) {
   const tpl = resolveTemplate(st.tpl);
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   ctx.clearRect(0, 0, tpl.w, tpl.h);
@@ -118,7 +110,7 @@ export function renderComposite(ctx, st, { scale = 1, quality = 'preview', empty
     const s = st.slots[i];
     if (s && s.photo) drawImageInSlot(ctx, r, s, s.photo[quality]);
     else if (!withSample) box(ctx, r, empty);
-    else if (sample) drawImageInSlot(ctx, r, shot == null ? newSlot() : sampleSlot(i + shot), sample);
+    else if (sample) drawImageInSlot(ctx, r, newSlot(), sample);
     else box(ctx, r, '#2c2c2c');
   });
   tpl.fg(ctx, tpl.w, tpl.h);

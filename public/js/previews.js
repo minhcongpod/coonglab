@@ -1,7 +1,7 @@
 // Ảnh ghép thu nhỏ: tường khung ở trang chủ, dải khung, ô ảnh ghép ở trang Xuất, ảnh cuối của clip.
 import { S, tplNow } from './state.js';
 import { TEMPLATES, resolveTemplate } from './templates.js';
-import { allTexts, ensureFonts, loadSample, renderComposite } from './render.js';
+import { allTexts, ensureFonts, renderComposite } from './render.js';
 import { freeCanvas, newCanvas, toBlob } from './util.js';
 
 // ----- khung lồng bộ ảnh đang làm; ô chưa có ảnh thì xám -----
@@ -37,7 +37,7 @@ export async function sheetCanvas() {
   return c;
 }
 
-// ----- tường khung ở trang chủ: khung lồng ảnh mẫu -----
+// ----- tường khung ở trang chủ: ô ảnh để đen như nền -----
 const WALL = 500; // px, đủ nét cho màn hình 3x
 const wall = new Map(); // khoá -> blob URL
 const wallKey = (t) => `${t.id}/${t.slots.length}`; // khung của khách đổi được số ảnh
@@ -48,9 +48,9 @@ export function wallThumb(t) {
   const job = queue.then(async () => {
     if (wallReady(t)) return wallReady(t);
     let whole = true;
-    await Promise.all([loadSample(), t.loadSmall && t.loadSmall().catch(() => { whole = false; })]);
-    const k = WALL / t.w, at = TEMPLATES.indexOf(t), c = newCanvas(WALL, Math.round(t.h * k));
-    renderComposite(c.getContext('2d'), { tpl: t.id, slots: [], texts: [] }, { scale: k, sample: true, shot: t.slots.length === 1 ? (at % 2) * 3 : at });
+    if (t.loadSmall) await t.loadSmall().catch(() => { whole = false; });
+    const k = WALL / t.w, c = newCanvas(WALL, Math.round(t.h * k));
+    renderComposite(c.getContext('2d'), { tpl: t.id, slots: [], texts: [] }, { scale: k, empty: '#000' });
     const blob = await toBlob(c, 'image/jpeg', 0.88);
     freeCanvas(c);
     const url = URL.createObjectURL(blob);
