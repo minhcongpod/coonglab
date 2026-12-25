@@ -1,7 +1,6 @@
 {
   "name": "Coong Lab",
   "short_name": "Coong Lab",
-  "description": "Chỉnh chuẩn màu, in liền tay.",
   "lang": "vi",
   "start_url": "/",
   "display": "standalone",
