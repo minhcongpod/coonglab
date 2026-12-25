@@ -27,7 +27,7 @@
 | 14 Xuất ảnh · thêm chữ | `734:6715` |
 | 15 Xuất ảnh · bộ lọc | `734:6843` |
 
-Component đổi cùng ngày: Lab · Tool (`567:3372`) nền đặc `#1a1a1a`, đang chọn `#312701`; logo (`567:3231`) chữ LAB in hoa. Icon hẹn giờ 5 giây, tắt (3 giây đã bỏ khỏi app): `730:1921`.
+Component đổi cùng ngày: Lab · Tool (`567:3372`) nền đặc `#1a1a1a`, đang chọn `#312701`; logo (`567:3231`) chữ LAB in hoa. Icon hẹn giờ 3 giây, 5 giây, tắt: `730:1921`.
 
 ## Bản trước (23/12/2026): "Section 3" (node `644:2243`)
 

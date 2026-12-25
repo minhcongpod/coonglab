@@ -55,7 +55,6 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 .camx{background:#000;overflow:hidden;overflow:clip} /* clip: khung tràn ra ngoài cũng không cuộn lệch màn được */
 .cx-top{display:flex;align-items:center;justify-content:space-between;padding:32px 16px 16px;flex:none}
 .mico{display:block;background:currentColor;-webkit-mask-size:contain;mask-size:contain;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-position:center;mask-position:center}
-.cx-top .hm-logo{display:none} /* chỉ màn lớn có logo */
 .cx-export.mo{opacity:.2}
 .cx-export{height:40px;padding:0 24px;border-radius:100px;background:var(--yellow);color:#000;font:700 16px/20px var(--font)}
 .cx-vf{position:relative;flex:1;min-height:0;overflow:hidden;background:rgba(255,255,255,.1)}
@@ -159,7 +158,7 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 .cx-swap{display:grid}
 .cx-swap .mico{grid-area:1/1;opacity:0;transform:scale(.88);will-change:opacity,transform}
 .cx-swap .mico.now{opacity:1;transform:none;transition:transform .24s cubic-bezier(.22,1,.36,1)} /* hiện ngay, chỉ nảy nhẹ: mờ qua nhau sẽ tối đi một nhịp */
-[data-a=timer] .mico:not(:last-child){color:var(--yellow)} /* 5 giây; icon tắt màu trắng */
+[data-a=timer] .mico:not(:last-child){color:var(--yellow)} /* 3 và 5 giây; icon tắt màu trắng */
 .cx-tools{flex:none;height:var(--ph);padding:16px 0 0;display:flex;flex-direction:column;gap:16px}
 .cx-slider{height:24px;padding:0 28px;touch-action:none;cursor:pointer}
 .cx-slider.off{visibility:hidden}
@@ -193,7 +192,7 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 .khom .cx-left b{opacity:1;transform:none}
 .cx-side.end{display:grid;place-items:center}
 .cx-side.end>*{grid-area:1/1}
-.cx-del{padding:0;background:rgba(255,56,60,.16);color:#ff383c;opacity:0;transform:scale(.3);pointer-events:none}
+.cx-del{padding:0;background:#ff383c;color:#000;opacity:0;transform:scale(.3);pointer-events:none}
 .khom .cx-del{opacity:1;transform:none;pointer-events:auto}
 .khom .cx-del:disabled{opacity:.35}
 .khom .cx-frm{opacity:0;pointer-events:none}
@@ -218,7 +217,7 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 .cx-frm{width:60px;height:60px;padding:0;display:grid;place-items:center;flex:none} /* khung đang dùng, chạm để đổi */
 .cx-frm img{display:block;border-radius:6px;box-shadow:0 0 0 1px rgba(255,255,255,.1)}
 .cx-frm img:not([src]){visibility:hidden}
-.cx-big,.cx-done,.cx-keep,.cx-frm u,.hm-side{display:none} /* chỉ có trên màn lớn, xem cuối file */
+.cx-big,.cx-frm u,.hm-side{display:none} /* chỉ có trên màn lớn, xem cuối file */
 /* bảng chọn camera */
 .cx-cams{display:flex;flex-direction:column;gap:8px;text-align:left}
 .cx-cams>b{font:700 18px/24px var(--font);text-align:center;margin-bottom:8px}
@@ -302,6 +301,7 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 .xp-view canvas,.xp-view video{display:block;flex:none;border-radius:16px;background:#141414}
 .xp-view canvas.k-sheet{border-radius:7px;cursor:pointer}
 /* ảnh ghép và clip đứng yên, vách ngăn, ảnh lẻ vuốt ngang; --mo: độ mờ mép trái của phần vuốt (stripFade trong ui.js) */
+.xp-wait{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:10px 18px;border-radius:100px;background:rgba(0,0,0,.6);font:700 14px/18px var(--font);white-space:nowrap;pointer-events:none}
 .xp-strip{flex:none;display:flex;justify-content:center;align-items:flex-start;gap:8px;height:calc(var(--bar) - 52px - var(--pb));padding:8px 0 0 16px;min-width:0}
 .xp-fix,.xp-ones{display:flex;gap:8px;padding:8px 0}
 .xp-fix{flex:none}
@@ -453,27 +453,18 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 .wide .cx-main{background:#000;overflow:hidden}
 .wide .cx-shade{display:none}
 .wide .cx-main{grid-row:1/5}
-.wide .cx-top{padding:32px 16px 16px;gap:0}
+.wide .cx-top{height:100px;padding:32px 16px 16px;gap:0} /* Figma 780:853 */
 .wide .hm-logo{height:30px;transform:translateY(5px)} /* cao 36 trong Figma, tính cả đuôi chữ */
 .wide .hm-logo svg{width:168px;height:30px}
-.wide .cx-top .hm-logo{display:flex;margin-right:auto}
-.wide .cx-acts{margin-right:0}
-.wide .cx-export{display:none} /* nút Xuất ảnh nằm ở đáy bảng */
+.wide .cx-export{height:52px;font:700 18px/24px var(--font)}
 .wide .cx-big{position:relative;display:flex;grid-row:2;min-height:0;padding:8px 24px 24px;align-items:center;justify-content:center}
 .wide .cx-big img{max-width:100%;max-height:min(100%,440px);border-radius:8px;box-shadow:0 0 0 1px rgba(255,255,255,.1)}
 .wide .cx-big img:not([src]){visibility:hidden}
 .wide .cx-big div{position:absolute}
 .wide .cx-big div button{position:absolute}
 @media (hover:hover){.wide .cx-big div button:hover{background:rgba(255,255,255,.16);box-shadow:inset 0 0 0 2px var(--yellow)}}
-.wide .whole .cx-big,.wide .pickf .cx-big{display:none}
-/* đủ ảnh: nút Xuất ảnh thay chỗ nút chụp */
-.wide .cx-done{grid-row:4;margin:24px 24px var(--pb)}
-.wide .camx.du .cx-done{display:flex}
-.wide .camx.du .cx-row2{display:none}
-/* bấm ô để chụp lại: tự đếm ngược, kho ảnh giữ nguyên, nút Huỷ thay chỗ nút Xuất ảnh */
-.wide .cx-keep{grid-row:4;margin:24px 24px var(--pb);background:#272727}
-.wide .camx.lai .cx-keep{display:flex}
-.wide .camx.lai .cx-row2,.wide .lai .cx-big,.wide .lai .cx-tools{display:none}
+.wide .khom .cx-big,.wide .pickf .cx-big{display:none}
+.wide .camx.whole:not(.pickf,.khom) .cx-tools{display:flex} /* đủ ảnh: bảng trái giữ nguyên */
 .wide .cx-tools{grid-row:3;gap:20px}
 .wide .cx-tools .cx-slider{padding:0 36px}
 .wide .cx-tools .cx-adjrow{display:grid;grid-template-columns:repeat(6,1fr);padding:0 24px;margin:0;overflow:visible}
@@ -553,9 +544,9 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 .sh-msg p{margin-top:8px;font:500 16px/24px var(--font);color:rgba(255,255,255,.6)}
 .land .sh .xp-view{height:100%}
 .land .cx-kho{grid-column:2;grid-row:2;align-self:end;margin:0;padding:8px 16px 0 0}
-/* kho ảnh: lưới 3 cột, tự hiện khi đủ ảnh (Figma 780:3416, 780:3553) */
+/* kho ảnh: lưới 3 cột (Figma 780:3416, 780:3553) */
 .wide .cx-kho{grid-column:1;grid-row:2/4;align-self:stretch;align-content:start;grid-template-columns:repeat(3,1fr);gap:10px;height:auto;min-height:0;padding:8px 24px;overflow:hidden auto}
-.wide .khom .cx-kho,.wide .whole:not(.pickf) .cx-kho,.wide .lai .cx-kho{display:grid}
+.wide .khom .cx-kho{display:grid}
 .wide .cx-kho button{width:auto;height:124px;border-radius:14px}
 .wide .cx-kho button:first-child,.wide .cx-kho button:last-child{margin:0}
 .wide .cx-kho em{min-width:22px;height:22px;top:6px;right:7px}

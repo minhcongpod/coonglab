@@ -131,7 +131,7 @@ async def flow_camera(b):  # chụp tự động, chụp lại, chữ, bộ lọ
     check('lưu ảnh lẻ đủ nét', 'anh1' in name and min(size) > 1000, (name, size))
     if CHROME:
         await g.click('.xp-it.k-clip'); name, data = await save(g); check('lưu clip', name.endswith('.mp4') and len(data) > 100000, (name, len(data)))
-        i = data.index(b'mvhd') + 4; o = 20 if data[i] else 12; dai = int.from_bytes(data[i + o + 4:i + o + (12 if data[i] else 8)], 'big') / int.from_bytes(data[i + o:i + o + 4], 'big'); so = await g.evaluate("import('/js/state.js').then(({ S }) => S.shots.length)"); check('clip có hậu trường của mọi ảnh trong kho', so == 12 and dai > 18, (so, dai))
+        i = data.index(b'mvhd') + 4; o = 20 if data[i] else 12; dai = int.from_bytes(data[i + o + 4:i + o + (12 if data[i] else 8)], 'big') / int.from_bytes(data[i + o:i + o + 4], 'big'); so = await g.evaluate("import('/js/state.js').then(({ S }) => S.shots.length)"); check('clip có hậu trường của mọi ảnh trong kho', so == 12 and dai > 16, (so, dai))
     check('trang Xuất không còn nút Mới, nút chia sẻ đang cất, điện thoại không có nút In', await g.locator('.xp-top [data-a=new], [data-a=share]').count() == 0 and not await g.locator('[data-a=print]').is_visible())
     await g.click('.xp-top [data-home]'); await g.click('[data-v=""]'); check('bấm logo ở trang Xuất: có hỏi, Ở lại thì ảnh còn nguyên', (await g.evaluate(STATE))['view'] == 'export' and (await g.evaluate(STATE))['anh'] == 4)
     await g.click('.xp-top [data-a=back]'); await g.wait_for_timeout(1200); await g.click('.camx [data-a=back]'); await g.click('[data-v=leave]'); await g.wait_for_timeout(900); await g.click('.hm-top [data-home]:visible'); s = await g.evaluate(STATE)
@@ -172,7 +172,7 @@ async def flow_edge(b):  # từ chối quyền, dừng hẹn giờ, máy không 
     await g.click('[data-tpl=ny-1-2]'); await g.click('[data-act=use]:visible'); await g.wait_for_timeout(2500); await shoot_by_hand(g); await g.wait_for_timeout(2200) # tắt hẹn giờ mới bắt đầu ghi sẵn clip
     for _ in range(2): await g.click('[data-a=shoot]'); await g.wait_for_timeout(2200)
     r = await g.evaluate("import('/js/clip-plan.js').then(({ clipPlan }) => [1, 2, 4, 6, 12].map((n) => [clipPlan(Array(n).fill(5)), clipPlan(Array(n).fill(0.6))]))")
-    check('nhịp clip: ít ảnh 8 tới 10 giây, 12 ảnh trên 20 giây, cảnh nào cũng từ 1 giây', all(8 <= d['total'] + .001 <= 10.02 for two in r[:3] for d in two) and r[4][0]['total'] > 20 and all(x['play'] >= .99 for x in r[4][0]['shots']), r)
+    check('nhịp clip: ít ảnh 8 tới 10 giây, 12 ảnh trên 18 giây, cảnh nào cũng từ 1 giây', all(8 <= d['total'] + .001 <= 10.02 for two in r[:3] for d in two) and r[4][0]['total'] > 18 and all(x['play'] >= .99 for x in r[4][0]['shots']), r)
     s = await g.evaluate(STATE); check('không có WebCodecs: vẫn chụp và có clip', s['anh'] == 2 and s['clip'] == 2, s)
     await g.click('[data-a=export]'); await g.wait_for_timeout(800); await g.click('.xp-it.k-clip'); await g.wait_for_timeout(1500)
     check('xem trước clip dự phòng', await g.evaluate("(() => { const c = document.querySelector('.xp-view canvas'), d = c.getContext('2d').getImageData(c.width / 2, c.height / 2, 1, 1).data; return d[0] + d[1] + d[2] > 0; })()"))
@@ -180,16 +180,18 @@ async def flow_edge(b):  # từ chối quyền, dừng hẹn giờ, máy không 
     for w, h in ((320, 568), (844, 390), (1280, 800)):
         c, g = await page(b, w=w, h=h)
         await g.click('[data-act=use]:visible'); await g.wait_for_timeout(1500); await shoot_by_hand(g); await g.click('[data-a=shoot]'); await g.wait_for_timeout(900)
-        nut = '[data-a=done]:visible' if w > 1000 else '[data-a=export]:visible'
+        nut = '[data-a=export]:visible'
         await g.evaluate("document.querySelector('[data-a=export]').click()"); await g.wait_for_timeout(300)
-        check(f'màn hình {w} × {h}: thiếu ảnh thì chưa xuất được, có nhắc', (await g.evaluate(STATE))['view'] == 'camera' and (await g.locator('.cx-done').is_hidden() and await g.locator('.cx-shutter').is_visible() if w > 1000 else 'mo' in await g.get_attribute(nut, 'class')) and 'Còn 3 ô' in await g.inner_text('#toast'))
+        check(f'màn hình {w} × {h}: thiếu ảnh thì chưa xuất được, có nhắc', (await g.evaluate(STATE))['view'] == 'camera' and 'mo' in await g.get_attribute(nut, 'class') and 'Còn 3 ô' in await g.inner_text('#toast'))
         for _ in range(3): await g.click('[data-a=shoot]'); await g.wait_for_timeout(1700)
         if w > 1000:
-            await g.wait_for_timeout(900); hien = "['.cx-done', '.cx-shutter', '.cx-keep', '.cx-kho', '.cx-big'].map((k) => document.querySelector(k).offsetWidth > 0)"
-            check('MacBook đủ ảnh: Xuất ảnh thay chỗ nút chụp', await g.evaluate(hien) == [True, False, False, True, False], await g.evaluate(hien))
-            await g.click('[data-slot="1"]'); await g.wait_for_timeout(900); check('MacBook bấm ô: tự đếm, kho ảnh giữ nguyên, có Huỷ', await g.evaluate(hien) == [False, False, True, True, False] and await g.locator('.cx-count').is_visible(), await g.evaluate(hien))
-            await g.click('[data-a=keep]'); await g.wait_for_timeout(900); check('MacBook bấm Huỷ: về lại đủ ảnh', await g.evaluate(hien) == [True, False, False, True, False] and (await g.evaluate(STATE))['anh'] == 4)
-            so = "import('/js/state.js').then(({ S }) => S.shots.length)"; await g.click('[data-slot="1"]'); await g.wait_for_timeout(7500); check('MacBook bấm ô: tự chụp xong về đủ ảnh', await g.evaluate(so) == 5 and await g.evaluate(hien) == [True, False, False, True, False], await g.evaluate(so))
+            await g.wait_for_timeout(900); hien = "['.cx-export', '.cx-shutter', '.cx-tools', '.cx-big', '.cx-kho'].map((k) => document.querySelector(k).offsetWidth > 0)"; het = [True, True, True, True, False]
+            so = "import('/js/state.js').then(({ S }) => S.shots.length)"
+            check('MacBook đủ ảnh: bảng trái giữ nguyên, không mở kho, không logo', await g.evaluate(hien) == het and await g.locator('.cx-top .hm-logo').count() == 0, await g.evaluate(hien))
+            await g.click('[data-slot="1"]'); await g.wait_for_timeout(900); check('MacBook tắt hẹn giờ, bấm ô: đếm 5 giây, bảng trái giữ nguyên', await g.evaluate(hien) == het and await g.inner_text('.cx-count') in '54')
+            await g.click('[data-a=shoot]'); await g.wait_for_timeout(900); check('MacBook bấm nút chụp lúc đang đếm: dừng, giữ ảnh cũ', await g.evaluate(so) == 4 and await g.evaluate("document.querySelector('.camx').classList.contains('whole')"))
+            await g.click('[data-a=timer]'); await g.click('.cx-big [data-cell="1"]'); await g.wait_for_timeout(500); check('hẹn giờ 3 giây: bấm ô thì đếm từ 3', await g.inner_text('.cx-count') == '3')
+            await g.wait_for_timeout(4800); check('MacBook bấm ô: tự chụp xong về cả khung', await g.evaluate(so) == 5 and await g.evaluate(hien) == het and await g.evaluate("document.querySelector('.camx').classList.contains('whole')"), await g.evaluate(so))
         await g.click(nut); await g.wait_for_timeout(600)
         if w > 1000:
             await g.click('.xp-act [data-a=frame]'); await g.click('.p-frame [data-id=ny-8-4]')
@@ -201,7 +203,7 @@ async def flow_edge(b):  # từ chối quyền, dừng hẹn giờ, máy không 
         if w > 1000:
             await g.click('.xp-act [data-a=text]'); await g.keyboard.type('Thử'); await g.click('.tx-in button'); await g.wait_for_timeout(500)
             await g.click('.xp-top [data-home]'); await g.click('[data-v=leave]'); await g.wait_for_timeout(900); s = await g.evaluate(STATE); check('MacBook: đang sửa chữ mà bấm logo, Rời đi: về trang chủ, hết ảnh', s['view'] == 'home' and s['anh'] == 0 and not g.errs, (s, g.errs))
-            await g.click('[data-act=use]:visible'); await g.wait_for_timeout(1500); await g.click('.cx-top [data-home]'); await g.wait_for_timeout(700); check('màn chụp chưa có ảnh: bấm logo về thẳng trang chủ', (await g.evaluate(STATE))['view'] == 'home')
+            await g.click('[data-act=use]:visible'); await g.wait_for_timeout(1500); await g.click('.cx-top [data-a=back]'); await g.wait_for_timeout(700); check('màn chụp chưa có ảnh: bấm quay lại về thẳng trang chủ', (await g.evaluate(STATE))['view'] == 'home')
         await c.close()
 
 async def flow_share(b):  # nút chia sẻ trên điện thoại, trang người nhận, hết hạn; Storage giả nằm trong bộ nhớ

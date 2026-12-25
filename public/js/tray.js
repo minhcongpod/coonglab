@@ -40,7 +40,7 @@ export function shotTray(row, button, pick) {
       flying++;
       const cv = scaleTo(shot.photo.preview, 480);
       cv.className = 'cx-fly';
-      await flyTo(cv, from, button.offsetWidth ? button : row.lastElementChild || row, layer); // MacBook chụp lại: nút chồng ảnh đang ẩn, bay vào lưới kho
+      await flyTo(cv, from, button, layer);
       freeCanvas(cv);
       flying--;
       if (!button.isConnected) return;
