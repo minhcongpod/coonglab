@@ -71,7 +71,13 @@ function render() {
   let t = tplNow();
   const shots = S.shots.slice(); // cả những ảnh không nằm trong khung
   const used = () => [...new Set(S.slots.filter((s) => s && s.photo))]; // ảnh đang ở trong khung
-  let clips = collectClips(used());
+  // Clip: hậu trường của mọi ảnh trong kho theo thứ tự chụp. Tấm mới nhất đang nằm trong khung xếp cuối, vì từ tấm đó máy quay lùi ra thành bản in
+  const clipList = () => {
+    const now = S.slots.slice(0, tplNow().slots.length), list = S.shots.filter((s) => collectClips([s]).length);
+    const last = list.filter((s) => now.includes(s)).pop();
+    return collectClips(last ? [...list.filter((s) => s !== last), last] : list);
+  };
+  let clips = clipList();
   const clipSlot = Math.max(0, shots.findIndex((s) => s.clip && s.clip === clips[0]));
   const clipRatio = clips[0] && clips[0].w ? clips[0].w / clips[0].h : t.slots[0].w / t.slots[0].h;
   const items = listItems(shots, clips), hasClip = items.some((it) => it.kind === 'clip');
@@ -253,7 +259,7 @@ function render() {
     }
     if (keep) {
       saveDraft();
-      if (changed) { const c = collectClips(used()); if (c.length) clips = c; } // khung mới có thêm ảnh từ kho
+      if (changed) { const c = clipList(); if (c.length) clips = c; } // khung mới có thể kết ở tấm khác
       clipStale();
       if (hasClip) setTimeout(() => { if (view.isConnected && !mode) clipFor(clips); }, 300);
     } else {

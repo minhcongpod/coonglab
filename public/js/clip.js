@@ -1,4 +1,4 @@
-// Clip hậu trường: nối tiếp những giây ngay trước mỗi lần chụp, cuối cùng dừng ở tấm vừa chụp rồi lùi ra thành bản in.
+// Clip hậu trường: nối tiếp những giây ngay trước mỗi lần chụp của mọi ảnh trong kho, cuối cùng dừng ở tấm vừa chụp rồi lùi ra thành bản in.
 // Hết mỗi cảnh thì đứng hình một nhịp ở tấm vừa chụp. Nhịp (mỗi cảnh, bản in dài bao lâu) do clip-plan.js tính. Mỗi cảnh tiến gần nhẹ (PUSH), các cảnh cắt thẳng, không hiệu ứng chuyển cảnh.
 // Cách chính (H264Ring): nén H.264 bằng chip ngay khi chụp. Ở trang Xuất, makeClip giải nén, cắt phần cuối mỗi đoạn, nén lại
 // thành một file. Lỗi ở bước này thì ghép thẳng các đoạn.

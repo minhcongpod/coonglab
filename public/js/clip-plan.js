@@ -1,15 +1,14 @@
-// Nhịp của clip hậu trường, dài 8 đến 10 giây. Chỉ tính số, không đụng tới hình.
+// Nhịp của clip hậu trường: ngắn nhất 8 giây, càng nhiều ảnh trong kho càng dài. Chỉ tính số, không đụng tới hình.
 // Mỗi cảnh = đoạn quay ngay trước lúc bấm chụp + đứng hình ở đúng tấm vừa chụp (still). Cảnh sau ngắn hơn cảnh trước để dồn về bản in.
-// 6 ảnh chia hai cụm 3: cụm sau lấy lại nhịp rồi mới dồn tiếp. Cảnh cuối không đứng hình riêng vì bản in mở đầu bằng chính tấm đó.
+// Cảnh cuối không đứng hình riêng vì bản in mở đầu bằng chính tấm đó.
 const PACE = {
   1: { shots: [4.6], still: 0, end: 3.9 },                                // 8,5 giây
   2: { shots: [2.4, 2.1], still: 0.4, end: 3.6 },                         // 8,5
-  3: { shots: [1.7, 1.5, 1.3], still: 0.4, end: 3.5 },                    // 8,8 (khung còn ô trống)
+  3: { shots: [1.7, 1.5, 1.3], still: 0.4, end: 3.5 },                    // 8,8
   4: { shots: [1.4, 1.25, 1.1, 1], still: 0.35, end: 3.4 },               // 9,2
-  5: { shots: [1.15, 1.05, 0.95, 0.9, 0.8], still: 0.3, end: 3.4 },       // 9,5
-  6: { shots: [0.95, 0.85, 0.75, 0.95, 0.85, 0.7], still: 0.25, end: 3.4 }, // 9,7
 };
-const paceOf = (n) => PACE[n] || { shots: Array(n).fill(Math.max(0.35, Math.min(0.7, 5 / n))), still: 0.2, end: 3.4 };
+// Từ 5 ảnh trở lên: lặp lại nhịp của 4 ảnh, clip dài ra theo số ảnh (12 ảnh khoảng 21 giây)
+const paceOf = (n) => PACE[n] || { shots: Array.from({ length: n }, (_, i) => PACE[4].shots[i % 4]), still: PACE[4].still, end: PACE[4].end };
 const MIN = 8;      // clip không bao giờ ngắn hơn
 const STRETCH = 1.3; // cảnh dài nhất khi phải bù giờ cho cảnh khác
 const SLOW = 0.7;   // vẫn thiếu hình thì chiếu chậm, không chậm hơn mức này

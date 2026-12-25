@@ -23,7 +23,8 @@ import { freeCanvas, sleep, toBlob } from './util.js';
 
 const CAM_KEYS = ['smooth', 'white', 'lipstick', 'eye']; // màn chụp chỉ hiện các bộ lọc này cùng Auto và Reset (Figma 655:1235); trang Xuất có đủ
 const ZOOM_MAX = 3; // phóng nữa thì ảnh in ra bị vỡ
-const TIMERS = [[3, 'timer3'], [5, 'timer5'], [0, 'timerOff']]; // giây, icon; bấm thì đi theo thứ tự này
+const TIMERS = [[5, 'timer5'], [0, 'timerOff']]; // giây, icon; bấm thì đi theo thứ tự này
+const AGAIN = 5; // đủ ảnh mà bấm vào một ô: đếm ngược từng này giây rồi tự chụp lại, kể cả khi tắt hẹn giờ
 // Các icon của một nút nằm chồng sẵn lên nhau, đổi trạng thái là hiện ngay và nảy nhẹ. Không dựng lại icon nên không bị chớp
 const swapIcons = (names, at) => `<span class="cx-swap">${names.map((n, i) => mico(n, 28).replace('class="mico"', `class="mico${i === at ? ' now' : ''}"`)).join('')}</span>`;
 const showIcon = (btn, at) => btn.querySelectorAll('.mico').forEach((el, i) => el.classList.toggle('now', i === at));
@@ -34,7 +35,7 @@ const COARSE = matchMedia('(pointer:coarse)').matches;
 
 // lựa chọn giữ lại giữa các lần mở màn chụp
 let flash = false;
-let timer = 3; // 0 | 3 | 5 giây
+let timer = 5; // 0 | 5 giây
 let curKey = 'smooth'; // bộ lọc đang chọn
 
 let cleanup = null; // dọn màn chụp đang mở
@@ -75,6 +76,7 @@ const page = () => `
     </div>
     <div class="cx-big"><img alt=""><div></div></div>
     <button class="btn lg y cx-done" data-a="done">Xuất ảnh</button>
+    <button class="btn lg cx-keep" data-a="keep" aria-label="Huỷ chụp lại, giữ ảnh cũ">Huỷ</button>
     <div class="cx-tools">
       ${SLIDER}
       <div class="cx-adjrow"></div>
@@ -82,7 +84,7 @@ const page = () => `
     <div class="cx-pickf"></div>
     <div class="cx-kho"></div>
     <div class="cx-row2">
-      <div class="cx-side"><button class="cx-left none" data-a="kho" aria-label="Kho ảnh"><span></span><b>${mico('check')}</b></button><button class="cx-keep" data-a="keep" aria-label="Huỷ chụp lại, giữ ảnh cũ">Huỷ</button></div>
+      <div class="cx-side"><button class="cx-left none" data-a="kho" aria-label="Kho ảnh"><span></span><b>${mico('check')}</b></button></div>
       <button class="cx-shutter" data-a="shoot" aria-label="Chụp"><svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="38" pathLength="1"/></svg><i></i></button>
       <div class="cx-side end"><button class="cx-frm" data-a="frame" aria-label="Đổi khung"><img alt=""><u>${mico('khung', 32)}</u><b>${mico('check')}</b></button><button class="cx-del" data-a="del" aria-label="Xoá ảnh đang chọn">${mico('xoa')}</button></div>
     </div>
@@ -125,12 +127,13 @@ function render() {
   const pick = (i) => {
     if (running || shooting) return;
     if (inKho()) { idx = i; sel = shotAt(i); drawKho(); return; }
+    if (camx.classList.contains('du')) { again(i); return; }
     if (i !== idx || whole) { aim(i); drawBoard(); }
   };
   const board = cameraBoard(main, {
     pick,
     // chạm vào phần khung ngoài các ô: thu ra xem cả bộ, chạm lần nữa thì quay về ô đang chụp
-    toggle() { if (running || shooting || inKho() || !hasPhotos()) return; whole = !whole; drawBoard(); },
+    toggle() { if (running || shooting || inKho() || !hasPhotos() || !emptyCount()) return; whole = !whole; drawBoard(); },
   });
   // ----- kho ảnh -----
   // Mở kho: khung thu nhỏ, ô đang chọn có viền vàng. Chạm ô rồi chạm ảnh để đặt ảnh vào ô.
@@ -139,6 +142,7 @@ function render() {
   let sel = null, undo = null; // ảnh đang chọn; lần đặt gần nhất { at, old, shot }
   const tray = shotTray(app.querySelector('.cx-kho'), q('kho'), (shot) => {
     if (!inKho()) { // màn lớn, kho đang hiện sẵn: chạm ảnh thì mở kho và chọn tấm đó, chưa đổi gì
+      if (running || shooting) return;
       const at = S.slots.indexOf(shot);
       openKho();
       if (at >= 0 && at < t.slots.length) idx = at;
@@ -158,7 +162,7 @@ function render() {
   });
   const drawKho = () => { tray.draw(sel); q('del').disabled = !sel; drawBoard(); };
   // Điện thoại: nút Xuất mờ tới khi đủ ảnh, bấm vào thì nói còn thiếu mấy ô.
-  // Màn lớn: đủ ảnh thì nút Xuất ảnh thay chỗ nút chụp (.du); chọn một ô để chụp lại thì nút chụp quay lại, kèm nút Huỷ (.lai)
+  // Màn lớn: đủ ảnh thì nút Xuất ảnh thay chỗ nút chụp (.du); bấm một ô thì tự đếm ngược chụp lại ô đó, kho ảnh vẫn ở bảng trái, nút này đổi thành Huỷ (.lai)
   const drawExport = () => {
     const n = emptyCount() > 0, still = !n && !inKho() && !picking(), was = camx.classList.contains('du');
     q('export').classList.toggle('mo', n);
@@ -291,7 +295,7 @@ function render() {
   }
   // vừa chụp xong tấm cuối mà bấm liền tay: nút này hiện đúng chỗ nút chụp nên bỏ qua cú bấm đó
   q('done').onclick = () => { if (performance.now() - doneAt >= DONE_MS) q('export').click(); };
-  q('keep').onclick = () => { if (shooting) return; stopRun(); whole = true; camTarget(-1); drawBoard(); };
+  q('keep').onclick = () => { if (shooting) return; stopRun(); seeAll(); };
   q('frame').onclick = () => {
     camx.classList.toggle('pickf');
     q('frame').setAttribute('aria-label', picking() ? 'Xong' : 'Đổi khung');
@@ -390,7 +394,7 @@ function render() {
     if (denied && open() && await permissionHelp() === 'reload') location.reload();
   };
   // quay lại app sau khi khoá máy / mở app khác: hình có thể đã đứng
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { stopRun(); torchLost(); } else connect(); }, { signal: off.signal });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { stopRun(); torchLost(); if (camx.classList.contains('lai') && !shooting) seeAll(); } else connect(); }, { signal: off.signal });
 
   // ----- flash, hẹn giờ -----
   // Bật flash: chỉ lóe lúc chụp. Camera sau dùng đèn máy, camera trước dùng màn hình trắng.
@@ -414,18 +418,19 @@ function render() {
   // ----- chụp -----
   // Tắt hẹn giờ = chụp thủ công (bấm là chụp 1 ảnh).
   // 3s / 5s = chụp tự động: bấm 1 lần, cứ 3s (5s) chụp 1 ảnh cho đến khi kín các ô; bấm lần nữa để dừng.
-  let running = false, counting = false;
-  const stopRun = () => { running = false; shutter.classList.remove('run'); };
+  let running = false, turn = 0; // turn: mỗi lượt đếm một số, bấm dừng là lượt đó hết hiệu lực ngay
+  const stopRun = () => { running = false; turn++; shutter.classList.remove('run'); countEl.hidden = true; };
+  const startRun = () => { running = true; shutter.classList.add('run'); return ++turn; };
+  const seeAll = () => { whole = true; camTarget(-1); drawBoard(); };
   async function countDown(sec) {
-    counting = true;
+    const me = turn;
     countEl.hidden = false;
-    for (let s = sec; s > 0 && running; s--) {
+    for (let s = sec; s > 0 && me === turn; s--) {
       countEl.textContent = s;
       countEl.classList.remove('pop'); void countEl.offsetWidth; countEl.classList.add('pop');
       await sleep(1000);
     }
-    countEl.hidden = true;
-    counting = false;
+    if (me === turn) countEl.hidden = true;
   }
   // bàn phím, nút bấm từ xa Bluetooth: phím cách hoặc Enter là chụp. Đang đi bằng phím Tab thì để phím bấm nút đang chọn
   let tabbing = false;
@@ -437,21 +442,33 @@ function render() {
     if (!e.repeat) shutter.click();
   }, { signal: off.signal });
   shutter.onclick = async () => {
-    if (running || counting) { stopRun(); return; } // vừa bấm dừng: chờ hết giây đang đếm
+    if (running) { stopRun(); if (camx.classList.contains('lai')) seeAll(); return; }
     if (performance.now() - doneAt < DONE_MS) { doneAt = performance.now(); return; }
     if (shotsFull()) { openKho(); toast(`Kho đã đủ ${MAX_SHOTS} ảnh, xoá bớt để chụp tiếp`); return; }
+    if (!emptyCount()) { if (inKho()) closeKho(-1); again(idx); return; }
     if (inKho()) { closeKho(idx); return; }
     if (backToCell()) return;
     if (!video.srcObject || !video.videoWidth) return;
     if (!timer) { await capture(); return; }
-    running = true;
-    shutter.classList.add('run');
-    while (running) {
+    const me = startRun();
+    while (me === turn) {
       await countDown(timer);
-      if (!running || !open() || !await capture()) break;
+      if (me !== turn || !open() || !await capture()) break;
     }
-    stopRun();
+    if (me === turn) stopRun();
   };
+  // Đủ ảnh rồi, bấm vào một ô: tự đếm ngược và chụp lại ô đó, không cần bấm nút chụp. Dừng giữa chừng thì giữ ảnh cũ
+  async function again(i) {
+    if (running || shooting || performance.now() - doneAt < DONE_MS) return;
+    if (shotsFull()) { openKho(); toast(`Kho đã đủ ${MAX_SHOTS} ảnh, xoá bớt để chụp tiếp`); return; }
+    const me = startRun();
+    aim(i); drawBoard();
+    await countDown(AGAIN);
+    if (me !== turn || !open()) return;
+    if (video.srcObject && video.videoWidth) await capture();
+    if (me === turn) stopRun();
+    if (open() && !whole) seeAll(); // chụp không được: về lại cả khung, ảnh cũ còn nguyên
+  }
   // đang xem cả khung: về ô gần nhất cho khách thấy sẽ thay ảnh nào, bấm lần nữa mới chụp
   const backToCell = () => { if (!whole) return false; aim(idx); drawBoard(); return true; };
   let doneAt = -1e9; // lúc chụp xong tấm cuối
