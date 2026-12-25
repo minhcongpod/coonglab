@@ -150,6 +150,9 @@ async def flow_edge(b):  # từ chối quyền, dừng hẹn giờ, máy không 
     c, g = await page(b, js='delete window.VideoEncoder;')
     await g.click('[data-tpl=ny-1-2]'); await g.click('[data-act=use]:visible'); await g.wait_for_timeout(2500); await shoot_by_hand(g); await g.wait_for_timeout(2200) # tắt hẹn giờ mới bắt đầu ghi sẵn clip
     for _ in range(2): await g.click('[data-a=shoot]'); await g.wait_for_timeout(2200)
+    r = await g.evaluate("import('/js/clip-plan.js').then(({ clipPlan }) => [1, 2, 4, 6].map((n) => [clipPlan(Array(n).fill(2)), clipPlan(Array(n).fill(0.3))]))")
+    muc = [(4, 5.5, 2.5, 3.5), (4.5, 6, 2.2, 3), (5.5, 7.5, 2.2, 3), (6.5, 8.5, 2.5, 3.2)]
+    check('nhịp clip nằm trong bảng thời gian', all(a - .01 <= d['total'] <= b + .01 and c - .01 <= d['end'] <= e + .01 and v['end'] <= e + .01 and max(v['shots']) <= .31 for (d, v), (a, b, c, e) in zip(r, muc)), r)
     s = await g.evaluate(STATE); check('không có WebCodecs: vẫn chụp và có clip', s['anh'] == 2 and s['clip'] == 2, s)
     await g.click('[data-a=export]'); await g.wait_for_timeout(800); await g.click('.xp-it.k-clip'); await g.wait_for_timeout(1500)
     check('xem trước clip dự phòng', await g.evaluate("(() => { const c = document.querySelector('.xp-view canvas'), d = c.getContext('2d').getImageData(c.width / 2, c.height / 2, 1, 1).data; return d[0] + d[1] + d[2] > 0; })()"))

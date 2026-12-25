@@ -76,7 +76,7 @@ Sắp lại ngày 23/12/2026: mỗi trang một file, phần dùng chung tách r
 | `frame-row.js` | Bảng chọn khung (`framePicker`): tab, hàng khung, nút tải khung, dùng ở màn chụp và trang Xuất |
 | `adjust.js`, `filter.js` | Thẻ bộ lọc và thanh trượt dùng chung; phiên chỉnh lại từ ảnh gốc |
 | `words.js` | Gõ, kéo, xoay chữ |
-| `clip.js`, `clip-job.js`, `mp4.js` | Dựng clip; việc dựng ở nền; ghép file MP4 |
+| `clip.js`, `clip-plan.js`, `clip-job.js`, `mp4.js` | Dựng clip; tính nhịp; việc dựng ở nền; ghép file MP4 |
 | `save.js` | Lưu file, bảng chia sẻ của iPhone |
 
 Quy ước:
@@ -100,7 +100,7 @@ Quy ước:
    - Mở bảng khung / chữ / bộ lọc thì ảnh giữ nguyên cỡ và vị trí: dải chọn và hàng nút chỉ ẩn đi (`visibility`), bảng nằm đè lên chỗ đó.
    - Gõ chữ: nút ✓ trên bàn phím iPhone (blur) = nút ✓ vàng, về màn chữ và kéo được ngay. Nút nền chữ (`.xp-bg`) nằm ngoài dải font. Icon đổi khung là `img/cam/khung.svg`; SVG được trình duyệt nhớ đệm nên đổi hình icon thì đổi luôn tên file.
 - Ảnh ghép không áp thêm màu; màu và làm đẹp nằm sẵn trong từng ảnh.
-- **Clip hậu trường** (`clip.js`, `mp4.js`), từ 24/12/2026: nối thẳng 2 giây trước mỗi lần chụp theo thứ tự ô, rồi 3 giây ảnh ghép (2 giây đầu phóng to dần từ 35% và xoay 30 độ về thẳng, 1 giây đứng yên); không hiệu ứng chuyển cảnh, không chiếu chậm, không phát lại. Khung 1 / 2 / 4 / 6 ảnh dài 5 / 7 / 11 / 15 giây; chụp liền tay chưa đủ 2 giây thì đoạn đó ngắn hơn. Ảnh chọn từ máy không có clip.
+- **Clip hậu trường** (`clip.js`, `mp4.js`), từ 24/12/2026: nối thẳng những giây ngay trước mỗi lần chụp theo thứ tự ô, rồi tới bản in phóng to dần từ 35% và xoay 30 độ về thẳng. Từ 25/12/2026 nhịp do `clipPlan` (`clip-plan.js`) tính: 1 / 2 / 4 / 6 ảnh dài khoảng 4,7 / 5,2 / 6,0 / 6,7 giây, cảnh sau ngắn hơn cảnh trước, bản in 2,8 đến 3,2 giây (60% đầu chuyển động, sau đó đứng yên). Mỗi cảnh tiến gần 6%, không hiệu ứng chuyển cảnh, không chiếu chậm; chụp liền tay chưa đủ 2 giây thì đoạn đó ngắn hơn. Ảnh chọn từ máy không có clip.
 - Màn chỉnh sửa cũ (preset màu, cắt, xoay) đã bỏ hẳn khỏi mã ngày 23/12/2026 (`imageproc.js`, `beauty-panel.js` không còn).
 
 - **Khung cơ bản** (`TEMPLATES` trong `templates.js`): 4 khung 1 / 2 / 4 / 6 ảnh, nền trắng, không chữ, không logo. Giấy luôn 10 × 15 cm (1200 × 1800 px; khung 2 ảnh nằm ngang 1800 × 1200). Mọi ô tỉ lệ 4:5, toạ độ nằm trong `layout(n)`: lề trên/hai bên 48px (4 mm), khe giữa các hàng 24px, khe trục giữa = 2 × lề bên để cắt đôi chia 2 người; khung 6 ảnh lề trên = dưới = 48px, hai bên 79px. Khung Giáng sinh sẽ thiết kế sau; 10 kiểu khung cũ trên 4 bố cục này (gồm Noel) còn trong git, commit `238bc76`.
@@ -200,7 +200,7 @@ Camera chỉ chạy trên https hoặc localhost.
 - **Mở camera không bị phóng to**: `settle()` che hình (`.cx-vf.wait`) tới khi cỡ hình đứng yên và đúng chiều màn hình (tối đa 1 giây), vì iPhone hay trả vài khung nằm ngang lúc mới mở.
 - **Quyền camera**: iPhone không nhớ quyền cho app ghim ra màn hình chính (WebKit 215884), nên tối đa còn 1 lần hỏi mỗi lần mở app. Để không hỏi thêm: `KEEP` giữ camera khi từ màn chụp về trang chủ (riêng trang Xuất thì tắt hẳn bằng `stopCamera` theo yêu cầu, để đồng hồ iPhone hết đỏ; quay lại chụp có thể bị hỏi quyền lần nữa), `go()` trong `nav.js` không đổi địa chỉ khi `STANDALONE`.
 - **Màn chưa cấp quyền** (Figma 655:1491): nút "Cấp quyền" xin lại quyền, nếu vẫn bị chặn thì hiện 3 bước hướng dẫn. Web không tự mở được Cài đặt của máy.
-- **Clip hậu trường**: `recorder.js` dùng H264Ring (`clip.js`) nén H.264 bằng WebCodecs ngay khi chụp, mỗi khung camera (30/giây) là một khung clip, 720px cạnh ngắn; ở trang Xuất `makeClip` giải nén, cắt 2 giây cuối mỗi đoạn và nén lại ở nền (`composeFoot` làm một lần, `composeEnd` làm lại khi đổi khung/chữ/bộ lọc), `mp4.js` ghép file. Dựng lỗi thì ghép thẳng các đoạn như cũ. Máy không có WebCodecs dùng cách cũ (JPEG + MediaRecorder, tối đa 20/giây).
+- **Clip hậu trường**: `recorder.js` dùng H264Ring (`clip.js`) nén H.264 bằng WebCodecs ngay khi chụp, mỗi khung camera (30/giây) là một khung clip, 720px cạnh ngắn; ở trang Xuất `makeClip` giải nén, cắt phần cuối mỗi đoạn theo `clipPlan` và nén lại ở nền (`composeFoot` làm một lần, `composeEnd` làm lại khi đổi khung/chữ/bộ lọc), `mp4.js` ghép file. Dựng lỗi thì ghép thẳng các đoạn như cũ. Máy không có WebCodecs dùng cách cũ (JPEG + MediaRecorder, tối đa 20/giây).
 - **Làm đẹp** chỉ vẽ khi camera có khung mới.
 - **Giảm nóng máy** (sửa 24/12/2026): khung ngắm vẽ ở cạnh dài 960 (ảnh chụp vẫn 1920); máy chưa vẽ kịp khung trước thì bỏ khung sau (`_behind`). Tìm mặt khoảng 7 lần/giây, mặt đang di chuyển thì 11, không có ai thì 2, không dùng Son và Mắt thì không tìm. Đang bật hẹn giờ thì bấm chụp mới ghi clip; chụp tay thì ghi sẵn, 60 giây không ai chạm mới ngừng. 20 giây không ai chạm thì vẽ 15 hình/giây. App ghim rời màn chụp 90 giây thì tắt hẳn camera.
 - **Lúc chụp**: giữ lại đúng một khung hình (`grabFrame`), ảnh gốc, ảnh đã lọc và vị trí mặt đều lấy từ khung đó; tìm mặt quá 0,4 giây thì dùng vị trí gần nhất.
