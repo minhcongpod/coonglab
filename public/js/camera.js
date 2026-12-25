@@ -1,6 +1,6 @@
 // Màn chụp ảnh (Figma 727:1273). Thanh trên: về, flash, đổi camera, hẹn giờ, Xuất; giữa: khung thật, camera nằm trong ô đang chụp
 // (camera-board.js); dưới: thanh trượt + thẻ bộ lọc, rồi kho ảnh, nút chụp, đổi khung. Đủ ảnh thì thu ra cả khung, ẩn bộ lọc.
-import { MAX_SHOTS, S, camTarget, dropSet, dropShot, ensureSlots, fillFrame, firstEmpty, getCamSlot, hasPhotos, putPhoto, shotsFull, tplNow } from './state.js';
+import { MAX_SHOTS, S, camTarget, dropSet, dropShot, emptyCount, ensureSlots, fillFrame, firstEmpty, getCamSlot, hasPhotos, putPhoto, shotsFull, tplNow } from './state.js';
 import { definePage, go } from './nav.js';
 import { adoptCamera, alive, cameras, currentCamera, external, facing, mirrored, opening, parkStream, pickCamera, setLens, setMirror, setTorch, startStream, stopCamera, torchLost, torchable, wideMin } from './camera-stream.js';
 import { cameraBoard } from './camera-board.js';
@@ -14,11 +14,12 @@ import { framePicker } from './frame-row.js';
 import { grab, grabFrame } from './view.js';
 import { makePhoto } from './photo.js';
 import { mini } from './previews.js';
+import { sharesMade } from './share.js';
 import { shotTray } from './tray.js';
 import { lineIn, popIn } from './fx.js';
 import { pinchValue } from './zoom.js';
 import { isIOS, isWide, STANDALONE } from './fit.js';
-import { BACK, app, mico, sheet, toast } from './ui.js';
+import { BACK, LOGO, app, hideBusy, mico, sheet, showBusy, toast } from './ui.js';
 import { freeCanvas, sleep, toBlob } from './util.js';
 
 const CAM_KEYS = ['smooth', 'white', 'lipstick', 'eye']; // màn chụp chỉ hiện các bộ lọc này cùng Auto và Reset (Figma 655:1235); trang Xuất có đủ
@@ -51,7 +52,7 @@ function leave(next) {
 const page = () => `
   <div class="screen camx">
     <div class="cx-top">
-      <button class="cbtn clear" data-a="back" aria-label="Về trang chủ">${BACK}</button>
+      <button class="cbtn clear" data-a="back" aria-label="Về trang chủ">${BACK}</button><span class="hm-logo">${LOGO}</span>
       <div class="cx-acts">
         <button class="cx-cb" data-a="flash" aria-label="Flash">${swapIcons(['boltSlash', 'bolt'], +flash)}</button>
         <button class="cx-cb" data-a="switch" aria-label="Đổi camera trước/sau">${mico('camSwitch', 28)}</button>
@@ -135,6 +136,14 @@ function render() {
   const shotAt = (i) => (S.slots[i] && S.slots[i].photo ? S.slots[i] : null);
   let sel = null, undo = null; // ảnh đang chọn; lần đặt gần nhất { at, old, shot }
   const tray = shotTray(app.querySelector('.cx-kho'), q('kho'), (shot) => {
+    if (!inKho()) { // màn lớn, kho đang hiện sẵn: chạm ảnh thì mở kho và chọn tấm đó, chưa đổi gì
+      const at = S.slots.indexOf(shot);
+      openKho();
+      if (at >= 0 && at < t.slots.length) idx = at;
+      sel = shot;
+      drawKho();
+      return;
+    }
     if (shotAt(idx) !== shot) {
       undo = { at: idx, old: shotAt(idx), shot };
       S.slots[idx] = shot;
@@ -146,7 +155,9 @@ function render() {
     saveDraft();
   });
   const drawKho = () => { tray.draw(sel); q('del').disabled = !sel; drawBoard(); };
-  const drawFull = () => { q('export').disabled = !hasPhotos(); shutter.classList.toggle('full', shotsFull()); shutter.setAttribute('aria-label', shotsFull() ? 'Kho đã đủ ảnh, mở kho để xoá bớt' : 'Chụp'); };
+  // chưa đủ ảnh: nút Xuất (điện thoại) và Xuất ảnh (màn lớn) mờ, bấm vào thì nói còn thiếu mấy ô
+  const drawExport = () => ['export', 'done'].forEach((k) => { const n = emptyCount() > 0; q(k).classList.toggle('mo', n); q(k).setAttribute('aria-disabled', n); });
+  const drawFull = () => { drawExport(); shutter.classList.toggle('full', shotsFull()); shutter.setAttribute('aria-label', shotsFull() ? 'Kho đã đủ ảnh, mở kho để xoá bớt' : 'Chụp'); };
   function openKho() {
     if (running || shooting || inKho() || !S.shots.length) return;
     if (picking()) q('frame').click();
@@ -168,6 +179,8 @@ function render() {
     const was = camx.classList.contains('whole');
     camx.classList.toggle('whole', whole); // ẩn bộ lọc, nhường chỗ cho cả khung
     board.draw(t, idx, whole);
+    drawExport();
+    if (isWide() && whole && !inKho()) tray.draw(null); // màn lớn: đủ ảnh thì kho hiện sẵn
     drawCurrentFrame();
     if (whole) live.pause(); else syncBeauty();
     if (was && !whole && !picking()) lineIn(tools.querySelectorAll('.cx-adj'), 'x', 0);
@@ -241,8 +254,8 @@ function render() {
     const set = () => {
       if (now !== t || !open()) return;
       im.src = mini(now.id, 240, { empty: '#000', mark: whole ? -1 : idx });
-      im.style.cssText = now.w > now.h ? 'width:60px' : 'height:60px';
-      if (isWide()) q('big').firstElementChild.src = mini(now.id, 800, { empty: '#000', mark: whole ? -1 : idx }); // màn lớn: khung xem to ở bảng bên phải
+      im.style.cssText = now.w > now.h ? 'width:55px' : 'height:55px';
+      if (isWide()) q('big').firstElementChild.src = mini(now.id, 800, { empty: '#000', mark: whole ? -1 : idx }); // màn lớn: khung xem to ở bảng bên trái
     };
     if (now.loadSmall) now.loadSmall().then(set, set); else set();
   };
@@ -491,7 +504,10 @@ function render() {
   // ----- rời màn chụp -----
   q('export').onclick = async () => {
     if (shooting) await shooting; // tấm đang chụp dở cũng tính
-    if (open() && hasPhotos()) go('export');
+    if (!open()) return;
+    const n = emptyCount();
+    if (n) { toast(n === t.slots.length ? 'Chụp ảnh trước đã nhé' : `Còn ${n} ô trống. Chụp thêm hoặc đổi khung ít ô hơn`); return; }
+    go('export');
   };
   // về trang chủ: đã có ảnh thì hỏi lại vì cả bộ sẽ mất; chưa có ảnh nào thì về luôn
   let leaving = false;
@@ -505,6 +521,9 @@ function render() {
     const v = await sheet('<div class="fr-ask"><b>Bỏ bộ ảnh này?</b><p>Rời đi là ảnh sẽ không được lưu đâu nhé!</p><div class="fr-n"><button class="btn" data-v="">Ở lại</button><button class="btn y" data-v="leave">Rời đi</button></div></div>', true);
     leaving = false;
     if (v !== 'leave') return;
+    showBusy('Đang hoàn tất link ảnh…');
+    await sharesMade(20000); // MacBook: file cho link QR chưa tạo xong thì chờ, vì sắp xoá bộ ảnh
+    hideBusy();
     dropSet(); dropClip(); dropDraft(); go('home');
   };
 

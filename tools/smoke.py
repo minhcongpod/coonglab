@@ -117,8 +117,9 @@ async def flow_camera(b):  # chụp tự động, chụp lại, chữ, bộ lọ
     check('lưu ảnh lẻ đủ nét', 'anh1' in name and min(size) > 1000, (name, size))
     if CHROME:
         await g.click('.xp-it.k-clip'); name, data = await save(g); check('lưu clip', name.endswith('.mp4') and len(data) > 100000, (name, len(data)))
-    await g.click('[data-a=new]'); await g.click('[data-v=new]'); await g.wait_for_timeout(500); s = await g.evaluate(STATE)
-    check('chụp bộ mới: về trang chủ, hết ảnh', s['view'] == 'home' and s['anh'] == 0, s)
+    check('trang Xuất không còn nút Mới', await g.locator('.xp-top [data-a=new]').count() == 0)
+    await g.click('.xp-top [data-a=back]'); await g.wait_for_timeout(1200); await g.click('.camx [data-a=back]'); await g.click('[data-v=leave]'); await g.wait_for_timeout(900); s = await g.evaluate(STATE)
+    check('bỏ bộ ảnh: về trang chủ, hết ảnh', s['view'] == 'home' and s['anh'] == 0, s)
     check('không có lỗi', not g.errs, g.errs); await c.close()
 
 async def flow_files(b, tmp):  # khung tự tải lên, ảnh màu trơn để soát vị trí
@@ -162,7 +163,16 @@ async def flow_edge(b):  # từ chối quyền, dừng hẹn giờ, máy không 
     check('không có lỗi', not g.errs, g.errs); await c.close()
     for w, h in ((320, 568), (844, 390), (1280, 800)):
         c, g = await page(b, w=w, h=h)
-        await g.click('[data-act=use]:visible'); await g.wait_for_timeout(1500); await shoot_by_hand(g); await g.click('[data-a=shoot]'); await g.wait_for_timeout(900); await g.click('[data-a=export]'); await g.wait_for_timeout(600)
+        await g.click('[data-act=use]:visible'); await g.wait_for_timeout(1500); await shoot_by_hand(g); await g.click('[data-a=shoot]'); await g.wait_for_timeout(900)
+        nut = '[data-a=done]:visible' if w > 1000 else '[data-a=export]:visible'
+        await g.evaluate("document.querySelector('[data-a=export]').click()"); await g.wait_for_timeout(300)
+        check(f'màn hình {w} × {h}: thiếu ảnh thì chưa xuất được, có nhắc', (await g.evaluate(STATE))['view'] == 'camera' and 'mo' in await g.get_attribute(nut, 'class') and 'Còn 3 ô' in await g.inner_text('#toast'))
+        for _ in range(3): await g.click('[data-a=shoot]'); await g.wait_for_timeout(1700)
+        await g.click(nut); await g.wait_for_timeout(600)
+        if w > 1000:
+            await g.click('.xp-act [data-a=frame]'); await g.click('.p-frame [data-id=ny-8-4]')
+            check('MacBook: có nút Áp dụng, không có nút ✓', await g.locator('[data-a=apply]').is_visible() and not await g.locator('[data-a=ok]').is_visible())
+            await g.click('[data-a=apply]'); await g.wait_for_timeout(500); check('Áp dụng: đổi khung xong', (await g.evaluate(STATE))['tpl'] == 'ny-8-4' and await g.locator('.xp.edit').count() == 0)
         check(f'màn hình {w} × {h}: chụp và xuất', (await g.evaluate(STATE))['view'] == 'export' and not g.errs, g.errs); await c.close()
 
 async def main():

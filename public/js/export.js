@@ -1,6 +1,6 @@
 // Trang Xuất (Figma 662:1520, 682:1481): xem to một thứ, dải chọn gồm ảnh ghép, clip hậu trường, từng ảnh lẻ;
 // bên dưới là đổi khung, chữ, bộ lọc và lưu.
-import { S, camTarget, dropSet, fillFrame, firstEmpty, hasPhotos, tplNow } from './state.js';
+import { S, camTarget, emptyCount, fillFrame, firstEmpty, hasPhotos, tplNow } from './state.js';
 import { definePage, go } from './nav.js';
 import { allTexts, drawText, ensureFonts, exportBlob, renderComposite } from './render.js';
 import { askText, boxOf, place, wordLayer, wrap } from './words.js';
@@ -10,10 +10,10 @@ import { framePicker } from './frame-row.js';
 import { photoThumb, withFull } from './photo.js';
 import { sheetCanvas, sheetMini } from './previews.js';
 import { canEncode, collectClips, playPreview } from './clip.js';
-import { clipFor, clipStale, dropClip } from './clip-job.js';
-import { dropDraft, saveDraft } from './draft.js';
+import { clipFor, clipStale } from './clip-job.js';
+import { saveDraft } from './draft.js';
 import { photoBlob, saveFile } from './save.js';
-import { publish, qrText, sharesMade } from './share.js';
+import { publish, qrText } from './share.js';
 import { qrMatrix } from './qr.js';
 import { copyLink } from './shared.js';
 import { canvasDpr, isWide } from './fit.js';
@@ -81,7 +81,7 @@ function render() {
   const thumbOf = (it) => (it.kind === 'sheet' ? sheetMini() : it.kind === 'clip' ? photoThumb(shots[clipSlot].photo) : slotThumb(shots[it.i]));
   app.innerHTML = `
   <div class="screen xp">
-    <div class="xp-top"><button class="cbtn clear" data-a="back" aria-label="Quay lại">${BACK}</button><span class="hm-logo">${LOGO}</span><button class="xp-new" data-a="new" aria-label="Chọn khung và chụp bộ mới">Mới</button><button class="cbtn y xp-ok" data-a="ok" aria-label="Xong">${mico('check')}</button></div>
+    <div class="xp-top"><button class="cbtn clear" data-a="back" aria-label="Quay lại">${BACK}</button><span class="hm-logo">${LOGO}</span><button class="cbtn y xp-ok" data-a="ok" aria-label="Xong">${mico('check')}</button></div>
     <div class="xp-main">
       <div class="xp-view"><canvas></canvas></div>
       ${stripHtml(items, (it) => it.kind === 'one', (it, k) => `<button class="xp-it k-${it.kind}" data-k="${k}" aria-label="${it.label}"><img src="${thumbOf(it)}" alt="">${it.kind === 'clip' ? `<i>${mico('play', 12)}</i>` : ''}</button>`)}
@@ -90,6 +90,7 @@ function render() {
     <div class="xp-panel p-frame"></div>
     <div class="xp-panel p-filter"></div>
     <div class="xp-panel p-text">${TEXT_PANEL}</div>
+    <button class="btn lg y xp-apply" data-a="apply">Áp dụng</button>
   </div>`;
   const q = (s) => app.querySelector(`[data-a=${s}]`);
   const scr = app.querySelector('.xp'), view = app.querySelector('.xp-view'), main = app.querySelector('.xp-main');
@@ -154,7 +155,7 @@ function render() {
     zoom.reset();
     // xoay ngang: dải chọn nằm dọc bên cạnh hình
     const side = getComputedStyle(main).flexDirection === 'row';
-    const W = main.clientWidth - 32 - (side ? 52 + 16 : 0), H = main.clientHeight - 32 - (side ? 0 : 24 + 52);
+    const W = main.clientWidth - 32 - (side && !isWide() ? 52 + 16 : 0), H = main.clientHeight - 32 - (side ? 0 : 24 + 52);
     if (!cv || W <= 0 || H <= 0) return;
     const hOf = (it) => Math.min(H, W / ratioOf(it));
     // chiều cao theo thứ cao nhất để dải chọn đứng yên khi đổi. Mở bảng khung / chữ / bộ lọc cũng tính y như vậy để ảnh không đổi cỡ
@@ -228,7 +229,7 @@ function render() {
     if (m === 'text') drawWordPanel(true);
     fit();
     // bảng công cụ nảy lên, ảnh phía trên đứng yên
-    if (opened) popIn(app.querySelectorAll(`.p-${m} :is(.cx-ftabs,.cx-slider,.xp-colors,.xp-txrow), .xp-ok`), 0);
+    if (opened) popIn(app.querySelectorAll(`.p-${m} :is(.cx-ftabs,.cx-slider,.xp-colors,.xp-txrow), .xp-ok, .xp-apply`), 0);
     if (opened && m === 'frame') lineIn(app.querySelectorAll('.p-frame .xp-fr'), 'x', 0);
     if (opened && m === 'filter') lineIn(app.querySelectorAll('.p-filter .cx-adj'), 'x', 0);
   };
@@ -261,9 +262,9 @@ function render() {
     scr.classList.remove('m-frame', 'm-text', 'm-filter', 'edit');
     thumbs.forEach((b, k) => { if (items[k].kind !== 'clip') b.querySelector('img').src = thumbOf(items[k]); });
     fit();
-    popIn(app.querySelectorAll('.xp-it, .xp-act > *, .xp-new'), 0);
+    popIn(app.querySelectorAll('.xp-it, .xp-act > *'), 0);
     share();
-    const left = t.slots.filter((_, i) => !(S.slots[i] && S.slots[i].photo)).length;
+    const left = emptyCount();
     if (changed && left) toast(`Còn ${left} ô trống, chạm vào ô để chụp thêm`);
   };
 
@@ -271,7 +272,7 @@ function render() {
   const shareKey = () => JSON.stringify([S.tpl, S.texts, S.slots.map((s) => shots.indexOf(s)), shots.map((s) => [s.photo.id, s.photo.params, s.photo.auto, s.texts])]);
   let sharing = Promise.resolve();
   function share() {
-    if (!isWide()) { S.qr = null; return; }
+    if (!isWide() || emptyCount()) { S.qr = null; q('link').hidden = true; return; } // khung còn ô trống thì chưa có gì để chia sẻ
     const key = shareKey();
     // giữ nguyên bộ ảnh lúc này: khách sửa tiếp trong khi file đang được tạo thì link vẫn đúng với mã
     const twin = (s) => (s ? { ...s, texts: s.texts && copy(s.texts) } : s);
@@ -360,7 +361,7 @@ function render() {
 
   // ----- nút trên và dải chọn -----
   q('frame').onclick = () => setMode('frame');
-  q('ok').onclick = () => closeMode(true);
+  q('ok').onclick = q('apply').onclick = () => closeMode(true); // điện thoại: nút ✓ ở trên; màn lớn: nút Áp dụng ở đáy bảng
   thumbs.forEach((b, k) => { b.onclick = () => select(items[k]); });
   // quay lại màn chụp để chụp lại (đang mở bảng thì bỏ thay đổi, đóng bảng)
   q('back').onclick = () => {
@@ -368,15 +369,6 @@ function render() {
     const at = cur.kind === 'one' ? S.slots.indexOf(shots[cur.i]) : -1; // đang xem ảnh lẻ có trong khung: về đúng ô đó
     camTarget(at >= 0 && at < t.slots.length ? at : firstEmpty());
     go('camera');
-  };
-  // chọn khung và chụp bộ mới
-  q('new').onclick = async () => {
-    const v = await sheet('<div class="fr-ask"><b>Chụp bộ mới?</b><p>Nhớ lưu ảnh trước nhé!</p><div class="fr-n"><button class="btn" data-v="">Hủy</button><button class="btn y" data-v="new">Chụp bộ mới</button></div></div>', true);
-    if (v !== 'new') return;
-    showBusy('Đang hoàn tất link ảnh…');
-    await sharesMade(20000); // chưa tạo xong file cho link thì chờ, vì sắp xoá bộ ảnh
-    hideBusy();
-    leave(); dropSet(); dropClip(); dropDraft(); go('home');
   };
 
   // ----- lưu thứ đang chọn -----
@@ -398,11 +390,12 @@ function render() {
     } finally { hideBusy(); }
   };
   q('save').onclick = async () => {
-    const it = cur, clip = it.kind === 'clip', left = it.kind === 'sheet' ? t.slots.filter((_, i) => !(S.slots[i] && S.slots[i].photo)).length : 0;
+    const it = cur, clip = it.kind === 'clip', left = it.kind === 'sheet' ? emptyCount() : 0;
     if (left) {
-      const v = await sheet(`<div class="fr-ask"><b>Còn ${left} ô trống</b><p>Lưu bây giờ thì các ô đó sẽ màu đen.</p><div class="fr-n"><button class="btn" data-v="save">Vẫn lưu</button><button class="btn y" data-v="shoot">Chụp thêm</button></div></div>`, true);
+      const v = await sheet(`<div class="fr-ask"><b>Còn ${left} ô trống</b><p>Chụp thêm cho đủ, hoặc đổi sang khung ít ô hơn thì mới lưu được.</p><div class="fr-n"><button class="btn" data-v="frame">Đổi khung</button><button class="btn y" data-v="shoot">Chụp thêm</button></div></div>`, true);
       if (v === 'shoot') { camTarget(firstEmpty()); go('camera'); }
-      if (v !== 'save') return;
+      if (v === 'frame') setMode('frame');
+      return;
     }
     try {
       if (!await saveFile(await (clip ? clipFile() : photoFile(it)))) return;

@@ -1,6 +1,6 @@
 // Co giãn theo màn hình, cùng quy tắc với Coong Nợ (fitZoom) và Coong Cafe (fit):
 // - điện thoại (rộng ≤ 500): phóng cả giao diện theo bề ngang 390, máy dài thì cao thêm, luôn lấp kín màn hình
-// - MacBook, máy tính dùng chuột, cửa sổ rộng hơn cao: kín màn hình, hình lớn bên trái, bảng điều khiển 390 bên phải; lớp html.wide (kèm .land)
+// - MacBook, máy tính dùng chuột, cửa sổ rộng hơn cao: kín màn hình, bảng điều khiển 440 bên trái, hình lớn bên phải; lớp html.wide (kèm .land)
 // - iPad, cửa sổ hẹp: khung 390 × 844 đặt giữa, phóng vừa màn hình, bo góc; lớp html.dev
 // - thêm cho Coong Lab: điện thoại xoay ngang (cao ≤ 500) dùng bố cục 2 cột, lớp html.land;
 //   màn hình lùn (cao dưới 700 sau khi phóng) bớt khoảng trống, lớp html.short

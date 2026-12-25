@@ -61,7 +61,7 @@ function frameRow(root, pick) {
     const mine = ++run;
     const from = Math.max(0, items.findIndex(({ el }) => el.offsetLeft - row.offsetLeft + el.offsetWidth > row.scrollLeft));
     const todo = [...items.slice(from), ...items.slice(0, from)];
-    const some = (n) => todo.splice(0, n).forEach(({ id, img }) => { const url = mini(id, PX); if (img.src !== url) img.src = url; });
+    const some = (n) => todo.splice(0, n).forEach(({ id, img }) => { const url = mini(id, PX, { bare: true }); if (img.src !== url) img.src = url; });
     const next = () => { if (mine !== run || !row.isConnected || !todo.length) return; some(STEP); requestAnimationFrame(next); };
     some(FIRST);
     if (wait) setTimeout(next, 700); else requestAnimationFrame(next); // vừa mở bảng: đợi thẻ hiện xong mới vẽ phần khuất

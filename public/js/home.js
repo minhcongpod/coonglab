@@ -16,7 +16,7 @@ const CAM321 = `<svg width="51" height="44" viewBox="0 0 51 44" aria-hidden="tru
 const UP = UPLOAD ? `<button class="cbtn" data-act="frames" aria-label="Tải khung của bạn lên">${mico('inbox')}</button>` : '';
 const wallCols = () => {
   const c = document.documentElement.classList;
-  if (c.contains('wide')) return Math.max(3, Math.round((app.clientWidth - 390) / 200)); // bên phải là bảng 390
+  if (c.contains('wide')) return Math.max(3, Math.round((app.clientWidth - 440) / 200)); // bên trái là bảng 440
   return c.contains('land') ? 4 : 2;
 };
 // tên và dòng phụ của khung ở thanh đang chọn

@@ -114,7 +114,7 @@ Quy ước:
 
 - Mọi kích thước trong CSS viết theo khung Figma 390 × 844. `fit()` đặt `zoom` cho `<html>` và các biến `--z`, `--aw`, `--ah`, `--ax`, `--ay` (cỡ và vị trí `#app`).
 - Điện thoại (rộng ≤ 500): zoom = rộng / 390, cao = màn hình / zoom.
-- MacBook, máy tính dùng chuột (cao > 500, rộng > 1,15 lần cao): lớp `wide` (luôn kèm `land`), kín màn hình, hình lớn bên trái, bảng điều khiển 390 bên phải. CSS ở cuối `app.css`. Trang chủ có `.hm-side` thay thanh đáy; màn chụp có khung xem to `.cx-big`, đủ ảnh thì có nút Xuất to `.cx-done`.
+- MacBook, máy tính dùng chuột (cao > 500, rộng > 1,15 lần cao): lớp `wide` (luôn kèm `land`), kín màn hình, bảng điều khiển 440 bên trái, hình lớn bên phải (từ 25/12/2026, Figma `780:774`, section `779:767`). CSS ở cuối `app.css`. Trang chủ có `.hm-side` thay thanh đáy; màn chụp có khung xem to `.cx-big`, đủ ảnh thì có nút Xuất to `.cx-done`.
 - iPad, cửa sổ hẹp (lớp `dev`): khung 390 × 844 ở giữa, zoom = min(rộng/390, cao/844), bo góc 34. POD chốt không làm bố cục riêng cho iPad (24/12/2026).
 - **Camera ngoài** (24/12/2026, `camera-stream.js`): cắm webcam USB là tự chuyển sang, rút ra thì về camera của máy, nhớ lựa chọn trong `localStorage` (`lab-camera`, `lab-mirror:<tên>`). Chỉ chạy ở bố cục MacBook. Nút đổi camera mở danh sách camera và công tắc Lật gương. Camera ngoài xin hình 2560 × 1440. Phím cách hoặc Enter là chụp.
 - Thêm so với hai app kia: xoay ngang (cao ≤ 500, lớp `land`) dùng lưới 2 cột; màn lùn (cao dưới 700 sau zoom, lớp `short`) bớt khoảng trống.
@@ -212,5 +212,9 @@ Camera chỉ chạy trên https hoặc localhost.
 - **Nút Back** (`nav.js`): rời trang chủ thì thêm một mốc lịch sử, Back chạy như nút Quay lại; đang mở bảng hỏi thì đóng bảng. App ghim trên iPhone không dùng.
 - **Lưu tạm bộ ảnh** (`draft.js`, IndexedDB `coonglab-tam`): ảnh, ảnh gốc, chữ, bộ lọc, clip. Mở lại app trong 6 giờ thì hỏi làm tiếp. Xoá khi bỏ bộ ảnh hoặc chụp bộ mới. MacBook không lưu vì là máy dùng chung.
 - **Bộ nhớ ảnh** (`photo.js`): không còn `photo.full`. Bản đủ nét nằm ở `photo.hd` dạng JPEG, mở bằng `withFull(photos, fn)` rồi tự cất; cỡ ở `photo.w`, `photo.h`. 10 ảnh từ khoảng 130 MB còn khoảng 75 MB (đo với camera giả 1080 × 1440).
-- Rời app lúc hẹn giờ thì dừng. Vừa đủ ảnh thì bỏ qua các cú bấm chụp liền tay (`DONE_MS`). Chưa có ảnh thì nút Xuất mờ. Lưu ảnh ghép còn ô trống thì hỏi lại. Chữ dài tự xuống dòng (`wrap` trong `words.js`, chữ khách gõ giữ ở `src`).
+- Rời app lúc hẹn giờ thì dừng. Vừa đủ ảnh thì bỏ qua các cú bấm chụp liền tay (`DONE_MS`). Khung chưa đủ ảnh thì không xuất được, cả điện thoại và MacBook (POD, 25/12/2026): nút Xuất mờ, bấm vào báo còn mấy ô (`emptyCount` trong `state.js`). Ở trang Xuất đổi sang khung nhiều ô hơn mà thiếu ảnh thì chưa lưu được ảnh ghép: chụp thêm hoặc đổi khung; ảnh lẻ và clip vẫn lưu được. Chữ dài tự xuống dòng (`wrap` trong `words.js`, chữ khách gõ giữ ở `src`).
 - **Tab Tất cả đã bỏ** ở trang chủ và bảng chọn khung; tab đầu là New Year. Khung trắng nằm trong các tab 1, 2, 4, 6 ảnh.
+- **MacBook, bảng bên trái** (POD chốt 25/12/2026): logo cạnh nút quay lại; bộ lọc 6 thẻ một hàng; nút Xuất ảnh luôn ở đáy bảng, mờ tới khi đủ ảnh. Đủ ảnh thì kho hiện sẵn dạng lưới 3 cột; chạm ảnh là mở kho với tấm đó được chọn. Trang Xuất: dải chọn là lưới 3 cột trong bảng, đang sửa chữ hoặc bộ lọc thì chỉ để xem.
+- **Nút Mới ở trang Xuất đã bỏ** (25/12/2026). Chụp bộ mới: quay lại màn chụp, quay lại lần nữa, chọn Rời đi. Lúc rời đi, MacBook chờ tạo xong file cho link QR (`sharesMade`) rồi mới xoá bộ ảnh. Trang quét QR vẫn có nút Mới.
+- **Bảng chọn khung** (25/12/2026): mọi ô ảnh trong thẻ khung màu đen, không lồng ảnh đã chụp (`mini(..., { bare: true })`). Khung nhỏ cạnh nút chụp cao 55, bo 6, bằng chồng ảnh ở bên trái.
+- **MacBook, đổi khung / chữ / bộ lọc ở trang Xuất**: nút Áp dụng ở đáy bảng (`.xp-apply`) thay nút ✓ trên cùng. Điện thoại vẫn dùng nút ✓.

@@ -67,6 +67,8 @@ export function firstEmpty(from = 0) {
   }
   return -1;
 }
+// số ô của khung chưa có ảnh; còn ô trống thì chưa xuất được ảnh ghép
+export const emptyCount = () => { ensureSlots(); return S.slots.slice(0, nSlots()).filter((s) => !s.photo).length; };
 export const hasPhotos = () => S.shots.length > 0;
 export const shotsFull = () => S.shots.length >= MAX_SHOTS;
 
