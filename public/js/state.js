@@ -28,7 +28,7 @@ import { freePhoto } from './photo.js';
  * @typedef {Object} Template
  * @property {string} id
  * @property {string} name
- * @property {string} cat 'newyear' | 'basic' | 'mine'
+ * @property {string} cat 'newyear' | 'couple' | 'basic' | 'mine'
  * @property {number} w
  * @property {number} h
  * @property {{x: number, y: number, w: number, h: number}[]} slots

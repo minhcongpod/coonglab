@@ -1,6 +1,6 @@
 // Bảng chọn khung: tab theo số ảnh, hàng khung, nút tải khung lên, dùng ở màn chụp và trang Xuất.
 import { S, nSlots, tplNow } from './state.js';
-import { TEMPLATES } from './templates.js';
+import { CATEGORIES, TEMPLATES, THEMES } from './templates.js';
 import { UPLOAD, addFrame } from './custom.js';
 import { mini } from './previews.js';
 import { hideBusy, mico, showBusy, toast } from './ui.js';
@@ -76,17 +76,17 @@ function frameRow(root, pick) {
   };
 }
 
-const TABS = ['newyear', 1, 2, 4, 6]; // số: khung có bấy nhiêu ảnh
+const TABS = [...THEMES, 1, 2, 4, 6]; // số: khung có bấy nhiêu ảnh
 // tab có khung đang dùng; 0: không tab nào có (khung tải lên có số ảnh lạ), khi đó hiện mọi khung
 const tabOf = (t) => (TABS.includes(t.cat) ? t.cat : TABS.includes(t.slots.length) ? t.slots.length : 0);
 /** Bảng chọn khung đầy đủ, dùng chung cho màn chụp và trang Xuất. */
 export function framePicker(root, pick) {
-  root.insertAdjacentHTML('beforeend', `<div class="cx-ftabs">${TABS.map((k) => `<button data-n="${k}">${k === 'newyear' ? 'New Year' : `${k} ảnh`}</button>`).join('')}</div>`);
+  root.insertAdjacentHTML('beforeend', `<div class="cx-ftabs">${TABS.map((k) => `<button data-n="${k}">${CATEGORIES.find((c) => c.id === `${k}`).label}</button>`).join('')}</div>`);
   const tabs = [...root.querySelector('.cx-ftabs').children], drawRow = frameRow(root, pick);
   let tab = tabOf(tplNow());
   const draw = (wait = false) => {
     tabs.forEach((b, i) => b.classList.toggle('on', TABS[i] === tab));
-    drawRow(tab === 'newyear' ? { cat: tab, wait } : { n: tab, wait });
+    drawRow(THEMES.includes(tab) ? { cat: tab, wait } : { n: tab, wait });
   };
   tabs.forEach((b, i) => { b.onclick = () => { tab = TABS[i]; draw(); }; });
   return {
@@ -95,7 +95,7 @@ export function framePicker(root, pick) {
     // vừa đổi khung: khung mới không thuộc tab đang mở (khung tải lên) thì chuyển sang tab có nó
     follow() {
       const t = tplNow();
-      if (tab === 'newyear' ? t.cat !== tab : tab !== t.slots.length) tab = tabOf(t);
+      if (THEMES.includes(tab) ? t.cat !== tab : tab !== t.slots.length) tab = tabOf(t);
       draw();
     },
   };

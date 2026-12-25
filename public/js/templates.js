@@ -4,14 +4,16 @@
 import { loadImage } from './util.js';
 
 export const CATEGORIES = [
-  { id: 'newyear', label: 'New Year' }, // theo mùa: hết mùa thì xoá cùng NEW_YEAR
+  { id: 'newyear', label: 'New Year' }, // theo mùa: hết mùa thì xoá ở đây, trong THEMES và ART
+  { id: 'couple', label: 'Couple' },
   { id: 'mine', label: 'Của tôi' }, // khung tự tải lên (custom.js), chỉ hiện khi có
   { id: '1', label: '1 ảnh' }, // lọc theo số ảnh trong khung
   { id: '2', label: '2 ảnh' },
   { id: '4', label: '4 ảnh' },
   { id: '6', label: '6 ảnh' },
 ];
-export const inCategory = (t, cat) => (cat === 'mine' ? !!t.mine : cat === 'newyear' ? t.cat === cat : t.slots.length === +cat);
+export const THEMES = ['newyear', 'couple']; // tab theo chủ đề, các tab còn lại theo số ảnh
+export const inCategory = (t, cat) => (cat === 'mine' ? !!t.mine : THEMES.includes(cat) ? t.cat === cat : t.slots.length === +cat);
 
 // ===== 4 bố cục dùng chung, giấy 10 × 15 cm (1200 × 1800 px, 12 px = 1 mm) =====
 // Mọi ô ảnh tỉ lệ 4:5. Khung 2, 4, 6 ảnh có khe trục giữa = 2 × lề bên: cắt đôi ở giữa thì mỗi nửa có 2 lề bên bằng nhau.
@@ -49,23 +51,23 @@ export const TEMPLATES = COUNTS.map((n) => {
   };
 });
 
-// ===== Khung New Year 2027: 4 kiểu × 1, 2, 4, 6 ảnh. Thiết kế trên Figma section 747:632 (bản có chỗ cho mã QR) =====
-// File /img/khung/ny-{kiểu}-{số ảnh}.webp: ô ảnh trong suốt, vẽ đè lên ảnh. Bản "-nho" (rộng 500 px) tải ngay cho danh sách khung,
-// bản đủ cỡ in chỉ tải khi khung được dùng (load). Hết mùa thì xoá ...NEW_YEAR bên dưới.
-// Số đầu là số kiểu trên Figma và trong tên file (các số thiếu là kiểu đã bỏ).
-const NY = [
-  [1, 'Pháo hoa nửa đêm', '#0d1238'],
-  [8, 'Bill cuối năm', '#ff5630'],
-  [2, 'Vang và champagne', '#f8efdf'],
-  [11, 'Tranh cắt giấy', '#fff3de'],
-];
-function artTemplate(k, n) {
-  const L = layout(n), [no, name, color] = NY[k], base = `/img/khung/ny-${no}-${n}`;
+// ===== Khung có hình: mỗi kiểu × 1, 2, 4, 6 ảnh =====
+// File /img/khung/{pre}-{kiểu}-{số ảnh}.webp: ô ảnh trong suốt, vẽ đè lên ảnh. Bản "-nho" (rộng 500 px) tải ngay cho danh sách khung,
+// bản đủ cỡ in chỉ tải khi khung được dùng (load). kinds: [số kiểu trong tên file, tên, màu nền].
+// Thêm bộ mới: thêm vào ART, CATEGORIES, THEMES ở trên và chỗ đặt mã QR (SPOT trong qr.js).
+const ART = {
+  // New Year 2027, Figma section 747:632 (số thiếu là kiểu đã bỏ). Hết mùa thì xoá.
+  newyear: { pre: 'ny', kinds: [[1, 'Pháo hoa nửa đêm', '#0d1238'], [8, 'Bill cuối năm', '#ff5630'], [2, 'Vang và champagne', '#f8efdf'], [11, 'Tranh cắt giấy', '#fff3de']] },
+  // Couple, Figma section 796:4977: cắt đôi thì mỗi người một nửa khác nhau
+  couple: { pre: 'cp', kinds: [[1, 'Trứng và bánh mì', '#fff3cf'], [2, 'Trăng và mặt trời', '#232e6b']] },
+};
+function artTemplate(cat, [no, name, color], n) {
+  const L = layout(n), id = `${ART[cat].pre}-${no}-${n}`, base = `/img/khung/${id}`;
   let small = null, full = null, job = null, jobS = null;
   return {
-    id: `ny-${no}-${n}`,
+    id,
     name: `${name}, ${n} ảnh`,
-    cat: 'newyear',
+    cat,
     w: L.W,
     h: L.H,
     slots: L.slots,
@@ -78,20 +80,20 @@ function artTemplate(k, n) {
   };
 }
 // khung 4 ảnh đứng đầu vì là khung chọn sẵn khi mở app (DEFAULT_TPL)
-const NEW_YEAR = [4, 1, 2, 6].flatMap((n) => NY.map((_, k) => artTemplate(k, n)));
-TEMPLATES.unshift(...NEW_YEAR); // khung mới lên trước, khung cơ bản xuống cuối
+TEMPLATES.unshift(...THEMES.flatMap((cat) => [4, 1, 2, 6].flatMap((n) => ART[cat].kinds.map((k) => artTemplate(cat, k, n))))); // khung mới lên trước, khung cơ bản xuống cuối
 export const DEFAULT_TPL = TEMPLATES[0].id;
 // ảnh nhỏ của mọi khung có hình, cho danh sách khung
 export const loadArt = () => Promise.allSettled(TEMPLATES.filter((t) => t.loadSmall).map((t) => t.loadSmall()));
 
 // Thứ tự ở tường ảnh trang chủ: trộn khung 4, 2, 1, 6 ảnh và các kiểu cho lưới so le, khung cơ bản vẫn ở cuối
 export function wallOrder(list) {
-  const ny = list.filter((t) => t.cat === 'newyear'), mix = [];
-  for (let r = 0; r < NY.length; r++) [[4, 0], [2, 2], [1, 5], [6, 3]].forEach(([n, off]) => {
-    const t = ny.find((x) => x.id === `ny-${NY[(r + off) % NY.length][0]}-${n}`);
-    if (t) mix.push(t);
+  const mix = {};
+  THEMES.forEach((cat) => {
+    const { pre, kinds } = ART[cat], ids = [];
+    kinds.forEach((_, r) => [[4, 0], [2, 2], [1, 5], [6, 3]].forEach(([n, off]) => ids.push(`${pre}-${kinds[(r + off) % kinds.length][0]}-${n}`)));
+    mix[cat] = ids.map((id) => list.find((t) => t.id === id)).filter(Boolean);
   });
-  return list.map((t) => (t.cat === 'newyear' ? mix.shift() : t));
+  return list.map((t) => (mix[t.cat] ? mix[t.cat].shift() : t));
 }
 
 export function resolveTemplate(id) {
