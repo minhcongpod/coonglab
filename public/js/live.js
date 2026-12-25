@@ -1,8 +1,8 @@
 // Làm đẹp trực tiếp trên khung ngắm: một bộ vẽ (beauty.js) dùng chung cho mọi lần mở camera, cùng trạng thái Auto.
-// Auto = Mịn da 30% + Sáng da 20% + Son 20%. Mỗi lần mở camera đều bật Auto.
+// Auto = Mịn da 30% + Sáng da 20%. Không có Son, Mắt: hai cái đó phải tải bộ nhận diện khuôn mặt 13 MB, khách bấm mới tải. Mỗi lần mở camera đều bật Auto.
 import { isWide } from './fit.js';
 
-export const AUTO = { smooth: 0.3, white: 0.2, lipstick: 0.2 };
+export const AUTO = { smooth: 0.3, white: 0.2 };
 
 let lib = null;
 export function loadBeautyLib() {

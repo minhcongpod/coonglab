@@ -19,7 +19,7 @@ import { SHARE, publish, qrText } from './share.js';
 import { qrMatrix } from './qr.js';
 import { SHARE_BTN, copyLink, sendLink } from './shared.js';
 import { canvasDpr, isWide } from './fit.js';
-import { lineIn, popIn } from './fx.js';
+import { slideSheet } from './fx.js';
 import { track } from './firebase.js';
 import { BACK, LOGO_BTN, app, donePop, hideBusy, mico, sayBusy, sheet, showBusy, stripFade, stripHtml, toast } from './ui.js';
 import { freeCanvas, newCanvas, onFrame, sleep } from './util.js';
@@ -103,7 +103,7 @@ function render() {
   </div>`;
   const q = (s) => app.querySelector(`[data-a=${s}]`);
   const scr = app.querySelector('.xp'), view = app.querySelector('.xp-view'), main = app.querySelector('.xp-main');
-  const thumbs = [...app.querySelectorAll('.xp-it')];
+  const thumbs = [...app.querySelectorAll('.xp-it')], strip = app.querySelector('.xp-strip');
   stripFade(app);
 
   // ----- xem trước thứ đang chọn -----
@@ -227,7 +227,23 @@ function render() {
 
   // ----- mở / đóng bảng khung, chữ, bộ lọc -----
   const snapshot = () => ({ tpl: S.tpl, slots: S.slots.slice(), texts: copy(S.texts), own: shots.map((s) => s.texts && copy(s.texts)) });
+  let settle = () => {}; // cho bảng đang trượt dở tới đích ngay
+  const panelOf = (m) => app.querySelector(`.p-${m}`);
+  // MacBook: tấm đang chọn không nằm khuất sau bảng chỉnh
+  const showOn = () => {
+    const b = strip.querySelector('.on');
+    if (!isWide() || !b || !mode || mode === 'frame') return;
+    const room = strip.clientHeight - panelOf(mode).offsetHeight - 32, y = b.offsetTop, h = b.offsetHeight;
+    if (y - 8 < strip.scrollTop) strip.scrollTo({ top: y - 8, behavior: 'smooth' });
+    else if (y + h > strip.scrollTop + room) strip.scrollTo({ top: y + h - room, behavior: 'smooth' });
+  };
+  const rethumb = () => thumbs.forEach((b, k) => {
+    if (items[k].kind === 'clip') return;
+    const im = b.querySelector('img'), url = thumbOf(items[k]);
+    if (im.getAttribute('src') !== url) im.src = url;
+  });
   const setMode = (m, before = snapshot()) => {
+    settle();
     const opened = mode !== m;
     undo = before;
     mode = m;
@@ -237,22 +253,27 @@ function render() {
     if (m === 'frame') frames.open();
     if (m === 'text') drawWordPanel(true);
     fit();
-    // bảng công cụ nảy lên, ảnh phía trên đứng yên
-    if (opened) popIn(app.querySelectorAll(`.p-${m} :is(.cx-ftabs,.cx-slider,.xp-colors,.xp-txrow), .xp-ok, .xp-apply`), 0);
-    if (opened && m === 'frame') lineIn(app.querySelectorAll('.p-frame .xp-fr'), 'x', 0);
-    if (opened && m === 'filter') lineIn(app.querySelectorAll('.p-filter .cx-adj'), 'x', 0);
+    // bảng công cụ trượt lên, ảnh phía trên đứng yên
+    if (opened) { settle = slideSheet([panelOf(m), q('apply')], panelOf(m).offsetHeight, false); showOn(); }
   };
   const closeFilter = async (keep) => {
     const f = filter;
     filter = null;
     if (!keep || !f.changed()) { f.cancel(); return; }
-    showBusy('Đang áp bộ lọc…');
-    try { await f.apply(); } catch (e) { f.cancel(); toast('Áp bộ lọc lỗi, thử lại nhé'); } finally { hideBusy(); }
+    scr.inert = true; // đang áp lên ảnh cỡ in: chưa cho bấm gì thêm, lâu mới hiện chữ báo
+    const wait = setTimeout(() => showBusy('Đang áp bộ lọc…'), 700);
+    try { await f.apply(); } catch (e) { f.cancel(); toast('Áp bộ lọc lỗi, thử lại nhé'); } finally { clearTimeout(wait); hideBusy(); scr.inert = false; }
     track('export_filter', { kind: cur.kind });
   };
   // keep: nút ✓ giữ thay đổi, nút quay lại thì trả về như trước
   const closeMode = async (keep) => {
-    const changed = keep && undo.tpl !== S.tpl;
+    if (!mode || scr.classList.contains('bye')) return;
+    const changed = keep && undo.tpl !== S.tpl, m = mode;
+    // đóng bảng chỉ là trượt xuống, ảnh và dải chọn đứng yên
+    const shut = () => { scr.classList.remove('m-frame', 'm-text', 'm-filter', 'edit', 'bye'); settle = () => {}; };
+    settle();
+    scr.classList.add('bye');
+    settle = slideSheet([panelOf(m), q('apply')], panelOf(m).offsetHeight, true, shut);
     if (filter) {
       await closeFilter(keep);
       if (!view.isConnected) return;
@@ -268,10 +289,8 @@ function render() {
       t = tplNow();
     }
     mode = ''; sel = -1; undo = null;
-    scr.classList.remove('m-frame', 'm-text', 'm-filter', 'edit');
-    thumbs.forEach((b, k) => { if (items[k].kind !== 'clip') b.querySelector('img').src = thumbOf(items[k]); });
+    rethumb();
     fit();
-    popIn(app.querySelectorAll('.xp-it, .xp-act button'), 0);
     share();
     const left = emptyCount();
     if (changed && left) toast(`Còn ${left} ô trống, chạm vào ô để chụp thêm`);
@@ -362,11 +381,12 @@ function render() {
     if (!x.moved) place(x, area(), i); else wrap(x, area());
     words.draw(); paint(); drawWordPanel();
   }
-  q('text').onclick = async () => {
+  // true: đã thêm một chữ
+  async function addText() {
     const last = texts()[texts().length - 1];
     const x = { text: '', font: last ? last.font : 'pac', color: '#ffffff', x: 0.5, y: 0.5, size: 0.1, rot: 0, bg: last ? last.bg : 0 };
     const v = await askText(app, x, mico('check')); // gọi trước mọi việc khác để bật được bàn phím
-    if (!v || !view.isConnected) return;
+    if (!v || !view.isConnected) return false;
     const before = snapshot(), a = area(), k = base.width / a.w;
     x.text = x.src = v;
     await ensureFonts([x]);
@@ -375,28 +395,51 @@ function render() {
     x.color = isLight(base, { x: b.x * k, y: b.y * k, w: b.w * k, h: b.h * k }) ? '#000000' : '#ffffff';
     texts().push(x);
     sel = texts().length - 1;
-    setMode('text', before);
+    if (mode === 'text') { words.draw(); paint(); drawWordPanel(true); } else setMode('text', before);
     track('export_text');
-  };
+    return true;
+  }
+  q('text').onclick = () => { settle(); addText(); };
 
   // ----- bộ lọc: ảnh lẻ thì chỉnh ảnh đó, ảnh ghép thì chỉnh mọi ảnh -----
-  q('filter').onclick = async () => {
-    if (filter || mode) return;
+  async function openFilter() {
+    const again = mode === 'filter'; // đang mở sẵn, chỉ đổi sang tấm khác
     const one = cur.kind === 'one';
-    showBusy('Đang mở bộ lọc…');
+    scr.inert = true;
+    const wait = setTimeout(() => showBusy('Đang mở bộ lọc…'), again ? 500 : 0);
     try {
       const f = await filterSession(one ? [shots[cur.i]] : used(), one ? 1280 : 720, () => { if (view.isConnected && mode === 'filter') drawBase(); });
-      if (!view.isConnected || mode) { f.cancel(); return; }
+      if (!view.isConnected || (mode && !again)) { f.cancel(); return true; }
       filter = f;
       filterPanel(app.querySelector('.p-filter'), f);
-      setMode('filter');
-    } catch (e) { toast('Máy này không dùng được bộ lọc'); } finally { hideBusy(); }
-  };
+      if (!again) setMode('filter');
+      return true;
+    } catch (e) { toast('Máy này không dùng được bộ lọc'); return false; } finally { clearTimeout(wait); hideBusy(); scr.inert = false; }
+  }
+  q('filter').onclick = () => { if (filter || mode) return; settle(); openFilter(); };
 
   // ----- nút trên và dải chọn -----
   q('frame').onclick = () => setMode('frame');
   q('ok').onclick = q('apply').onclick = () => closeMode(true); // Áp dụng ở đáy bảng; điện thoại xoay ngang hết chỗ nên dùng nút ✓ ở trên
-  thumbs.forEach((b, k) => { b.onclick = () => select(items[k]); });
+  // MacBook: đang chỉnh vẫn chọn được tấm khác trong lưới, bảng chỉnh giữ nguyên và chuyển sang tấm đó
+  const swap = async (it) => {
+    if (it === cur || scr.classList.contains('bye')) return;
+    if (it.kind === 'clip') { await closeMode(true); if (view.isConnected) select(it); return; } // clip không có chữ, bộ lọc
+    if (mode === 'text') {
+      select(it);
+      sel = texts().length - 1;
+      words.draw(); showOn();
+      if (sel >= 0) drawWordPanel(true); else if (!await addText()) closeMode(true); // tấm chưa có chữ: gõ luôn
+      return;
+    }
+    if (!filter) return;
+    await closeFilter(true); // giữ phần đã chỉnh ở tấm trước
+    if (!view.isConnected) return;
+    rethumb(); clipStale(); saveDraft();
+    select(it); showOn();
+    if (!await openFilter()) closeMode(true);
+  };
+  thumbs.forEach((b, k) => { b.onclick = () => (mode ? swap(items[k]) : select(items[k])); });
   // quay lại màn chụp để chụp lại (đang mở bảng thì bỏ thay đổi, đóng bảng)
   q('back').onclick = () => {
     if (mode) { closeMode(false); return; }

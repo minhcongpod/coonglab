@@ -100,10 +100,10 @@ export async function filterSession(slots, side, onDraw) {
   };
 }
 
-// Thanh trượt + hàng thẻ, cùng giao diện màn chụp
+// Thanh trượt + hàng thẻ, cùng giao diện màn chụp. Chuyển sang tấm khác thì vẫn ở thẻ đang chọn
+let cur = 'smooth';
 export function filterPanel(root, ses) {
   root.innerHTML = `${SLIDER}<div class="cx-adjrow"></div>`;
-  let cur = 'smooth';
   const range = () => ses.PARAMS.find((p) => p.key === cur);
   const slider = bindSlider(root.querySelector('.cx-slider'), range, (v) => { ses.set(cur, v); show(); });
   const cards = cardRow(root.querySelector('.cx-adjrow'), [{ key: 'auto', label: 'Auto' }, ...ses.PARAMS], (k) => {

@@ -2,7 +2,7 @@
 import { FONTS, textMetrics } from './render.js';
 import { clamp } from './util.js';
 
-export const COLORS = ['#ffffff', '#000000', '#ffcc00', '#ff383c', '#ff2d92', '#ff8a00', '#34c759', '#00c2ee', '#8b5cf6'];
+export const COLORS = ['#ffffff', '#000000', '#ffcc00', '#ff383c', '#ff2d92', '#34c759', '#00c2ee', '#8b5cf6'];
 const MIN = 0.025, MAX = 0.6;
 const cx = document.createElement('canvas').getContext('2d');
 export const boxOf = (t, tpl) => textMetrics(cx, t, tpl).box;

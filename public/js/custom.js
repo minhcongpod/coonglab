@@ -3,7 +3,7 @@ import { TEMPLATES, COUNTS, layoutSlots } from './templates.js';
 import { freeCanvas, loadImage, newCanvas, toBlob } from './util.js';
 
 // Đang cất đi (POD, 25/12/2026): khách không thấy chỗ nào để tải khung, trang /khung mở ra trang chủ, khung đã lưu trong máy khách vẫn còn nguyên.
-// Muốn dùng lại: đổi UPLOAD thành true, không phải sửa gì thêm.
+// Muốn dùng lại: đổi UPLOAD thành true và lấy lại file khung mẫu (đã xoá cho nhẹ web): git checkout a093fa0 -- public/khung-mau
 export const UPLOAD = false;
 
 const DB = 'coonglab';

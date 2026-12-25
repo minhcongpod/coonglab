@@ -1,9 +1,9 @@
-// Bảng chữ ở trang Xuất: hàng màu, nút nền chữ, dải font.
+// Bảng chữ ở trang Xuất: nút nền chữ và 8 màu chung một hàng, dưới là dải font.
 import { FONTS, ensureFonts } from './render.js';
 import { COLORS, shrink } from './words.js';
 import { mico } from './ui.js';
 
-export const TEXT_PANEL = '<div class="xp-colors"></div><div class="xp-txrow"><button class="xp-bg" aria-label="Nền chữ"></button><div class="xp-fonts"></div></div>';
+export const TEXT_PANEL = '<div class="xp-colors"><button class="xp-bg" aria-label="Nền chữ"></button></div><div class="xp-txrow"><div class="xp-fonts"></div></div>';
 
 /**
  * @param {HTMLElement} root bảng chứa TEXT_PANEL
@@ -13,7 +13,7 @@ export const TEXT_PANEL = '<div class="xp-colors"></div><div class="xp-txrow"><b
  */
 export function textPanel(root, { word, area, changed }) {
   const colors = root.querySelector('.xp-colors'), bg = root.querySelector('.xp-bg'), fonts = root.querySelector('.xp-fonts');
-  colors.innerHTML = COLORS.map((c) => `<button data-c="${c}" style="background:${c}" aria-label="Màu ${c}"></button>`).join('');
+  colors.insertAdjacentHTML('beforeend', COLORS.map((c) => `<button data-c="${c}" style="background:${c}" aria-label="Màu ${c}"></button>`).join(''));
   fonts.innerHTML = Object.entries(FONTS).map(([k, f]) => `<button data-f="${k}" style="font-family:${f.css.replace(/"/g, "'")};font-weight:${f.weight}">Coong</button>`).join('');
 
   // Mép dải font mờ dần ở phía còn font bị khuất (giống dải ô ảnh ở màn chụp)
@@ -27,8 +27,8 @@ export function textPanel(root, { word, area, changed }) {
   function draw(show) {
     const x = word();
     if (!x) return;
-    [...colors.children].forEach((b) => b.classList.toggle('on', b.dataset.c === x.color));
-    bg.innerHTML = mico(['bgNone', 'bgSolid', 'bgSoft'][x.bg || 0]); // đứng yên ngoài dải font, font không cuộn ra sau nút
+    colors.querySelectorAll('[data-c]').forEach((b) => b.classList.toggle('on', b.dataset.c === x.color));
+    bg.innerHTML = mico(['bgNone', 'bgSolid', 'bgSoft'][x.bg || 0]);
     bg.classList.toggle('on', !!x.bg);
     [...fonts.children].forEach((b) => {
       const on = b.dataset.f === x.font;

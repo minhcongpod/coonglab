@@ -54,6 +54,15 @@ export function slideEdge(el, dy) {
   el.animate([{ translate: `0 ${dy}px` }, { translate: '0 0' }], { duration: 560, easing: SMOOTH, pseudoElement: '::after' });
 }
 
+// Bảng chỉnh ở trang Xuất: trượt từ dưới lên khi mở, trượt xuống khi đóng. Trả về hàm kết thúc ngay. done: chạy một lần khi xong
+export function slideSheet(els, dy, out, done = () => {}) {
+  let over = false;
+  const run = OFF ? [] : els.map((el) => el.animate([{ translate: `0 ${out ? 0 : dy}px` }, { translate: `0 ${out ? dy : 0}px` }], { duration: out ? 300 : 380, easing: out ? 'cubic-bezier(.4,0,.6,1)' : SMOOTH, fill: 'both' }));
+  const end = () => { if (over) return; over = true; done(); run.forEach((a) => a.cancel()); };
+  if (run.length) run[0].finished.then(end, () => {}); else end();
+  return end;
+}
+
 // ----- vào trang -----
 const byTop = (a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top;
 const BLOCKS = {
