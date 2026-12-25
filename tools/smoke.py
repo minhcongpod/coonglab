@@ -33,8 +33,11 @@ def frame(path):  # khung 2 ô trong suốt, bố cục riêng
     for y in (100, 950): d.rectangle((150, y, 1050, y + 700), fill=(0, 0, 0, 0))
     im.save(path)
 
-async def page(b, js='', denied='false', w=390, h=844):
+async def page(b, js='', denied='false', w=390, h=844, upload=False):
     c = await b.new_context(viewport={'width': w, 'height': h}, device_scale_factor=2, permissions=['camera'], accept_downloads=True)
+    if upload:  # phần tải khung lên đang cất (UPLOAD trong custom.js): bật lại riêng cho bài thử, để lúc cần là dùng được ngay
+        async def on(r): f = await r.fetch(); await r.fulfill(response=f, body=(await f.text()).replace('UPLOAD = false', 'UPLOAD = true'))
+        await c.route('**/js/custom.js', on)
     g = await c.new_page()
     g.errs = []
     g.on('pageerror', lambda e: g.errs.append(str(e)))
@@ -59,6 +62,7 @@ async def shoot_by_hand(g):
 
 async def flow_camera(b):  # chụp tự động, chụp lại, chữ, bộ lọc, lưu, bộ mới
     c, g = await page(b)
+    check('tải khung lên đang cất đi', await g.locator('[data-act=frames], [data-up], [data-cat=mine]').count() == 0)
     await g.click('[data-tpl=ny-1-4]'); await g.click('[data-act=use]:visible'); await g.wait_for_timeout(1800)
     await g.click('[data-a=shoot]'); await until(g, 4); s = await g.evaluate(STATE)
     check('hẹn giờ: tự chụp đủ 4 ô, có clip', s['anh'] == 4 and s['clip'] == 4, s)
@@ -118,7 +122,7 @@ async def flow_camera(b):  # chụp tự động, chụp lại, chữ, bộ lọ
     check('không có lỗi', not g.errs, g.errs); await c.close()
 
 async def flow_files(b, tmp):  # khung tự tải lên, ảnh màu trơn để soát vị trí
-    c, g = await page(b)
+    c, g = await page(b, upload=True)
     frame(f'{tmp}/khung.png')
     await g.click('[data-act=frames]'); await pick(g, g.click('[data-a=up]'), f'{tmp}/khung.png'); await g.wait_for_selector('.fr [data-a=use]'); s = await g.evaluate(STATE)
     check('tải khung lên, dò ra 2 ô', s['tpl'].startswith('mine-') and await g.locator('.fr-tabs .on').inner_text() == '2 ảnh', s)
@@ -150,9 +154,8 @@ async def flow_edge(b):  # từ chối quyền, dừng hẹn giờ, máy không 
     c, g = await page(b, js='delete window.VideoEncoder;')
     await g.click('[data-tpl=ny-1-2]'); await g.click('[data-act=use]:visible'); await g.wait_for_timeout(2500); await shoot_by_hand(g); await g.wait_for_timeout(2200) # tắt hẹn giờ mới bắt đầu ghi sẵn clip
     for _ in range(2): await g.click('[data-a=shoot]'); await g.wait_for_timeout(2200)
-    r = await g.evaluate("import('/js/clip-plan.js').then(({ clipPlan }) => [1, 2, 4, 6].map((n) => [clipPlan(Array(n).fill(2)), clipPlan(Array(n).fill(0.3))]))")
-    muc = [(4, 5.5, 2.5, 3.5), (4.5, 6, 2.2, 3), (5.5, 7.5, 2.2, 3), (6.5, 8.5, 2.5, 3.2)]
-    check('nhịp clip nằm trong bảng thời gian', all(a - .01 <= d['total'] <= b + .01 and c - .01 <= d['end'] <= e + .01 and v['end'] <= e + .01 and max(v['shots']) <= .31 for (d, v), (a, b, c, e) in zip(r, muc)), r)
+    r = await g.evaluate("import('/js/clip-plan.js').then(({ clipPlan }) => [1, 2, 4, 6].map((n) => [clipPlan(Array(n).fill(5)), clipPlan(Array(n).fill(0.6))]))")
+    check('nhịp clip: luôn từ 8 tới 10 giây, chụp liền tay cũng vậy', all(8 <= d['total'] + .001 and d['total'] <= 10.01 for two in r for d in two), r)
     s = await g.evaluate(STATE); check('không có WebCodecs: vẫn chụp và có clip', s['anh'] == 2 and s['clip'] == 2, s)
     await g.click('[data-a=export]'); await g.wait_for_timeout(800); await g.click('.xp-it.k-clip'); await g.wait_for_timeout(1500)
     check('xem trước clip dự phòng', await g.evaluate("(() => { const c = document.querySelector('.xp-view canvas'), d = c.getContext('2d').getImageData(c.width / 2, c.height / 2, 1, 1).data; return d[0] + d[1] + d[2] > 0; })()"))

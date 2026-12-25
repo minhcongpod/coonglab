@@ -12,6 +12,18 @@ export const BACK = '<svg class="ic"><use href="#i-back"/></svg>';
 const WARM = ['timer3', 'timer5', 'timerOff', 'bolt', 'boltSlash', 'camSwitch', 'check', 'khung', 'text', 'filter', 'inboxDown', 'link', 'xoa', 'bgNone', 'bgSolid', 'bgSoft', 'scale', 'times'];
 export const warmIcons = () => document.body.insertAdjacentHTML('beforeend', `<div aria-hidden="true" style="position:fixed;left:0;top:0;width:0;height:0;overflow:hidden;pointer-events:none">${WARM.map((k) => mico(k)).join('')}</div>`);
 
+// Dải chọn ở trang Xuất và trang quét QR (Figma 758:908): ảnh ghép và clip đứng yên bên trái, vách ngăn, ảnh lẻ vuốt ngang bên phải.
+// items xếp sẵn: ảnh ghép, clip, rồi ảnh lẻ. html(item, vị trí): nút của từng thứ
+export function stripHtml(items, isOne, html) {
+  const all = items.map(html), n = items.findIndex(isOne), k = n < 0 ? all.length : n;
+  return `<div class="xp-strip"><div class="xp-fix">${all.slice(0, k).join('')}</div>${k < all.length ? `<div class="xp-ones">${all.slice(k).join('')}</div>` : ''}</div>`;
+}
+// Ảnh lẻ trượt vào sau vách ngăn thì mờ dần thành đen; chưa vuốt thì tấm đầu vẫn rõ
+export function stripFade(root) {
+  const el = root.querySelector('.xp-ones');
+  if (el) el.addEventListener('scroll', () => el.style.setProperty('--mo', Math.max(0, Math.min(1, Math.max(el.scrollLeft, el.scrollTop) / 24))), { passive: true });
+}
+
 let toastTimer = 0;
 export function toast(msg) {
   const t = document.getElementById('toast');

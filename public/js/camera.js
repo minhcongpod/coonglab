@@ -6,6 +6,7 @@ import { adoptCamera, alive, cameras, currentCamera, external, facing, mirrored,
 import { cameraBoard } from './camera-board.js';
 import { beautyParams, live } from './live.js';
 import { SLIDER, bindSlider, cardRow } from './adjust.js';
+import { keepSecs } from './clip-plan.js';
 import { clipRecorder } from './recorder.js';
 import { dropClip } from './clip-job.js';
 import { framePicker } from './frame-row.js';
@@ -469,12 +470,13 @@ function render() {
   const recorder = clipRecorder({
     video, flip, view: viewSize,
     source: () => (live.active() && live.canvas.width > 300 ? live.canvas : video),
+    keep: () => keepSecs(t.slots.length),
     idle() {
       if (whole) return true;
       const busy = running || shooting, quiet = performance.now() - touched;
       live.rest(!busy && quiet > REST_MS);
-      // có hẹn giờ: đếm 3 hoặc 5 giây đã đủ cho đoạn clip 2 giây, bấm chụp mới ghi. Chụp tay: phải ghi sẵn
-      return timer ? !busy : !busy && quiet > IDLE_MS;
+      // có hẹn giờ: đếm 3 hoặc 5 giây đã đủ cho một cảnh, bấm chụp mới ghi. Chụp tay, hoặc khung 1 ảnh (cảnh dài gần 5 giây): phải ghi sẵn
+      return timer && t.slots.length > 1 ? !busy : !busy && quiet > IDLE_MS;
     },
   });
 

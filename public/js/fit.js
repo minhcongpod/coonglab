@@ -56,7 +56,7 @@ export const isWide = () => document.documentElement.classList.contains('wide');
 export const canvasDpr = () => Math.min((window.devicePixelRatio || 1) * Z, 3);
 
 // Máy tính dùng chuột: kéo ngang hoặc lăn chuột để cuộn các dải (bộ lọc, tab, dải ảnh)
-const STRIPS = '.hm-tabs, .cx-adjrow, .xp-strip, .xp-frames, .xp-fonts, .cx-ftabs';
+const STRIPS = '.hm-tabs, .cx-adjrow, .xp-ones, .xp-frames, .xp-fonts, .cx-ftabs';
 let drag = null;
 addEventListener('pointerdown', (e) => {
   if (e.pointerType !== 'mouse' || e.button) return;

@@ -3,7 +3,7 @@ import { definePage, go } from './nav.js';
 import { idFromPath, linkOf, openShare, shareFile } from './share.js';
 import { saveFile } from './save.js';
 import { track } from './firebase.js';
-import { LOGO, app, donePop, mico, toast } from './ui.js';
+import { LOGO, app, donePop, mico, stripFade, stripHtml, toast } from './ui.js';
 
 const LABEL = { sheet: 'Ảnh ghép', clip: 'Clip hậu trường', one: 'Ảnh' };
 export async function copyLink(id) {
@@ -44,11 +44,12 @@ async function render() {
     ${top}
     <div class="xp-main">
       <div class="xp-view"></div>
-      <div class="xp-strip">${items.map((it, i) => `<button class="xp-it k-${it.k}" data-k="${i}" aria-label="${LABEL[it.k]}">${it.k === 'clip' ? `<i>${mico('play', 12)}</i>` : ''}</button>`).join('')}</div>
+      ${stripHtml(items, (it) => it.k === 'one', (it, i) => `<button class="xp-it k-${it.k}" data-k="${i}" aria-label="${LABEL[it.k]}">${it.k === 'clip' ? `<i>${mico('play', 12)}</i>` : ''}</button>`)}
     </div>
     <div class="xp-act"><button class="btn lg y" data-a="save">${mico('inboxDown')}<span></span></button></div>
   </div>`;
   const q = (a) => app.querySelector(`[data-a=${a}]`), view = app.querySelector('.xp-view'), thumbs = [...app.querySelectorAll('.xp-it')];
+  stripFade(app);
   const show = () => {
     thumbs.forEach((b, i) => { b.classList.toggle('on', items[i] === cur); b.setAttribute('aria-pressed', items[i] === cur); });
     const clip = cur.k === 'clip';

@@ -18,7 +18,7 @@ import { copyLink } from './shared.js';
 import { canvasDpr, isWide } from './fit.js';
 import { lineIn, popIn } from './fx.js';
 import { track } from './firebase.js';
-import { BACK, LOGO, app, donePop, hideBusy, mico, sayBusy, sheet, showBusy, toast } from './ui.js';
+import { BACK, LOGO, app, donePop, hideBusy, mico, sayBusy, sheet, showBusy, stripFade, stripHtml, toast } from './ui.js';
 import { freeCanvas, newCanvas, onFrame, sleep } from './util.js';
 import { pinchZoom } from './zoom.js';
 
@@ -83,7 +83,7 @@ function render() {
     <div class="xp-top"><button class="cbtn clear" data-a="back" aria-label="Quay lại">${BACK}</button><span class="hm-logo">${LOGO}</span><button class="xp-new" data-a="new" aria-label="Chọn khung và chụp bộ mới">Mới</button><button class="cbtn y xp-ok" data-a="ok" aria-label="Xong">${mico('check')}</button></div>
     <div class="xp-main">
       <div class="xp-view"><canvas></canvas></div>
-      <div class="xp-strip">${items.map((it, k) => `<button class="xp-it k-${it.kind}" data-k="${k}" aria-label="${it.label}"><img src="${thumbOf(it)}" alt="">${it.kind === 'clip' ? `<i>${mico('play', 12)}</i>` : ''}</button>`).join('')}</div>
+      ${stripHtml(items, (it) => it.kind === 'one', (it, k) => `<button class="xp-it k-${it.kind}" data-k="${k}" aria-label="${it.label}"><img src="${thumbOf(it)}" alt="">${it.kind === 'clip' ? `<i>${mico('play', 12)}</i>` : ''}</button>`)}
     </div>
     <div class="xp-act"><button class="rbtn" data-a="frame" aria-label="Đổi khung">${mico('khung')}</button><button class="rbtn" data-a="text" aria-label="Thêm chữ">${mico('text')}</button><button class="rbtn" data-a="filter" aria-label="Bộ lọc">${mico('filter')}</button><button class="rbtn" data-a="link" aria-label="Chép link" hidden>${mico('link')}</button><button class="btn lg y" data-a="save">${mico('inboxDown')}<span></span></button></div>
     <div class="xp-panel p-frame"></div>
@@ -93,6 +93,7 @@ function render() {
   const q = (s) => app.querySelector(`[data-a=${s}]`);
   const scr = app.querySelector('.xp'), view = app.querySelector('.xp-view'), main = app.querySelector('.xp-main');
   const thumbs = [...app.querySelectorAll('.xp-it')];
+  stripFade(app);
 
   // ----- xem trước thứ đang chọn -----
   // chữ thuộc về ảnh ghép hoặc riêng một ảnh lẻ, tuỳ thứ đang chọn
@@ -180,7 +181,7 @@ function render() {
       const on = items[k] === it;
       b.classList.toggle('on', on);
       b.setAttribute('aria-pressed', on);
-      if (on) { const st = b.parentNode, l = b.offsetLeft - st.offsetLeft; if (l < st.scrollLeft || l + b.offsetWidth > st.scrollLeft + st.clientWidth) st.scrollLeft = l - 16; }
+      if (on) { const st = b.parentNode, l = b.offsetLeft - st.offsetLeft; if (l < st.scrollLeft + 32 || l + b.offsetWidth > st.scrollLeft + st.clientWidth) st.scrollLeft = l - 40; /* chừa lớp mờ */ }
     });
     q('save').lastElementChild.textContent = it.kind === 'clip' ? 'Lưu clip' : 'Lưu ảnh';
     q('frame').disabled = it.kind !== 'sheet'; // ảnh lẻ không có khung

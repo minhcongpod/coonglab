@@ -93,13 +93,15 @@ const box = (ctx, r, color) => { ctx.fillStyle = color; ctx.fillRect(r.x, r.y, r
  * @param {{tpl: string, slots: Object[], texts: Object[]}} st
  * @param {Object} opt
  * @param {number} [opt.scale] tỉ lệ so với cỡ in
+ * @param {number} [opt.x] góc trái trên của vùng cần vẽ, để chỉ vẽ một phần bản in
+ * @param {number} [opt.y]
  * @param {'full'|'preview'|'thumb'} [opt.quality] lấy bản ảnh nào
  * @param {string} [opt.empty] màu ô chưa có ảnh
  * @param {number} [opt.mark] ô đang chụp, tô vàng
  */
-export function renderComposite(ctx, st, { scale = 1, quality = 'preview', empty = '#000', mark = -1 } = {}) {
+export function renderComposite(ctx, st, { scale = 1, x = 0, y = 0, quality = 'preview', empty = '#000', mark = -1 } = {}) {
   const tpl = resolveTemplate(st.tpl);
-  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  ctx.setTransform(scale, 0, 0, scale, -x * scale, -y * scale);
   ctx.clearRect(0, 0, tpl.w, tpl.h);
   tpl.bg(ctx, tpl.w, tpl.h);
   tpl.slots.forEach((r, i) => {

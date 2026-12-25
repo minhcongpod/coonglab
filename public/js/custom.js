@@ -2,6 +2,10 @@
 import { TEMPLATES, COUNTS, layoutSlots } from './templates.js';
 import { freeCanvas, loadImage, newCanvas, toBlob } from './util.js';
 
+// Đang cất đi (POD, 25/12/2026): khách không thấy chỗ nào để tải khung, trang /khung mở ra trang chủ, khung đã lưu trong máy khách vẫn còn nguyên.
+// Muốn dùng lại: đổi UPLOAD thành true, không phải sửa gì thêm.
+export const UPLOAD = false;
+
 const DB = 'coonglab';
 const STORE = 'frames';
 function db() {
@@ -53,6 +57,7 @@ function toTemplate(rec, img) {
 export const myFrames = () => TEMPLATES.filter((t) => t.mine);
 
 export async function loadMyFrames() {
+  if (!UPLOAD) return;
   let list = [];
   try { list = await run('readonly', (s) => s.getAll()); } catch (e) { return; } // chế độ ẩn danh có thể chặn
   list.sort((a, b) => a.ts - b.ts);

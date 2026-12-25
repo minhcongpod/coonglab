@@ -10,6 +10,7 @@ import { freeCanvas, newCanvas, toBlob } from './util.js';
  * @param {() => HTMLVideoElement|HTMLCanvasElement} o.source hình đang hiện: video hoặc canvas làm đẹp
  * @param {() => {W: number, H: number}} o.view cỡ khung ngắm
  * @param {() => boolean} o.flip lật gương
+ * @param {() => number} o.keep giữ mấy giây trước lúc chụp (cách dự phòng luôn giữ CLIP_MS vì ảnh JPEG tốn bộ nhớ)
  * @param {() => boolean} o.idle lúc này không cần ghi (gọi mỗi khung hình)
  */
 export function clipRecorder(o) {
@@ -31,6 +32,7 @@ export function clipRecorder(o) {
       if (paused) { paused = false; h264.clear(); } // hình cũ trước lúc nghỉ không dính vào clip
       try {
         drawView(ctx, o.source(), o.view(), o.flip(), w, h);
+        h264.keep = o.keep() * 1000;
         h264.add(cv, now);
       } catch (e) { /* bỏ qua khung lỗi */ }
     };

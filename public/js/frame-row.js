@@ -1,7 +1,7 @@
 // Bảng chọn khung: tab theo số ảnh, hàng khung, nút tải khung lên, dùng ở màn chụp và trang Xuất.
 import { S, nSlots, tplNow } from './state.js';
 import { TEMPLATES } from './templates.js';
-import { addFrame } from './custom.js';
+import { UPLOAD, addFrame } from './custom.js';
 import { mini } from './previews.js';
 import { hideBusy, mico, showBusy, toast } from './ui.js';
 import { esc } from './util.js';
@@ -38,16 +38,16 @@ const labelOf = (t) => (t.cat === 'basic' ? `Khung trắng ${t.slots.length} ả
  * @returns {(filter: {n?: number, cat?: string}) => void} vẽ hàng khung. n: số ảnh (0 = mọi khung), cat: nhóm khung
  */
 function frameRow(root, pick) {
-  root.insertAdjacentHTML('beforeend', `<div class="xp-frames"></div>${FRAME_FILE}`);
+  root.insertAdjacentHTML('beforeend', `<div class="xp-frames"></div>${UPLOAD ? FRAME_FILE : ''}`);
   const row = root.querySelector('.xp-frames');
   let shown = '', items = [], count = 0, run = 0;
 
   function build(list) {
     row.innerHTML = list.map((t) => `<button class="xp-fr" data-id="${t.id}" aria-label="${labelOf(t)}"><img alt="" style="${sizeOf(t)}"></button>`).join('')
-      + `<button class="xp-fr up" data-up aria-label="Tải khung lên">${mico('inbox')}</button>`;
+      + (UPLOAD ? `<button class="xp-fr up" data-up aria-label="Tải khung lên">${mico('inbox')}</button>` : '');
     items = list.map((t, i) => ({ id: t.id, el: row.children[i], img: row.children[i].firstElementChild }));
     items.forEach(({ id, el }) => { el.onclick = () => { if (id !== S.tpl) pick(id); }; });
-    frameUpload(row.lastElementChild, root.querySelector('input'), () => count || nSlots(), pick);
+    if (UPLOAD) frameUpload(row.lastElementChild, root.querySelector('input'), () => count || nSlots(), pick);
   }
   function mark() {
     items.forEach(({ id, el }) => { el.classList.toggle('on', id === S.tpl); el.setAttribute('aria-pressed', id === S.tpl); });

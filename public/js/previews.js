@@ -1,10 +1,11 @@
-// Ảnh ghép thu nhỏ: tường khung ở trang chủ, dải khung, ô ảnh ghép ở trang Xuất, ảnh cuối của clip.
+// Ảnh ghép thu nhỏ: tường khung ở trang chủ, dải khung, ô ảnh ghép ở trang Xuất, bản in ở cuối clip.
 import { S, tplNow } from './state.js';
 import { TEMPLATES, resolveTemplate } from './templates.js';
 import { allTexts, ensureFonts, renderComposite } from './render.js';
 import { freeCanvas, newCanvas, toBlob } from './util.js';
 
 // ----- khung lồng bộ ảnh đang làm; ô chưa có ảnh thì xám -----
+const NEAR = 800; // px, bề ngang ô phóng to ở cuối clip (clip rộng 720)
 const MAX = 120; // đủ cho mọi khung ở vài cỡ, mỗi ảnh chỉ ~5KB
 const made = new Map(); // mọi thứ ảnh hưởng tới hình -> data URL
 const words = (list) => (list && list.length ? JSON.stringify(list) : '');
@@ -27,14 +28,20 @@ export function mini(id, px, { texts = [], empty = '#8e8e8e', mark = -1 } = {}) 
 }
 export const sheetMini = () => mini(S.tpl, 120, { texts: S.texts, empty: '#000' });
 
-// Ảnh ghép hiện tại, dùng cho phần cuối của clip
-export async function sheetCanvas() {
-  const t = tplNow(), k = 1100 / Math.max(t.w, t.h);
+// Bản in cho phần cuối của clip: { cv, spot, near }
+// cv: cả bản in đúng cỡ in · spot: ô chứa tấm có đoạn clip này (cùng đơn vị với cv) · near: riêng ô đó vẽ to cho nét khi phóng kín khung hình
+export async function sheetCanvas(clip) {
+  const t = tplNow(), st = { ...S, qr: null };
   if (t.load) await t.load().catch(() => {});
   await ensureFonts(allTexts(S));
-  const c = newCanvas(Math.round(t.w * k), Math.round(t.h * k));
-  renderComposite(c.getContext('2d'), { ...S, qr: null }, { scale: k });
-  return c;
+  const has = (test) => t.slots.reduce((at, _, i) => (S.slots[i] && S.slots[i].photo && test(S.slots[i]) ? i : at), -1);
+  let i = has((s) => s.clip === clip);
+  if (i < 0) i = Math.max(0, has(() => true));
+  const spot = t.slots[i], k = NEAR / spot.w;
+  const cv = newCanvas(t.w, t.h), near = newCanvas(NEAR, Math.round(spot.h * k));
+  renderComposite(cv.getContext('2d'), st);
+  renderComposite(near.getContext('2d'), st, { scale: k, x: spot.x, y: spot.y });
+  return { cv, spot, near };
 }
 
 // ----- tường khung ở trang chủ: ô ảnh để đen như nền -----

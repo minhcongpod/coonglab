@@ -175,8 +175,8 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 @keyframes khoin{0%{scale:1.18}100%{scale:1}}
 .cx-left img{position:absolute;inset:0;width:44px;height:55px;object-fit:cover;border-radius:6px}
 .cx-left img:last-of-type{inset:1.5px;width:41px;height:52px;border-radius:4.5px;box-shadow:0 0 0 1.5px #fff} /* chỉ tấm trên cùng có viền; dùng bóng vì border bị làm tròn còn 1px */
-.cx-left img:nth-last-of-type(2){transform:translate(5px,1px) rotate(9deg)}
-.cx-left img:nth-last-of-type(3){transform:translate(-5px,1px) rotate(-10deg)}
+.cx-left img:nth-last-of-type(2){opacity:.6;transform:translate(5px,1px) rotate(9deg)}
+.cx-left img:nth-last-of-type(3){opacity:.3;transform:translate(-5px,1px) rotate(-10deg)}
 .cx-left em,.cx-kho em{position:absolute;display:flex;align-items:center;justify-content:center;border-radius:100px;background:var(--yellow);color:#000;font:700 12px/1 var(--font);font-style:normal}
 .cx-left em{right:-13px;top:-9px;min-width:22px;height:22px;padding:0 6px;box-shadow:0 0 0 2px #000}
 .cx-left b,.cx-del{display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%}
@@ -292,11 +292,14 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 .tx-in textarea::placeholder{color:rgba(255,255,255,.3)}
 .xp-view canvas,.xp-view video{display:block;flex:none;border-radius:16px;background:#141414}
 .xp-view canvas.k-sheet{border-radius:7px;cursor:pointer}
-.xp-strip{flex:none;display:flex;gap:8px;padding:8px 16px;margin:-8px 0;overflow-x:auto;scrollbar-width:none}
-.xp-strip::-webkit-scrollbar{display:none}
+/* ảnh ghép và clip đứng yên, vách ngăn, ảnh lẻ vuốt ngang; --mo: độ mờ mép trái của phần vuốt (stripFade trong ui.js) */
+.xp-strip{flex:none;display:flex;justify-content:center;gap:8px;padding-left:16px;margin:-8px 0;min-width:0}
+.xp-fix,.xp-ones{display:flex;gap:8px;padding:8px 0}
+.xp-fix{flex:none}
+.xp-fix:not(:last-child)::after{content:"";width:1px;background:rgba(255,255,255,.2)}
+.xp-ones{--mo:0;min-width:0;padding-right:16px;overflow-x:auto;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,rgba(0,0,0,calc(1 - var(--mo))),#000 32px);mask-image:linear-gradient(90deg,rgba(0,0,0,calc(1 - var(--mo))),#000 32px)}
+.xp-ones::-webkit-scrollbar{display:none}
 .xp-it{position:relative;width:52px;height:52px;flex:none;padding:0;border-radius:12px;overflow:hidden;background:rgba(255,255,255,.1);display:flex;align-items:center;justify-content:center}
-.xp-it:first-child{margin-left:auto}
-.xp-it:last-child{margin-right:auto}
 .xp-it img{width:100%;height:100%;object-fit:cover;display:block}
 .xp-it.k-sheet img{width:auto;height:auto;max-width:40px;max-height:40px;border-radius:1px}
 .xp-it i{position:absolute;width:24px;height:24px;left:14px;top:14px;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;display:flex;align-items:center;justify-content:center}
@@ -390,9 +393,10 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 .land .xp-top{grid-column:2;grid-row:1;padding:16px 16px 8px}
 .land .xp-main{grid-column:1;grid-row:1/3;flex-direction:row;align-items:center;gap:16px;padding:16px 0 16px 16px}
 .land .xp-view{margin:0}
-.land .xp-strip{flex-direction:column;max-height:100%;padding:0 8px;margin:0 -8px;overflow:hidden auto}
-.land .xp-it:first-child{margin-left:0}
-.land .xp-it:last-child{margin-right:0}
+.land .xp-strip{flex-direction:column;max-height:100%;padding:0;margin:0 -8px}
+.land .xp-fix,.land .xp-ones{flex-direction:column;padding:0 8px}
+.land .xp-fix:not(:last-child)::after{width:auto;height:1px}
+.land .xp-ones{min-height:0;overflow:hidden auto;-webkit-mask-image:linear-gradient(rgba(0,0,0,calc(1 - var(--mo))),#000 32px);mask-image:linear-gradient(rgba(0,0,0,calc(1 - var(--mo))),#000 32px)}
 .land .xp-panel{position:relative;grid-column:2;grid-row:2;align-self:end;margin:0 0 max(16px,var(--sab));padding:0;min-width:0}
 .land .xp-colors{gap:4px;padding:0 12px}
 .land .xp-colors button{width:24px;height:24px}
@@ -455,7 +459,7 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 .wide .xp{background:#0b0b0b}
 .wide .xp-main{background:#000;gap:24px;padding:24px 24px 24px calc(24px + var(--sal))}
 .wide .xp-top{padding:24px 24px 16px 16px}
-.wide .xp-strip{gap:12px}
+.wide .xp-strip,.wide .xp-fix,.wide .xp-ones{gap:12px}
 .wide .xp-it{width:72px;height:72px}
 .wide .xp-it.k-sheet img{max-width:56px;max-height:56px}
 .wide .xp-it i{left:24px;top:24px}
