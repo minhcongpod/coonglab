@@ -22,6 +22,8 @@ export function go(view) {
   pages[view].render();
   if (S.view === view) enterPage(view, app); // render có thể đã chuyển sang trang khác
 }
+// Bấm logo ở bất cứ trang nào: về trang chủ. Trang có ảnh đang làm tự khai báo home() để hỏi lại trước
+export const toHome = () => (pages[S.view].home ? pages[S.view].home() : go('home'));
 export function start(view) {
   S.view = view;
   pages[view].render();

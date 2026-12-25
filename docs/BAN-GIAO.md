@@ -158,6 +158,8 @@ Quy ước:
 
 ## 4d. Mã QR và link xem ảnh 24 giờ (24/12/2026, sửa 25/12/2026)
 
+**ĐANG TẮT** (POD chưa muốn bật gói Blaze, 25/12/2026): `SHARE = false` trong `share.js`. Nút chia sẻ, nút chép link và mã QR không hiện, app không gọi tới Storage. Muốn dùng lại: làm các bước "Bật lần đầu" bên dưới rồi đổi thành `true`.
+
 - MacBook (`isWide()`): mở trang Xuất là bộ ảnh được tải lên ngay, vì mã QR hiện trên ảnh ghép và khách có thể quét từ màn hình. 
 - Nút chia sẻ trên đầu trang Xuất (`.xp-share`, POD 25/12/2026, Figma `758:828`): điện thoại chỉ tải lên khi khách bấm nút này, chờ mọi file lên hết (`all` trong `publish`) rồi mới mở bảng chia sẻ của máy, vì khách chuyển sang app khác là iPhone ngừng tải. Trình duyệt đòi chạm lại hoặc không có bảng chia sẻ thì hiện popup Chép link, Gửi link (`sendLink`).
 - `share.js`: tạo ID ngẫu nhiên, tải file `m` trước (lên được thì mới hiện mã), rồi ảnh ghép, clip, ảnh lẻ. Sửa khung, chữ, bộ lọc rồi bấm ✓ thì thành link mới; ảnh lẻ không đổi và mới tải trong 1 giờ thì dùng lại file cũ, hạn của link tính theo file cũ nhất. Không lưu lịch sử link.
@@ -228,4 +230,7 @@ Camera chỉ chạy trên https hoặc localhost.
 - **MacBook, đổi khung / chữ / bộ lọc ở trang Xuất**: nút Áp dụng ở đáy bảng (`.xp-apply`) thay nút ✓ trên cùng.
 - **Điện thoại, trang Xuất** (25/12/2026, Figma `796:4893`): vùng dưới cao cố định `--bar` = 200px (màn thấp 184px) lúc xem, đổi khung, thêm chữ, bộ lọc; ảnh ghép 358 × 537 đứng yên ở cả bốn. Nút Áp dụng ở đáy thay nút ✓. Xoay ngang hết chỗ nên vẫn dùng nút ✓.
 - **Tab đang chọn** của bảng khung và trang chủ: nền trắng 20%.
-- **Logo MacBook** cao 40 theo Figma (`.wide .hm-logo`, hình 187 × 33, phần còn lại là khoảng trống trong component).
+- **Bảng trái MacBook** nền trắng 8% (`--panel` #141414), ô và nút trong bảng `--tile` #272727.
+- **Logo MacBook** cao 36 theo Figma (`.wide .hm-logo`, hình 168 × 30, phần còn lại là khoảng trống trong component).
+- **Bấm logo** ở mọi trang là về trang chủ (`LOGO_BTN` trong `ui.js`, `toHome` trong `nav.js`). Màn chụp và trang Xuất đang có ảnh thì hỏi "Bỏ bộ ảnh này?" trước (`leave.js`).
+- **Nút In** (`print.js`, chỉ MacBook, Figma `796:4963`): mở hộp thoại in của máy với tấm đang xem, khổ 4 × 6 inch, không lề, ảnh ngang thì giấy ngang. Clip thì không in được, khung còn ô trống thì hỏi như lúc lưu.

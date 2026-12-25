@@ -7,9 +7,10 @@ export const LOGO = `<svg viewBox="0 8.58 153.6 27.42" width="140" height="25" f
 // Icon từ Figma (img/cam), tô theo màu chữ (currentColor) nên trạng thái bật chỉ cần đổi màu
 // đổi hình icon thì tăng số v để máy khách bỏ bản cũ đã lưu
 export const mico = (name, s = 24) => `<span class="mico" style="width:${s}px;height:${s}px;-webkit-mask-image:url(/img/cam/${name}.svg?v=2);mask-image:url(/img/cam/${name}.svg?v=2)"></span>`;
+export const LOGO_BTN = `<button class="hm-logo" data-home aria-label="Coong Lab, về trang chủ">${LOGO}</button>`;
 export const BACK = '<svg class="ic"><use href="#i-back"/></svg>';
 // Icon đổi theo trạng thái chỉ được tải khi hiện ra lần đầu nên bấm vào bị trễ: tải sẵn hết ngay khi mở app, giữ trong một lớp ẩn
-const WARM = ['timer3', 'timer5', 'timerOff', 'bolt', 'boltSlash', 'camSwitch', 'check', 'khung', 'text', 'filter', 'inboxDown', 'link', 'xoa', 'bgNone', 'bgSolid', 'bgSoft', 'scale', 'times'];
+const WARM = ['timer3', 'timer5', 'timerOff', 'bolt', 'boltSlash', 'camSwitch', 'check', 'khung', 'text', 'filter', 'inboxDown', 'print', 'link', 'xoa', 'bgNone', 'bgSolid', 'bgSoft', 'scale', 'times'];
 export const warmIcons = () => document.body.insertAdjacentHTML('beforeend', `<div aria-hidden="true" style="position:fixed;left:0;top:0;width:0;height:0;overflow:hidden;pointer-events:none">${WARM.map((k) => mico(k)).join('')}</div>`);
 
 // Dải chọn ở trang Xuất và trang quét QR (Figma 758:908): ảnh ghép và clip đứng yên bên trái, vách ngăn, ảnh lẻ vuốt ngang bên phải.

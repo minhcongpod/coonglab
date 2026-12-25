@@ -34,11 +34,14 @@ def frame(path):  # khung 2 ô trong suốt, bố cục riêng
     for y in (100, 950): d.rectangle((150, y, 1050, y + 700), fill=(0, 0, 0, 0))
     im.save(path)
 
-async def page(b, js='', denied='false', w=390, h=844, upload=False):
+async def page(b, js='', denied='false', w=390, h=844, upload=False, share=False):
     c = await b.new_context(viewport={'width': w, 'height': h}, device_scale_factor=2, permissions=['camera'], accept_downloads=True)
     if upload:  # phần tải khung lên đang cất (UPLOAD trong custom.js): bật lại riêng cho bài thử, để lúc cần là dùng được ngay
         async def on(r): f = await r.fetch(); await r.fulfill(response=f, body=(await f.text()).replace('UPLOAD = false', 'UPLOAD = true'))
         await c.route('**/js/custom.js', on)
+    if share:  # link và mã QR cũng đang cất (SHARE trong share.js)
+        async def on2(r): f = await r.fetch(); await r.fulfill(response=f, body=(await f.text()).replace('SHARE = false', 'SHARE = true'))
+        await c.route('**/js/share.js', on2)
     g = await c.new_page()
     g.errs = []
     g.on('pageerror', lambda e: g.errs.append(str(e)))
@@ -125,8 +128,9 @@ async def flow_camera(b):  # chụp tự động, chụp lại, chữ, bộ lọ
     check('lưu ảnh lẻ đủ nét', 'anh1' in name and min(size) > 1000, (name, size))
     if CHROME:
         await g.click('.xp-it.k-clip'); name, data = await save(g); check('lưu clip', name.endswith('.mp4') and len(data) > 100000, (name, len(data)))
-    check('trang Xuất không còn nút Mới', await g.locator('.xp-top [data-a=new]').count() == 0)
-    await g.click('.xp-top [data-a=back]'); await g.wait_for_timeout(1200); await g.click('.camx [data-a=back]'); await g.click('[data-v=leave]'); await g.wait_for_timeout(900); s = await g.evaluate(STATE)
+    check('trang Xuất không còn nút Mới, nút chia sẻ đang cất, điện thoại không có nút In', await g.locator('.xp-top [data-a=new], [data-a=share]').count() == 0 and not await g.locator('[data-a=print]').is_visible())
+    await g.click('.xp-top [data-home]'); await g.click('[data-v=""]'); check('bấm logo ở trang Xuất: có hỏi, Ở lại thì ảnh còn nguyên', (await g.evaluate(STATE))['view'] == 'export' and (await g.evaluate(STATE))['anh'] == 4)
+    await g.click('.xp-top [data-a=back]'); await g.wait_for_timeout(1200); await g.click('.camx [data-a=back]'); await g.click('[data-v=leave]'); await g.wait_for_timeout(900); await g.click('.hm-top [data-home]:visible'); s = await g.evaluate(STATE)
     check('bỏ bộ ảnh: về trang chủ, hết ảnh', s['view'] == 'home' and s['anh'] == 0, s)
     check('không có lỗi', not g.errs, g.errs); await c.close()
 
@@ -181,7 +185,14 @@ async def flow_edge(b):  # từ chối quyền, dừng hẹn giờ, máy không 
             await g.click('.xp-act [data-a=frame]'); await g.click('.p-frame [data-id=ny-8-4]')
             check('MacBook: có nút Áp dụng, không có nút ✓', await g.locator('[data-a=apply]').is_visible() and not await g.locator('[data-a=ok]').is_visible())
             await g.click('[data-a=apply]'); await g.wait_for_timeout(500); check('Áp dụng: đổi khung xong', (await g.evaluate(STATE))['tpl'] == 'ny-8-4' and await g.locator('.xp.edit').count() == 0)
-        check(f'màn hình {w} × {h}: chụp và xuất', (await g.evaluate(STATE))['view'] == 'export' and not g.errs, g.errs); await c.close()
+            await g.evaluate("window.__in = []; new MutationObserver((l) => l.forEach((m) => m.addedNodes.forEach((n) => { if (n.tagName === 'IFRAME') n.addEventListener('load', () => { n.contentWindow.print = () => { const i = n.contentDocument.images[0]; __in.push([i.naturalWidth, i.naturalHeight, n.contentDocument.querySelector('style').textContent.match(/size:([^;}]+)/)[1]]); }; }); }))).observe(document.body, { childList: true })")
+            await g.click('[data-a=print]'); await g.wait_for_function('__in.length === 1', timeout=30000); r = await g.evaluate('__in[0]'); check('MacBook: nút In gửi đúng bản 1200 × 1800, khổ 4 × 6 inch', r == [1200, 1800, '4in 6in'], r)
+        check(f'màn hình {w} × {h}: chụp và xuất', (await g.evaluate(STATE))['view'] == 'export' and not g.errs, g.errs)
+        if w > 1000:
+            await g.click('.xp-act [data-a=text]'); await g.keyboard.type('Thử'); await g.click('.tx-in button'); await g.wait_for_timeout(500)
+            await g.click('.xp-top [data-home]'); await g.click('[data-v=leave]'); await g.wait_for_timeout(900); s = await g.evaluate(STATE); check('MacBook: đang sửa chữ mà bấm logo, Rời đi: về trang chủ, hết ảnh', s['view'] == 'home' and s['anh'] == 0 and not g.errs, (s, g.errs))
+            await g.click('[data-act=use]:visible'); await g.wait_for_timeout(1500); await g.click('.cx-top [data-home]'); await g.wait_for_timeout(700); check('màn chụp chưa có ảnh: bấm logo về thẳng trang chủ', (await g.evaluate(STATE))['view'] == 'home')
+        await c.close()
 
 async def flow_share(b):  # nút chia sẻ trên điện thoại, trang người nhận, hết hạn; Storage giả nằm trong bộ nhớ
     kho, hong = {}, [False]
@@ -193,7 +204,7 @@ async def flow_share(b):  # nút chia sẻ trên điện thoại, trang người
         if q.method == 'OPTIONS': await r.fulfill(status=200, headers={**cors, 'access-control-allow-headers': '*'})
         elif hong[0] or not co: await r.fulfill(status=403, body='{}', headers=cors)
         else: await r.fulfill(status=200, body=co[1] if q.method == 'GET' else '{}', content_type=co[0], headers=cors)
-    c, g = await page(b, js="window.__gui = []; navigator.share = async (d) => { window.__gui.push(d.url); };")
+    c, g = await page(b, share=True, js="window.__gui = []; navigator.share = async (d) => { window.__gui.push(d.url); };")
     await c.route('**/firebasestorage.googleapis.com/**', store)
     await g.click('[data-tpl=ny-1-4]'); await g.click('[data-act=use]:visible'); await g.wait_for_timeout(1800); await g.click('[data-a=shoot]'); await until(g, 4)
     await g.click('[data-a=export]'); await g.wait_for_timeout(2500)

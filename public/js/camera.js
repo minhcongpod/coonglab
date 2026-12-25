@@ -1,25 +1,24 @@
 // Màn chụp ảnh (Figma 727:1273). Thanh trên: về, flash, đổi camera, hẹn giờ, Xuất; giữa: khung thật, camera nằm trong ô đang chụp
 // (camera-board.js); dưới: thanh trượt + thẻ bộ lọc, rồi kho ảnh, nút chụp, đổi khung. Đủ ảnh thì thu ra cả khung, ẩn bộ lọc.
-import { MAX_SHOTS, S, camTarget, dropSet, dropShot, emptyCount, ensureSlots, fillFrame, firstEmpty, getCamSlot, hasPhotos, putPhoto, shotsFull, tplNow } from './state.js';
-import { definePage, go } from './nav.js';
+import { MAX_SHOTS, S, camTarget, dropShot, emptyCount, ensureSlots, fillFrame, firstEmpty, getCamSlot, hasPhotos, putPhoto, shotsFull, tplNow } from './state.js';
+import { definePage, go, toHome } from './nav.js';
 import { adoptCamera, alive, cameras, currentCamera, external, facing, mirrored, opening, parkStream, pickCamera, setLens, setMirror, setTorch, startStream, stopCamera, torchLost, torchable, wideMin } from './camera-stream.js';
 import { cameraBoard } from './camera-board.js';
 import { beautyParams, live } from './live.js';
 import { SLIDER, bindSlider, cardRow } from './adjust.js';
 import { keepSecs } from './clip-plan.js';
 import { clipRecorder } from './recorder.js';
-import { dropClip } from './clip-job.js';
 import { dropDraft, saveDraft } from './draft.js';
 import { framePicker } from './frame-row.js';
 import { grab, grabFrame } from './view.js';
 import { makePhoto } from './photo.js';
 import { mini } from './previews.js';
-import { sharesMade } from './share.js';
+import { askLeave, leaveSet } from './leave.js';
 import { shotTray } from './tray.js';
 import { lineIn, popIn } from './fx.js';
 import { pinchValue } from './zoom.js';
 import { isIOS, isWide, STANDALONE } from './fit.js';
-import { BACK, LOGO, app, hideBusy, mico, sheet, showBusy, toast } from './ui.js';
+import { BACK, LOGO_BTN, app, mico, sheet, toast } from './ui.js';
 import { freeCanvas, sleep, toBlob } from './util.js';
 
 const CAM_KEYS = ['smooth', 'white', 'lipstick', 'eye']; // màn chụp chỉ hiện các bộ lọc này cùng Auto và Reset (Figma 655:1235); trang Xuất có đủ
@@ -39,6 +38,7 @@ let timer = 3; // 0 | 3 | 5 giây
 let curKey = 'smooth'; // bộ lọc đang chọn
 
 let cleanup = null; // dọn màn chụp đang mở
+let goHome = null;
 function close() {
   if (cleanup) cleanup();
   cleanup = null;
@@ -52,7 +52,7 @@ function leave(next) {
 const page = () => `
   <div class="screen camx">
     <div class="cx-top">
-      <button class="cbtn clear" data-a="back" aria-label="Về trang chủ">${BACK}</button><span class="hm-logo">${LOGO}</span>
+      <button class="cbtn clear" data-a="back" aria-label="Về trang chủ">${BACK}</button>${LOGO_BTN}
       <div class="cx-acts">
         <button class="cx-cb" data-a="flash" aria-label="Flash">${swapIcons(['boltSlash', 'bolt'], +flash)}</button>
         <button class="cx-cb" data-a="switch" aria-label="Đổi camera trước/sau">${swapIcons(['camSwitch', 'webcam', 'camExt'], isWide() ? 1 : 0)}</button>
@@ -519,20 +519,15 @@ function render() {
   };
   // về trang chủ: đã có ảnh thì hỏi lại vì cả bộ sẽ mất; chưa có ảnh nào thì về luôn
   let leaving = false;
-  q('back').onclick = async () => {
+  q('back').onclick = () => { if (inKho()) closeKho(); else toHome(); };
+  goHome = async () => {
     if (leaving) return;
-    if (inKho()) { closeKho(); return; }
     leaving = true;
     stopRun();
     if (shooting) await shooting; // tấm đang chụp dở cũng tính
     if (!hasPhotos()) { live.keepNext(); go('home'); return; }
-    const v = await sheet('<div class="fr-ask"><b>Bỏ bộ ảnh này?</b><p>Rời đi là ảnh sẽ không được lưu đâu nhé!</p><div class="fr-n"><button class="btn" data-v="">Ở lại</button><button class="btn y" data-v="leave">Rời đi</button></div></div>', true);
+    if (await askLeave()) await leaveSet();
     leaving = false;
-    if (v !== 'leave') return;
-    showBusy('Đang hoàn tất link ảnh…');
-    await sharesMade(20000); // MacBook: file cho link QR chưa tạo xong thì chờ, vì sắp xoá bộ ảnh
-    hideBusy();
-    dropSet(); dropClip(); dropDraft(); go('home');
   };
 
   // ----- mở trang -----
@@ -559,4 +554,4 @@ function render() {
   }).catch(() => {});
 }
 
-definePage('camera', { render, leave, stays: hasPhotos });
+definePage('camera', { render, leave, stays: hasPhotos, home: () => goHome() });

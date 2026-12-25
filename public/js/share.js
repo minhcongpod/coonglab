@@ -5,6 +5,8 @@
 // Storage chưa bật hoặc mất mạng: file m không lên được, khi đó ảnh không có mã QR và mọi thứ chạy như cũ.
 import { sleep } from './util.js';
 
+// Tắt cả phần link và mã QR, vì cần gói Blaze (POD, 25/12/2026). Muốn dùng lại: bật Storage theo mục 4d trong docs/BAN-GIAO.md rồi đổi thành true.
+export const SHARE = false;
 const API = 'https://firebasestorage.googleapis.com/v0/b/coonglab.firebasestorage.app/o';
 const HOST = 'https://coonglab.web.app/x/';
 export const HOURS = 24;

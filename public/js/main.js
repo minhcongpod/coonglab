@@ -6,7 +6,7 @@ import './camera.js';
 import './export.js';
 import './shared.js';
 import { S, ensureSlots, firstEmpty } from './state.js';
-import { go, refresh, start } from './nav.js';
+import { go, refresh, start, toHome } from './nav.js';
 import { loadArt } from './templates.js';
 import { UPLOAD, loadMyFrames, myFrames } from './custom.js';
 import { idFromPath } from './share.js';
@@ -19,6 +19,7 @@ document.addEventListener('touchstart', () => {}, { passive: true }); // iPhone 
 warmIcons();
 ensureSlots();
 start(idFromPath(location.pathname) !== null ? 'shared' : UPLOAD && location.pathname.replace(/\/$/, '') === '/khung' ? 'frames' : 'home');
+app.addEventListener('click', (e) => { if (e.target.closest('[data-home]')) toHome(); });
 bouncy(app);
 swipeBack(app);
 loadArt();

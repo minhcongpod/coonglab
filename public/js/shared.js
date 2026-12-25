@@ -1,9 +1,9 @@
 // Trang người quét mã QR mở ra (/x/{ID}): xem và lưu ảnh ghép, clip, ảnh lẻ. Không sửa, không quay lại; hết 24 giờ thì link đóng.
 import { definePage, go } from './nav.js';
-import { idFromPath, linkOf, openShare, shareFile } from './share.js';
+import { SHARE, idFromPath, linkOf, openShare, shareFile } from './share.js';
 import { saveFile } from './save.js';
 import { track } from './firebase.js';
-import { LOGO, app, donePop, mico, sheet, stripFade, stripHtml, toast } from './ui.js';
+import { LOGO_BTN, app, donePop, mico, sheet, stripFade, stripHtml, toast } from './ui.js';
 
 const LABEL = { sheet: 'Ảnh ghép', clip: 'Clip hậu trường', one: 'Ảnh' };
 export async function copyLink(id) {
@@ -18,7 +18,7 @@ export async function sendLink(id) {
   if (v === 'send' && await send()) return;
   if (v && !await copyLink(id)) toast(data.url);
 }
-export const SHARE_BTN = `<button class="cbtn clear xp-share" data-a="share" aria-label="Chia sẻ link">${mico('share')}</button>`;
+export const SHARE_BTN = SHARE ? `<button class="cbtn clear xp-share" data-a="share" aria-label="Chia sẻ link">${mico('share')}</button>` : '';
 
 let open = null; // { urls } của lần mở này
 function leave() {
@@ -26,9 +26,9 @@ function leave() {
   open = null;
 }
 
-const top = `<div class="xp-top"><span class="hm-logo">${LOGO}</span>${SHARE_BTN}</div>`;
+const top = `<div class="xp-top">${LOGO_BTN}${SHARE_BTN}</div>`;
 function message(title, text, btn, act) {
-  app.innerHTML = `<div class="screen xp sh sh-msg"><span class="hm-logo">${LOGO}</span><div><b>${title}</b><p>${text}</p></div><button class="btn lg y">${btn}</button></div>`;
+  app.innerHTML = `<div class="screen xp sh sh-msg">${LOGO_BTN}<div><b>${title}</b><p>${text}</p></div><button class="btn lg y">${btn}</button></div>`;
   app.querySelector('.btn').onclick = act;
 }
 
@@ -69,7 +69,7 @@ async function render() {
     q('save').disabled = !cur.file;
   };
   thumbs.forEach((b, i) => { b.onclick = () => { cur = items[i]; show(); }; });
-  q('share').onclick = () => { track('share_forward'); sendLink(id); };
+  if (SHARE) q('share').onclick = () => { track('share_forward'); sendLink(id); };
   q('save').onclick = async () => {
     const { k, file } = cur;
     try {

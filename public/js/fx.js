@@ -59,7 +59,7 @@ const byTop = (a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect(
 const BLOCKS = {
   home: (q) => [...q('.hm-321 > *'), ...q('.hm-tabs'), ...q('.hm-it').sort(byTop), ...q('.hm-bar')],
   camera: (q) => q('.cx-main, .cx-slider, .cx-left, .cx-shutter, .cx-frm'),
-  export: (q) => q('.xp-view, .xp-it, .xp-act > *'),
+  export: (q) => q('.xp-view, .xp-it, .xp-act button'),
   shared: (q) => q('.busy, .sh-msg > *'),
   frames: (q) => q('.fr-tabs, .fr-box, .fr-act .btn'),
 };

@@ -13,19 +13,22 @@ import { canEncode, collectClips, playPreview } from './clip.js';
 import { clipFor, clipStale } from './clip-job.js';
 import { saveDraft } from './draft.js';
 import { photoBlob, saveFile } from './save.js';
-import { publish, qrText } from './share.js';
+import { clearPrint, printFile } from './print.js';
+import { askLeave, leaveSet } from './leave.js';
+import { SHARE, publish, qrText } from './share.js';
 import { qrMatrix } from './qr.js';
 import { SHARE_BTN, copyLink, sendLink } from './shared.js';
 import { canvasDpr, isWide } from './fit.js';
 import { lineIn, popIn } from './fx.js';
 import { track } from './firebase.js';
-import { BACK, LOGO, app, donePop, hideBusy, mico, sayBusy, sheet, showBusy, stripFade, stripHtml, toast } from './ui.js';
+import { BACK, LOGO_BTN, app, donePop, hideBusy, mico, sayBusy, sheet, showBusy, stripFade, stripHtml, toast } from './ui.js';
 import { freeCanvas, newCanvas, onFrame, sleep } from './util.js';
 import { pinchZoom } from './zoom.js';
 
 const SHARP = 2400; // px, cạnh dài nhất của hình xem trước khi phóng to
 
 let cleanup = null; // dọn trang đang mở
+let goHome = null;
 function leave() {
   if (cleanup) cleanup();
   cleanup = null;
@@ -81,12 +84,12 @@ function render() {
   const thumbOf = (it) => (it.kind === 'sheet' ? sheetMini() : it.kind === 'clip' ? photoThumb(shots[clipSlot].photo) : slotThumb(shots[it.i]));
   app.innerHTML = `
   <div class="screen xp">
-    <div class="xp-top"><button class="cbtn clear" data-a="back" aria-label="Quay lại">${BACK}</button><span class="hm-logo">${LOGO}</span>${SHARE_BTN}<button class="cbtn y xp-ok" data-a="ok" aria-label="Xong">${mico('check')}</button></div>
+    <div class="xp-top"><button class="cbtn clear" data-a="back" aria-label="Quay lại">${BACK}</button>${LOGO_BTN}${SHARE_BTN}<button class="cbtn y xp-ok" data-a="ok" aria-label="Xong">${mico('check')}</button></div>
     <div class="xp-main">
       <div class="xp-view"><canvas></canvas></div>
       ${stripHtml(items, (it) => it.kind === 'one', (it, k) => `<button class="xp-it k-${it.kind}" data-k="${k}" aria-label="${it.label}"><img src="${thumbOf(it)}" alt="">${it.kind === 'clip' ? `<i>${mico('play', 12)}</i>` : ''}</button>`)}
     </div>
-    <div class="xp-act"><button class="rbtn" data-a="frame" aria-label="Đổi khung">${mico('khung')}</button><button class="rbtn" data-a="text" aria-label="Thêm chữ">${mico('text')}</button><button class="rbtn" data-a="filter" aria-label="Bộ lọc">${mico('filter')}</button><button class="rbtn" data-a="link" aria-label="Chép link" hidden>${mico('link')}</button><button class="btn lg y" data-a="save">${mico('inboxDown')}<span></span></button></div>
+    <div class="xp-act"><button class="rbtn" data-a="frame" aria-label="Đổi khung">${mico('khung')}</button><button class="rbtn" data-a="text" aria-label="Thêm chữ">${mico('text')}</button><button class="rbtn" data-a="filter" aria-label="Bộ lọc">${mico('filter')}</button><button class="rbtn" data-a="link" aria-label="Chép link" hidden>${mico('link')}</button><div class="xp-go"><button class="btn lg xp-print" data-a="print">${mico('print')}In</button><button class="btn lg y" data-a="save">${mico('inboxDown')}<span></span></button></div></div>
     <div class="xp-panel p-frame"></div>
     <div class="xp-panel p-filter"></div>
     <div class="xp-panel p-text">${TEXT_PANEL}</div>
@@ -190,7 +193,7 @@ function render() {
     });
     q('save').lastElementChild.textContent = it.kind === 'clip' ? 'Lưu clip' : 'Lưu ảnh';
     q('frame').disabled = it.kind !== 'sheet'; // ảnh lẻ không có khung
-    q('text').disabled = q('filter').disabled = it.kind === 'clip';
+    q('text').disabled = q('filter').disabled = q('print').disabled = it.kind === 'clip';
     if (it.kind !== 'clip') {
       words = wordLayer(view.querySelector('.tx-layer'), {
         texts, tpl: area, sel: () => sel, editing: () => mode === 'text',
@@ -262,7 +265,7 @@ function render() {
     scr.classList.remove('m-frame', 'm-text', 'm-filter', 'edit');
     thumbs.forEach((b, k) => { if (items[k].kind !== 'clip') b.querySelector('img').src = thumbOf(items[k]); });
     fit();
-    popIn(app.querySelectorAll('.xp-it, .xp-act > *'), 0);
+    popIn(app.querySelectorAll('.xp-it, .xp-act button'), 0);
     share();
     const left = emptyCount();
     if (changed && left) toast(`Còn ${left} ô trống, chạm vào ô để chụp thêm`);
@@ -283,7 +286,7 @@ function render() {
   }
   let sharing = Promise.resolve();
   function share() {
-    if (!isWide() || emptyCount()) { S.qr = null; q('link').hidden = true; return; } // khung còn ô trống thì chưa có gì để chia sẻ
+    if (!SHARE || !isWide() || emptyCount()) { S.qr = null; q('link').hidden = true; return; } // khung còn ô trống thì chưa có gì để chia sẻ
     const key = shareKey();
     S.qr = null;
     sharing = upload(key, true).ready.then((id) => {
@@ -295,7 +298,7 @@ function render() {
   }
   q('link').onclick = () => { if (S.qr) copyLink(S.qr.id); };
   // Chờ mọi file lên hết rồi mới đưa link: khách chuyển sang Zalo là iPhone ngừng tải
-  q('share').onclick = async () => {
+  if (SHARE) q('share').onclick = async () => {
     if (mode) await closeMode(true); // MacBook: đang sửa thì áp dụng luôn, chia sẻ đúng hình đang thấy
     if (await askEmpty('chia sẻ')) return;
     let timer = 0;
@@ -433,6 +436,22 @@ function render() {
     } catch (e) { console.warn('[lưu]', e); toast(clip ? 'Tạo clip lỗi, thử lại nhé' : 'Xuất ảnh lỗi, thử lại nhé'); }
   };
 
+  // MacBook: in tấm đang xem
+  q('print').onclick = async () => {
+    const it = cur;
+    if (it.kind === 'sheet' && await askEmpty('in')) return;
+    try {
+      await printFile(await photoFile(it));
+      track('export_print', { tpl: t.id, kind: it.kind });
+    } catch (e) { console.warn('[in]', e); toast('Chưa in được, thử lại nhé'); }
+  };
+  // bấm logo: hỏi lại rồi về trang chủ
+  goHome = async () => {
+    if (!await askLeave()) return;
+    if (mode) await closeMode(false);
+    await leaveSet();
+  };
+
   // ----- mở trang -----
   const watch = new ResizeObserver(refit);
   watch.observe(main);
@@ -441,6 +460,7 @@ function render() {
     if (filter) { filter.cancel(); filter = null; }
     clearView();
     freeCanvas(base);
+    clearPrint();
   };
   select(cur);
   saveDraft();
@@ -451,4 +471,4 @@ function render() {
   if (hasClip) setTimeout(() => { if (view.isConnected) clipFor(clips); }, 600);
 }
 
-definePage('export', { render, leave, stays: () => app.querySelector('.xp.edit') });
+definePage('export', { render, leave, stays: () => app.querySelector('.xp.edit'), home: () => goHome() });
