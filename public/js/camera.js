@@ -55,7 +55,7 @@ const page = () => `
       <button class="cbtn clear" data-a="back" aria-label="Về trang chủ">${BACK}</button><span class="hm-logo">${LOGO}</span>
       <div class="cx-acts">
         <button class="cx-cb" data-a="flash" aria-label="Flash">${swapIcons(['boltSlash', 'bolt'], +flash)}</button>
-        <button class="cx-cb" data-a="switch" aria-label="Đổi camera trước/sau">${mico('camSwitch', 28)}</button>
+        <button class="cx-cb" data-a="switch" aria-label="Đổi camera trước/sau">${swapIcons(['camSwitch', 'webcam', 'camExt'], isWide() ? 1 : 0)}</button>
         <button class="cx-cb" data-a="timer">${swapIcons(TIMERS.map((x) => x[1]), TIMERS.findIndex((x) => x[0] === timer))}</button>
       </div>
       <button class="cx-export" data-a="export">Xuất</button>
@@ -317,8 +317,16 @@ function render() {
     setLens(Math.min(1, zoom));
     if (!open()) return;
     mirror();
+    drawSwitch();
     if (vf.classList.contains('wait')) settle();
     drawFlash();
+  };
+  // MacBook: nút hiện đúng loại camera đang dùng, webcam của máy hay máy ảnh cắm ngoài (vàng). Điện thoại: icon đổi trước / sau
+  const drawSwitch = () => {
+    const b = q('switch'), ext = isWide() && !!(currentCamera() || {}).ext;
+    showIcon(b, !isWide() ? 0 : ext ? 2 : 1);
+    b.classList.toggle('on', ext);
+    b.setAttribute('aria-label', isWide() ? 'Chọn camera' : 'Đổi camera trước/sau');
   };
   const useCamera = async (c) => {
     pickCamera(c);
@@ -331,7 +339,7 @@ function render() {
     const list = await cameras(), now = currentCamera() || {};
     if (!list.length || (COARSE && !list.some((c) => c.ext))) return false;
     const on = (c) => (now.id ? c.id === now.id : c.label === now.label), esc = (x) => x.replace(/[<&"]/g, (m) => ({ '<': '&lt;', '&': '&amp;', '"': '&quot;' })[m]);
-    const v = await sheet(`<div class="cx-cams"><b>Camera</b>${list.map((c, i) => `<button class="${on(c) ? 'on' : ''}" data-v="${i}"><span>${esc(c.label)}</span>${on(c) ? mico('check', 20) : ''}</button>`).join('')}<button class="flip" data-v="flip"><span>Lật gương</span><i class="${mirrored() ? 'on' : ''}"></i></button></div>`, true);
+    const v = await sheet(`<div class="cx-cams"><b>Camera</b>${list.map((c, i) => `<button class="${on(c) ? 'on' : ''}" data-v="${i}">${mico(c.ext ? 'camExt' : 'webcam')}<span class="nm">${esc(c.label)}</span>${on(c) ? mico('check') : ''}</button>`).join('')}<button class="flip" data-v="flip"><span>Lật gương</span><i class="${mirrored() ? 'on' : ''}"></i></button></div>`, true);
     if (v === 'flip') { pickCamera(list.find(on) || list[0]); setMirror(!mirrored()); mirror(); } else if (v && !on(list[v])) await useCamera(list[v]);
     return true;
   }

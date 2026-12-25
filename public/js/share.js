@@ -1,4 +1,4 @@
-// Link xem ảnh 3 ngày (chỉ ở bố cục MacBook): tải bộ ảnh lên Firebase Storage, mã QR trên ảnh ghép dẫn tới link đó.
+// Link xem ảnh 24 giờ: tải bộ ảnh lên Firebase Storage. MacBook tải ngay để có mã QR trên ảnh ghép; điện thoại chỉ tải khi khách bấm nút chia sẻ.
 // Mỗi lần nội dung đổi là một link mới; file đã lên thì không sửa, không liệt kê được (storage.rules). Máy không giữ lịch sử link.
 //   x/{ID}/m   JSON { t: giờ tạo, list: [{ k: 'sheet' | 'clip' | 'one', p: đường dẫn file }] }, lên đầu tiên
 //   x/{ID}/s, c, 0..n   ảnh ghép, clip, ảnh lẻ, lên dần sau đó
@@ -7,7 +7,8 @@ import { sleep } from './util.js';
 
 const API = 'https://firebasestorage.googleapis.com/v0/b/coonglab.firebasestorage.app/o';
 const HOST = 'https://coonglab.web.app/x/';
-export const DAYS = 3;
+export const HOURS = 24;
+const FRESH = 36e5; // link và file tải lên trong vòng 1 giờ thì dùng lại, cũ hơn thì tải bản mới để đủ hạn
 const ID = /^[A-Z2-7]{16}$/;
 const ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 
@@ -35,24 +36,29 @@ async function put(path, blob, tries = 4) {
   }
 }
 
-const upped = new Map(); // khoá nội dung ảnh lẻ -> đường dẫn đã tải lên trong lần mở app này
-let last = null; // { key, id, made } của lần tải gần nhất
+const upped = new Map(); // khoá nội dung ảnh lẻ -> { p: đường dẫn, t: lúc tải } trong lần mở app này
+let last = null; // lần tải gần nhất
 
 /**
  * @param {string} key  mô tả nội dung; giống lần trước thì dùng lại link cũ
  * @param {(id: string) => {k: string, key?: string, blob: () => Promise<Blob>}[]} list
- * @returns {Promise<string>} id khi link đã mở được; lỗi thì ném ra
+ * @returns ready: Promise<id>, link đã mở được. all: Promise, mọi file đã lên. done / total: tiến độ
  */
 export function publish(key, list) {
-  if (last && last.key === key) return last.ready;
-  const id = newId(), me = { key, id, ready: null, made: Promise.resolve() };
+  const now = Date.now();
+  if (last && last.key === key && now - last.t < FRESH) return last;
+  const id = newId(), me = { key, id, t: now, ready: null, made: null, all: null, done: 0, total: 0 };
+  let t = now, bad = false; // file dùng lại hết hạn sớm hơn thì link cũng hết hạn theo
   const jobs = list(id).map((x, i) => {
-    const old = x.key && upped.get(x.key);
+    const had = x.key && upped.get(x.key), old = had && now - had.t < FRESH ? had.p : '';
+    if (old) t = Math.min(t, had.t);
     return { ...x, old: !!old, p: old || `${id}/${x.k === 'one' ? i : x.k[0]}` };
   });
-  const forget = () => { if (last === me) last = null; };
+  me.total = jobs.length;
+  me.done = jobs.filter((j) => j.old).length;
+  const forget = () => { if (last === me) last = null; }, ups = [];
   last = me;
-  const meta = new Blob([JSON.stringify({ t: Date.now(), list: jobs.map(({ k, p }) => ({ k, p })) })], { type: 'application/json' });
+  const meta = new Blob([JSON.stringify({ t, list: jobs.map(({ k, p }) => ({ k, p })) })], { type: 'application/json' });
   me.ready = put(`x/${id}/m`, meta, 1).then(() => id);
   me.ready.catch(forget);
   // Tạo file lần lượt cho nhẹ máy, tải lên song song. Có file trong tay rồi thì khách bấm "Mới" cũng không mất.
@@ -61,12 +67,14 @@ export function publish(key, list) {
     for (const j of jobs) {
       if (j.old) continue;
       try {
-        const blob = await j.blob();
-        put(`x/${j.p}`, blob).then(() => { if (j.key) upped.set(j.key, j.p); }).catch((e) => { console.warn('[share]', e); forget(); });
-      } catch (e) { console.warn('[share]', e); forget(); }
+        const blob = await j.blob(), at = Date.now();
+        ups.push(put(`x/${j.p}`, blob).then(() => { me.done++; if (j.key) upped.set(j.key, { p: j.p, t: at }); }).catch((e) => { console.warn('[share]', e); bad = true; forget(); }));
+      } catch (e) { console.warn('[share]', e); if (j.k !== 'clip') bad = true; forget(); } // clip hỏng thì vẫn chia sẻ được ảnh
     }
   }).catch(() => {});
-  return me.ready;
+  me.all = me.ready.then(() => me.made).then(() => Promise.all(ups)).then(() => { if (bad) throw new Error('share: thiếu file'); });
+  me.all.catch(() => {});
+  return me;
 }
 // Chờ các file của bộ ảnh được tạo xong, trước khi xoá bộ ảnh khỏi bộ nhớ
 export const sharesMade = (ms) => (last ? Promise.race([last.made, sleep(ms)]) : Promise.resolve());
@@ -80,7 +88,7 @@ export async function openShare(id) {
   if (r.status === 403 || r.status === 404) return null;
   if (!r.ok) throw new Error(`share ${r.status}`);
   const m = await r.json();
-  const end = m.t + DAYS * 864e5;
+  const end = m.t + HOURS * 36e5;
   if (!(end > Date.now()) || !Array.isArray(m.list)) return null;
   const ok = /^[A-Z2-7]{16}\/\w{1,2}$/;
   return { end, list: m.list.filter((x) => ok.test(x.p) && ['sheet', 'clip', 'one'].includes(x.k)) };

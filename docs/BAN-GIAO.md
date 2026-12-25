@@ -9,8 +9,8 @@ Cập nhật: 24/12/2026.
 ## 2. Hạ tầng
 
 - **Firebase project:** `coonglab` (gói Spark miễn phí). **Hosting site:** `coonglab` → coonglab.web.app.
-- **Storage** (cần gói Blaze, xem mục 4d): chỉ cho link xem ảnh 3 ngày ở bố cục MacBook. Chưa bật thì app tự ẩn mã QR.
-- Ngoài ra chỉ dùng Hosting + Analytics (`public/js/firebase.js`, tải sau 1,5 giây, lỗi thì bỏ qua). Không có Firestore, ngoài link 3 ngày thì không lưu ảnh lên máy chủ: mọi xử lý ảnh chạy trên máy người dùng.
+- **Storage** (cần gói Blaze, xem mục 4d): chỉ cho link xem ảnh 24 giờ. Chưa bật thì MacBook tự ẩn mã QR, nút chia sẻ báo chưa tạo được link.
+- Ngoài ra chỉ dùng Hosting + Analytics (`public/js/firebase.js`, tải sau 1,5 giây, lỗi thì bỏ qua). Không có Firestore, ngoài link 24 giờ thì không lưu ảnh lên máy chủ: mọi xử lý ảnh chạy trên máy người dùng.
 - Không build. Thư viện ngoài: Google Fonts (Space Grotesk, Patrick Hand, Space Mono, đều có tiếng Việt), Firebase JS SDK 10.12.2 từ gstatic.
 
 ## 3. Deploy
@@ -116,7 +116,7 @@ Quy ước:
 - Điện thoại (rộng ≤ 500): zoom = rộng / 390, cao = màn hình / zoom.
 - MacBook, máy tính dùng chuột (cao > 500, rộng > 1,15 lần cao): lớp `wide` (luôn kèm `land`), kín màn hình, bảng điều khiển 440 bên trái, hình lớn bên phải (từ 25/12/2026, Figma `780:774`, section `779:767`). CSS ở cuối `app.css`. Trang chủ có `.hm-side` thay thanh đáy; màn chụp có khung xem to `.cx-big`, đủ ảnh thì có nút Xuất to `.cx-done`.
 - iPad, cửa sổ hẹp (lớp `dev`): khung 390 × 844 ở giữa, zoom = min(rộng/390, cao/844), bo góc 34. POD chốt không làm bố cục riêng cho iPad (24/12/2026).
-- **Camera ngoài** (24/12/2026, `camera-stream.js`): cắm webcam USB là tự chuyển sang, rút ra thì về camera của máy, nhớ lựa chọn trong `localStorage` (`lab-camera`, `lab-mirror:<tên>`). Chỉ chạy ở bố cục MacBook. Nút đổi camera mở danh sách camera và công tắc Lật gương. Camera ngoài xin hình 2560 × 1440. Phím cách hoặc Enter là chụp.
+- **Camera ngoài** (24/12/2026, `camera-stream.js`): cắm webcam USB là tự chuyển sang, rút ra thì về camera của máy, nhớ lựa chọn trong `localStorage` (`lab-camera`, `lab-mirror:<tên>`). Chỉ chạy ở bố cục MacBook. Nút đổi camera mở danh sách camera và công tắc Lật gương; icon của nút và từng dòng theo loại camera (Figma `780:3404`): `webcam` cho camera của máy, `camExt` (vàng trên nút) cho máy ảnh cắm ngoài. Camera ngoài xin hình 2560 × 1440. Phím cách hoặc Enter là chụp.
 - Thêm so với hai app kia: xoay ngang (cao ≤ 500, lớp `land`) dùng lưới 2 cột; màn lùn (cao dưới 700 sau zoom, lớp `short`) bớt khoảng trống.
 - `env(safe-area-inset-*)` không bị zoom nên luôn chia cho `--z` (biến `--sat`, `--sab`, `--sal`, `--sar`). Canvas dùng `canvasDpr()` để nét theo zoom. Không dùng `vh`/`dvh` trong CSS.
 - Máy tính dùng chuột: kéo hoặc lăn chuột để cuộn các dải ngang.
@@ -156,14 +156,22 @@ Quy ước:
 - Thông số chỉ giữ trong phiên chụp (không lấy lại thông số cũ khi mở camera). Bộ nhận diện khuôn mặt (~13MB) chỉ tải khi dùng Mắt hoặc Son.
 - Icon lấy từ Figma đặt ở `public/img/cam/` (bolt, timer3, timer5, timerOff, camSwitch…). Icon các thẻ bộ lọc vẽ riêng trong `ICONS` của `adjust.js`. Icon hẹn giờ: Figma 730:1921 (24/12/2026).
 
-## 4d. Mã QR và link xem ảnh 3 ngày (24/12/2026)
+## 4d. Mã QR và link xem ảnh 24 giờ (24/12/2026, sửa 25/12/2026)
 
-- Chỉ chạy ở bố cục MacBook (`isWide()`). Mở trang Xuất là bộ ảnh được tải lên ngay, vì mã QR hiện trên ảnh ghép và khách có thể quét từ màn hình. Điện thoại không tải gì lên.
-- `share.js`: tạo ID ngẫu nhiên, tải file `m` trước (lên được thì mới hiện mã), rồi ảnh ghép, clip, ảnh lẻ. Sửa khung, chữ, bộ lọc rồi bấm ✓ thì thành link mới; ảnh lẻ không đổi thì dùng lại file cũ. Không lưu lịch sử link.
+- MacBook (`isWide()`): mở trang Xuất là bộ ảnh được tải lên ngay, vì mã QR hiện trên ảnh ghép và khách có thể quét từ màn hình. 
+- Nút chia sẻ trên đầu trang Xuất (`.xp-share`, POD 25/12/2026, Figma `758:828`): điện thoại chỉ tải lên khi khách bấm nút này, chờ mọi file lên hết (`all` trong `publish`) rồi mới mở bảng chia sẻ của máy, vì khách chuyển sang app khác là iPhone ngừng tải. Trình duyệt đòi chạm lại hoặc không có bảng chia sẻ thì hiện popup Chép link, Gửi link (`sendLink`).
+- `share.js`: tạo ID ngẫu nhiên, tải file `m` trước (lên được thì mới hiện mã), rồi ảnh ghép, clip, ảnh lẻ. Sửa khung, chữ, bộ lọc rồi bấm ✓ thì thành link mới; ảnh lẻ không đổi và mới tải trong 1 giờ thì dùng lại file cũ, hạn của link tính theo file cũ nhất. Không lưu lịch sử link.
 - `qr.js`: tạo mã và bảng `SPOT` ghi chỗ đặt mã trên từng khung, 124 đến 155 px (1 đến 1,3 cm khi in). Thêm khung mới thì thêm một dòng vào `SPOT`; thiếu thì app tự tìm chỗ không chạm ô ảnh. Khung 2, 4, 6 ảnh in xong cắt đôi nên mã luôn nằm trọn ở nửa bên phải; khung `basic-6` không còn chỗ trống nên mã chạm nhẹ góc dưới của ảnh cuối.
-- `shared.js`: trang `/x/{ID}`, chỉ xem, lưu, tạo bộ mới (Figma `758:1213`). Nút chép link nằm ở trang Xuất trên MacBook.
-- `storage.rules`: không liệt kê, không sửa, không xoá; quá 3 ngày thì không đọc được. File thật do quy tắc vòng đời của bucket xoá.
-- Bật lần đầu: nâng gói Blaze → Console → Storage → Get started → `npx firebase-tools deploy --only storage --config firebase.storage.json --project coonglab` → đặt CORS và vòng đời 3 ngày cho bucket (Cloud Shell). `storage.rules` để ở file cấu hình riêng để lệnh deploy Hosting không bị lỗi khi Storage chưa bật.
+- `shared.js`: trang `/x/{ID}`, chỉ xem, lưu, chia sẻ tiếp (Figma `758:1213`); hết hạn thì mời tạo bộ mới. Nút chép link nằm ở trang Xuất trên MacBook.
+- `storage.rules`: không liệt kê, không sửa, không xoá; quá 24 giờ thì không đọc được. File thật do quy tắc vòng đời của bucket xoá (`age: 1`; Google quét không theo giờ cố định, có thể trễ thêm tới khoảng một ngày). Phải tắt soft delete, nếu không Google giữ bản đã xoá thêm 7 ngày. Không dùng Firestore.
+- Bật lần đầu: nâng gói Blaze → Console → Storage → Get started → `npx firebase-tools deploy --only storage --config firebase.storage.json --project coonglab` → đặt CORS, vòng đời và tắt soft delete cho bucket (Cloud Shell, lệnh dưới). `storage.rules` để ở file cấu hình riêng để lệnh deploy Hosting không bị lỗi khi Storage chưa bật.
+
+```
+B=gs://coonglab.firebasestorage.app
+echo '[{"origin":["*"],"method":["GET"],"responseHeader":["Content-Type"],"maxAgeSeconds":3600}]' > cors.json
+echo '{"rule":[{"action":{"type":"Delete"},"condition":{"age":1}}]}' > life.json
+gcloud storage buckets update $B --cors-file=cors.json --lifecycle-file=life.json --clear-soft-delete
+```
 
 ## 4e. Kho ảnh (24/12/2026, Figma `755:1062`, `755:1268`)
 
@@ -215,6 +223,9 @@ Camera chỉ chạy trên https hoặc localhost.
 - Rời app lúc hẹn giờ thì dừng. Vừa đủ ảnh thì bỏ qua các cú bấm chụp liền tay (`DONE_MS`). Khung chưa đủ ảnh thì không xuất được, cả điện thoại và MacBook (POD, 25/12/2026): nút Xuất mờ, bấm vào báo còn mấy ô (`emptyCount` trong `state.js`). Ở trang Xuất đổi sang khung nhiều ô hơn mà thiếu ảnh thì chưa lưu được ảnh ghép: chụp thêm hoặc đổi khung; ảnh lẻ và clip vẫn lưu được. Chữ dài tự xuống dòng (`wrap` trong `words.js`, chữ khách gõ giữ ở `src`).
 - **Tab Tất cả đã bỏ** ở trang chủ và bảng chọn khung; tab đầu là New Year. Khung trắng nằm trong các tab 1, 2, 4, 6 ảnh.
 - **MacBook, bảng bên trái** (POD chốt 25/12/2026): logo cạnh nút quay lại; bộ lọc 6 thẻ một hàng; nút Xuất ảnh luôn ở đáy bảng, mờ tới khi đủ ảnh. Đủ ảnh thì kho hiện sẵn dạng lưới 3 cột; chạm ảnh là mở kho với tấm đó được chọn. Trang Xuất: dải chọn là lưới 3 cột trong bảng, đang sửa chữ hoặc bộ lọc thì chỉ để xem.
-- **Nút Mới ở trang Xuất đã bỏ** (25/12/2026). Chụp bộ mới: quay lại màn chụp, quay lại lần nữa, chọn Rời đi. Lúc rời đi, MacBook chờ tạo xong file cho link QR (`sharesMade`) rồi mới xoá bộ ảnh. Trang quét QR vẫn có nút Mới.
+- **Nút Mới ở trang Xuất đã bỏ** (25/12/2026). Chụp bộ mới: quay lại màn chụp, quay lại lần nữa, chọn Rời đi. Lúc rời đi, MacBook chờ tạo xong file cho link QR (`sharesMade`) rồi mới xoá bộ ảnh. Trang quét QR cũng thay nút Mới bằng nút chia sẻ.
 - **Bảng chọn khung** (25/12/2026): mọi ô ảnh trong thẻ khung màu đen, không lồng ảnh đã chụp (`mini(..., { bare: true })`). Khung nhỏ cạnh nút chụp cao 55, bo 6, bằng chồng ảnh ở bên trái.
-- **MacBook, đổi khung / chữ / bộ lọc ở trang Xuất**: nút Áp dụng ở đáy bảng (`.xp-apply`) thay nút ✓ trên cùng. Điện thoại vẫn dùng nút ✓.
+- **MacBook, đổi khung / chữ / bộ lọc ở trang Xuất**: nút Áp dụng ở đáy bảng (`.xp-apply`) thay nút ✓ trên cùng.
+- **Điện thoại, trang Xuất** (25/12/2026, Figma `796:4893`): vùng dưới cao cố định `--bar` = 200px (màn thấp 184px) lúc xem, đổi khung, thêm chữ, bộ lọc; ảnh ghép 358 × 537 đứng yên ở cả bốn. Nút Áp dụng ở đáy thay nút ✓. Xoay ngang hết chỗ nên vẫn dùng nút ✓.
+- **Tab đang chọn** của bảng khung và trang chủ: nền trắng 20%.
+- **Logo MacBook** cao 40 theo Figma (`.wide .hm-logo`, hình 187 × 33, phần còn lại là khoảng trống trong component).

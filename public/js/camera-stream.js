@@ -123,7 +123,7 @@ export async function cameras() {
 }
 export const currentCamera = () => {
   const tr = videoTrack(), id = tr && tr.getSettings ? tr.getSettings().deviceId : '';
-  return tr ? { id, label: tr.label } : null;
+  return tr ? { id, label: tr.label, ext: !!tr.label && !BUILTIN.test(tr.label) } : null;
 };
 /** Camera nên dùng: cái đã chọn lần trước nếu còn cắm, không thì camera ngoài đầu tiên */
 const best = (list) => (saved && (list.find((c) => c.id === saved.id) || list.find((c) => c.label === saved.label))) || list.find((c) => c.ext) || null;

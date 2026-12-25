@@ -15,7 +15,7 @@ import { saveDraft } from './draft.js';
 import { photoBlob, saveFile } from './save.js';
 import { publish, qrText } from './share.js';
 import { qrMatrix } from './qr.js';
-import { copyLink } from './shared.js';
+import { SHARE_BTN, copyLink, sendLink } from './shared.js';
 import { canvasDpr, isWide } from './fit.js';
 import { lineIn, popIn } from './fx.js';
 import { track } from './firebase.js';
@@ -81,7 +81,7 @@ function render() {
   const thumbOf = (it) => (it.kind === 'sheet' ? sheetMini() : it.kind === 'clip' ? photoThumb(shots[clipSlot].photo) : slotThumb(shots[it.i]));
   app.innerHTML = `
   <div class="screen xp">
-    <div class="xp-top"><button class="cbtn clear" data-a="back" aria-label="Quay lại">${BACK}</button><span class="hm-logo">${LOGO}</span><button class="cbtn y xp-ok" data-a="ok" aria-label="Xong">${mico('check')}</button></div>
+    <div class="xp-top"><button class="cbtn clear" data-a="back" aria-label="Quay lại">${BACK}</button><span class="hm-logo">${LOGO}</span>${SHARE_BTN}<button class="cbtn y xp-ok" data-a="ok" aria-label="Xong">${mico('check')}</button></div>
     <div class="xp-main">
       <div class="xp-view"><canvas></canvas></div>
       ${stripHtml(items, (it) => it.kind === 'one', (it, k) => `<button class="xp-it k-${it.kind}" data-k="${k}" aria-label="${it.label}"><img src="${thumbOf(it)}" alt="">${it.kind === 'clip' ? `<i>${mico('play', 12)}</i>` : ''}</button>`)}
@@ -155,7 +155,7 @@ function render() {
     zoom.reset();
     // xoay ngang: dải chọn nằm dọc bên cạnh hình
     const side = getComputedStyle(main).flexDirection === 'row';
-    const W = main.clientWidth - 32 - (side && !isWide() ? 52 + 16 : 0), H = main.clientHeight - 32 - (side ? 0 : 24 + 52);
+    const W = main.clientWidth - 32 - (side && !isWide() ? 52 + 16 : 0), H = main.clientHeight - (side ? 32 : main.querySelector('.xp-strip').offsetHeight + 16);
     if (!cv || W <= 0 || H <= 0) return;
     const hOf = (it) => Math.min(H, W / ratioOf(it));
     // chiều cao theo thứ cao nhất để dải chọn đứng yên khi đổi. Mở bảng khung / chữ / bộ lọc cũng tính y như vậy để ảnh không đổi cỡ
@@ -268,22 +268,25 @@ function render() {
     if (changed && left) toast(`Còn ${left} ô trống, chạm vào ô để chụp thêm`);
   };
 
-  // ----- link xem ảnh 3 ngày và mã QR trên ảnh ghép (chỉ MacBook) -----
+  // ----- link xem ảnh 24 giờ: MacBook tạo ngay kèm mã QR trên ảnh ghép, điện thoại chờ khách bấm nút chia sẻ -----
   const shareKey = () => JSON.stringify([S.tpl, S.texts, S.slots.map((s) => shots.indexOf(s)), shots.map((s) => [s.photo.id, s.photo.params, s.photo.auto, s.texts])]);
+  const qrOf = (id) => ({ id, m: qrMatrix(qrText(id)) });
+  function upload(key, qr) {
+    // giữ nguyên bộ ảnh lúc này: khách sửa tiếp trong khi file đang được tạo thì link vẫn đúng với mã
+    const twin = (s) => (s ? { ...s, texts: s.texts && copy(s.texts) } : s);
+    const st = { tpl: S.tpl, texts: copy(S.texts), slots: S.slots.map(twin), shots: shots.map(twin) };
+    return publish(key, (id) => items.map((it) => ({
+      k: it.kind,
+      key: it.kind === 'one' ? JSON.stringify([st.shots[it.i].photo.id, st.shots[it.i].photo.params, st.shots[it.i].photo.auto, st.shots[it.i].texts]) : '',
+      blob: async () => (it.kind === 'sheet' ? exportBlob({ ...st, qr: qr ? qrOf(id) : null }) : it.kind === 'one' ? photoBlob(st.shots[it.i]) : (await clipFor(clips).promise).blob),
+    })));
+  }
   let sharing = Promise.resolve();
   function share() {
     if (!isWide() || emptyCount()) { S.qr = null; q('link').hidden = true; return; } // khung còn ô trống thì chưa có gì để chia sẻ
     const key = shareKey();
-    // giữ nguyên bộ ảnh lúc này: khách sửa tiếp trong khi file đang được tạo thì link vẫn đúng với mã
-    const twin = (s) => (s ? { ...s, texts: s.texts && copy(s.texts) } : s);
-    const st = { tpl: S.tpl, texts: copy(S.texts), slots: S.slots.map(twin), shots: shots.map(twin) };
     S.qr = null;
-    const qrOf = (id) => ({ id, m: qrMatrix(qrText(id)) });
-    sharing = publish(key, (id) => items.map((it) => ({
-      k: it.kind,
-      key: it.kind === 'one' ? JSON.stringify([st.shots[it.i].photo.id, st.shots[it.i].photo.params, st.shots[it.i].photo.auto, st.shots[it.i].texts]) : '',
-      blob: async () => (it.kind === 'sheet' ? exportBlob({ ...st, qr: qrOf(id) }) : it.kind === 'one' ? photoBlob(st.shots[it.i]) : (await clipFor(clips).promise).blob),
-    }))).then((id) => {
+    sharing = upload(key, true).ready.then((id) => {
       if (!view.isConnected || key !== shareKey()) return;
       S.qr = qrOf(id);
       q('link').hidden = false;
@@ -291,6 +294,28 @@ function render() {
     }).catch(() => { if (view.isConnected) q('link').hidden = true; });
   }
   q('link').onclick = () => { if (S.qr) copyLink(S.qr.id); };
+  // Chờ mọi file lên hết rồi mới đưa link: khách chuyển sang Zalo là iPhone ngừng tải
+  q('share').onclick = async () => {
+    if (mode) await closeMode(true); // MacBook: đang sửa thì áp dụng luôn, chia sẻ đúng hình đang thấy
+    if (await askEmpty('chia sẻ')) return;
+    let timer = 0;
+    try {
+      const up = upload(shareKey(), isWide());
+      if (up.done < up.total) {
+        showBusy('Đang tạo link…');
+        timer = setInterval(() => sayBusy(`Đang tạo link… ${up.done}/${up.total}`), 200);
+      }
+      await up.all;
+      clearInterval(timer); hideBusy();
+      if (!view.isConnected) return;
+      track('export_share');
+      await sendLink(up.id);
+    } catch (e) {
+      clearInterval(timer); hideBusy();
+      console.warn('[chia sẻ]', e);
+      toast('Chưa tạo được link, thử lại nhé');
+    }
+  };
 
   // ----- khung: mọi khung. Ít ô hơn thì ảnh dư vẫn còn ở dải chọn, nhiều ô hơn thì ô thiếu để trống -----
   // khung có hình: tải bản đủ cỡ rồi vẽ lại cho nét
@@ -361,7 +386,7 @@ function render() {
 
   // ----- nút trên và dải chọn -----
   q('frame').onclick = () => setMode('frame');
-  q('ok').onclick = q('apply').onclick = () => closeMode(true); // điện thoại: nút ✓ ở trên; màn lớn: nút Áp dụng ở đáy bảng
+  q('ok').onclick = q('apply').onclick = () => closeMode(true); // Áp dụng ở đáy bảng; điện thoại xoay ngang hết chỗ nên dùng nút ✓ ở trên
   thumbs.forEach((b, k) => { b.onclick = () => select(items[k]); });
   // quay lại màn chụp để chụp lại (đang mở bảng thì bỏ thay đổi, đóng bảng)
   q('back').onclick = () => {
@@ -389,14 +414,18 @@ function render() {
       return new File([blob], `CoongLab-${name}-${stamp()}.jpg`, { type: 'image/jpeg' });
     } finally { hideBusy(); }
   };
+  // khung còn ô trống thì hỏi chụp thêm hay đổi khung; true: chưa làm tiếp được
+  async function askEmpty(act) {
+    const left = emptyCount();
+    if (!left) return false;
+    const v = await sheet(`<div class="fr-ask"><b>Còn ${left} ô trống</b><p>Chụp thêm cho đủ, hoặc đổi sang khung ít ô hơn thì mới ${act} được.</p><div class="fr-n"><button class="btn" data-v="frame">Đổi khung</button><button class="btn y" data-v="shoot">Chụp thêm</button></div></div>`, true);
+    if (v === 'shoot') { camTarget(firstEmpty()); go('camera'); }
+    if (v === 'frame') setMode('frame');
+    return true;
+  }
   q('save').onclick = async () => {
-    const it = cur, clip = it.kind === 'clip', left = it.kind === 'sheet' ? emptyCount() : 0;
-    if (left) {
-      const v = await sheet(`<div class="fr-ask"><b>Còn ${left} ô trống</b><p>Chụp thêm cho đủ, hoặc đổi sang khung ít ô hơn thì mới lưu được.</p><div class="fr-n"><button class="btn" data-v="frame">Đổi khung</button><button class="btn y" data-v="shoot">Chụp thêm</button></div></div>`, true);
-      if (v === 'shoot') { camTarget(firstEmpty()); go('camera'); }
-      if (v === 'frame') setMode('frame');
-      return;
-    }
+    const it = cur, clip = it.kind === 'clip';
+    if (it.kind === 'sheet' && await askEmpty('lưu')) return;
     try {
       if (!await saveFile(await (clip ? clipFile() : photoFile(it)))) return;
       donePop(clip ? 'Đã lưu clip' : 'Đã lưu ảnh');
