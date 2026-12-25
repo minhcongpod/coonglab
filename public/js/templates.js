@@ -61,7 +61,7 @@ export const TEMPLATES = [1, '1n', 2, 4, 6, '6n'].map((n) => {
 // Thêm bộ mới: thêm vào ART, CATEGORIES, THEMES ở trên và chỗ đặt mã QR (SPOT trong qr.js).
 const ART = {
   // New Year 2027, Figma section 747:632 (số thiếu là kiểu đã bỏ). Hết mùa thì xoá.
-  newyear: { pre: 'ny', kinds: [[1, 'Pháo hoa nửa đêm', '#0d1238'], [8, 'Bill cuối năm', '#ff5630'], [2, 'Vang và champagne', '#f8efdf'], [11, 'Tranh cắt giấy', '#fff3de']] },
+  newyear: { pre: 'ny', kinds: [[1, 'Pháo hoa nửa đêm', '#0d1238'], [8, 'Bill cuối năm', '#ff5630'], [2, 'Vang và champagne', '#f8efdf'], [11, 'Tranh cắt giấy', '#fff3de']], off: ['1-6', '2-1', '8-1'] }, // off: bản đã bỏ (kiểu-số ảnh)
 };
 // ===== Khung một kiểu: mỗi ý tưởng chỉ có một bố cục riêng (POD chọn, 25/12/2026) =====
 // [mã, tab, tên, màu nền, ô ảnh [x, y, rộng, cao], giấy ngang]. Ô có thể tròn, vòm, nghiêng: hình khung che phần thừa quanh ô.
@@ -72,8 +72,6 @@ const ONES = [
   ['fr-09', 'retro', 'Băng cát-xét tặng bạn', '#f1deb6', [[80, 80, 1040, 860]]],
   ['fr-21', 'retro', 'Cháy sáng', '#f8f6f0', [[66, 66, 768, 930], [966, 66, 768, 930]], 1],
   ['pc-15', 'retro', 'Tấm sticker bóc dán', '#f3f6ff', [[80, 90, 500, 500], [640, 100, 480, 500], [80, 720, 480, 600], [640, 730, 480, 580]]],
-  ['bt-01', 'postcard', 'Thư máy bay', '#f5efe2', [[96, 96, 860, 860]], 1],
-  ['bt-05', 'postcard', 'Thẻ lên máy bay', '#0d2b45', [[74, 236, 452, 312], [74, 572, 452, 312], [74, 908, 452, 312], [674, 236, 452, 312], [674, 572, 452, 312], [674, 908, 452, 312]]],
   ['bt-11', 'postcard', 'Hộ chiếu dấu vui', '#e2dfd3', [[110, 1010, 470, 600]]],
   ['bt-13', 'postcard', 'Cảm ơn bạn', '#f6f2e9', [[250, 200, 700, 960]]],
   ['bt-20', 'postcard', 'Giấy tập dán băng keo', '#dae7f2', [[113, 188, 674, 544], [417, 843, 666, 534]]],
@@ -103,7 +101,7 @@ const artTemplate = (cat, [no, name, color], n) => {
 };
 const oneTemplate = ([id, cat, name, color, slots, side]) => artFrame({ id, name, cat, color, w: side ? 1800 : 1200, h: side ? 1200 : 1800, slots: slots.map(([x, y, w, h]) => ({ x, y, w, h })) });
 // khung 4 ảnh đứng đầu vì là khung chọn sẵn khi mở app (DEFAULT_TPL)
-TEMPLATES.unshift(...Object.keys(ART).flatMap((cat) => [4, 1, 2, 6].flatMap((n) => ART[cat].kinds.map((k) => artTemplate(cat, k, n)))), ...ONES.map(oneTemplate)); // khung mới lên trước, khung cơ bản xuống cuối
+TEMPLATES.unshift(...Object.keys(ART).flatMap((cat) => [4, 1, 2, 6].flatMap((n) => ART[cat].kinds.filter(([no]) => !(ART[cat].off || []).includes(`${no}-${n}`)).map((k) => artTemplate(cat, k, n)))), ...ONES.map(oneTemplate)); // khung mới lên trước, khung cơ bản xuống cuối
 export const DEFAULT_TPL = TEMPLATES[0].id;
 // ảnh nhỏ của mọi khung có hình, cho danh sách khung
 export const loadArt = () => Promise.allSettled(TEMPLATES.filter((t) => t.loadSmall).map((t) => t.loadSmall()));

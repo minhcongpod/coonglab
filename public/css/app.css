@@ -56,7 +56,7 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 .cx-top{display:flex;align-items:center;justify-content:space-between;padding:32px 16px 16px;flex:none}
 .mico{display:block;background:currentColor;-webkit-mask-size:contain;mask-size:contain;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-position:center;mask-position:center}
 .cx-top .hm-logo{display:none} /* chỉ màn lớn có logo */
-.cx-export.mo,.cx-done.mo{opacity:.2}
+.cx-export.mo{opacity:.2}
 .cx-export{height:40px;padding:0 24px;border-radius:100px;background:var(--yellow);color:#000;font:700 16px/20px var(--font)}
 .cx-vf{position:relative;flex:1;min-height:0;overflow:hidden;background:rgba(255,255,255,.1)}
 .cx-vf video,.cx-vf canvas.beauty{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
@@ -120,7 +120,8 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 .hm-bar b{font:700 14px/18px var(--font)}
 .hm-bar small{font:500 12px/16px var(--font);color:rgba(255,255,255,.5)}
 .hm-bar .btn.lg{width:128px;gap:6px}
-.btn .mico{flex:none}
+.btn .mico{flex:none;translate:0 -1px} /* chữ Space Grotesk nằm cao hơn tâm dòng 1px */
+.btn[data-act=use] .mico{translate:0 -1.5px} /* thân máy ảnh nặng về phía dưới */
 .wide .btn.lg[data-act=use]{gap:8px}
 .hm-logo{display:flex;height:25px;transform:translateY(4px)} /* canh theo thân chữ, không tính đuôi chữ g */
 .hm-logo svg{display:block;flex:none}
@@ -217,7 +218,7 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 .cx-frm{width:60px;height:60px;padding:0;display:grid;place-items:center;flex:none} /* khung đang dùng, chạm để đổi */
 .cx-frm img{display:block;border-radius:6px;box-shadow:0 0 0 1px rgba(255,255,255,.1)}
 .cx-frm img:not([src]){visibility:hidden}
-.cx-big,.cx-done,.cx-frm u,.hm-side{display:none} /* chỉ có trên màn lớn, xem cuối file */
+.cx-big,.cx-done,.cx-keep,.cx-frm u,.hm-side{display:none} /* chỉ có trên màn lớn, xem cuối file */
 /* bảng chọn camera */
 .cx-cams{display:flex;flex-direction:column;gap:8px;text-align:left}
 .cx-cams>b{font:700 18px/24px var(--font);text-align:center;margin-bottom:8px}
@@ -448,10 +449,10 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 .wide .hm-name b{font:700 20px/26px var(--font)}
 .wide .hm-name small{font:500 14px/18px var(--font);color:rgba(255,255,255,.5);margin-top:4px}
 /* chụp */
-.wide .camx{grid-template-rows:auto minmax(0,1fr) auto auto auto;background:var(--panel)}
+.wide .camx{grid-template-rows:auto minmax(0,1fr) auto auto;background:var(--panel)}
 .wide .cx-main{background:#000;overflow:hidden}
 .wide .cx-shade{display:none}
-.wide .cx-main{grid-row:1/6}
+.wide .cx-main{grid-row:1/5}
 .wide .cx-top{padding:32px 16px 16px;gap:0}
 .wide .hm-logo{height:30px;transform:translateY(5px)} /* cao 36 trong Figma, tính cả đuôi chữ */
 .wide .hm-logo svg{width:168px;height:30px}
@@ -459,18 +460,24 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 .wide .cx-acts{margin-right:0}
 .wide .cx-export{display:none} /* nút Xuất ảnh nằm ở đáy bảng */
 .wide .cx-big{position:relative;display:flex;grid-row:2;min-height:0;padding:8px 24px 24px;align-items:center;justify-content:center}
-.wide .cx-big img{max-width:100%;max-height:min(100%,372px);border-radius:8px;box-shadow:0 0 0 1px rgba(255,255,255,.1)}
+.wide .cx-big img{max-width:100%;max-height:min(100%,440px);border-radius:8px;box-shadow:0 0 0 1px rgba(255,255,255,.1)}
 .wide .cx-big img:not([src]){visibility:hidden}
 .wide .cx-big div{position:absolute}
 .wide .cx-big div button{position:absolute}
 @media (hover:hover){.wide .cx-big div button:hover{background:rgba(255,255,255,.16);box-shadow:inset 0 0 0 2px var(--yellow)}}
 .wide .whole .cx-big,.wide .pickf .cx-big{display:none}
-.wide .cx-done{display:flex;grid-row:5;margin:0 24px var(--pb);transition:opacity .28s} /* luôn ở đáy, mờ tới khi đủ ảnh */
+/* đủ ảnh: nút Xuất ảnh thay chỗ nút chụp */
+.wide .cx-done{grid-row:4;margin:24px 24px var(--pb)}
+.wide .camx.du .cx-done{display:flex}
+.wide .camx.du .cx-row2{display:none}
+/* đang chụp lại một ô: nút Huỷ thay chỗ kho ảnh */
+.wide .lai .cx-left{display:none}
+.wide .lai .cx-keep{display:block;height:44px;padding:0 20px;border-radius:100px;background:#272727;font:700 16px/20px var(--font)}
 .wide .cx-tools{grid-row:3;gap:20px}
 .wide .cx-tools .cx-slider{padding:0 36px}
 .wide .cx-tools .cx-adjrow{display:grid;grid-template-columns:repeat(6,1fr);padding:0 24px;margin:0;overflow:visible}
 .wide .cx-adjrow .cx-adj{width:auto;height:70px}
-.wide .camx .cx-row2{grid-column:1;grid-row:4;padding:24px}
+.wide .camx .cx-row2{grid-column:1;grid-row:4;padding:24px 24px var(--pb)}
 .wide .cx-shutter{width:80px;height:80px}
 .wide .cx-shutter i{width:68px;height:68px}
 .wide .cx-count{font-size:160px;line-height:200px}

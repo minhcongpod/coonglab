@@ -82,7 +82,7 @@ const page = () => `
     <div class="cx-pickf"></div>
     <div class="cx-kho"></div>
     <div class="cx-row2">
-      <div class="cx-side"><button class="cx-left none" data-a="kho" aria-label="Kho ảnh"><span></span><b>${mico('check')}</b></button></div>
+      <div class="cx-side"><button class="cx-left none" data-a="kho" aria-label="Kho ảnh"><span></span><b>${mico('check')}</b></button><button class="cx-keep" data-a="keep" aria-label="Huỷ chụp lại, giữ ảnh cũ">Huỷ</button></div>
       <button class="cx-shutter" data-a="shoot" aria-label="Chụp"><svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="38" pathLength="1"/></svg><i></i></button>
       <div class="cx-side end"><button class="cx-frm" data-a="frame" aria-label="Đổi khung"><img alt=""><u>${mico('khung', 32)}</u><b>${mico('check')}</b></button><button class="cx-del" data-a="del" aria-label="Xoá ảnh đang chọn">${mico('xoa')}</button></div>
     </div>
@@ -157,8 +157,16 @@ function render() {
     saveDraft();
   });
   const drawKho = () => { tray.draw(sel); q('del').disabled = !sel; drawBoard(); };
-  // chưa đủ ảnh: nút Xuất (điện thoại) và Xuất ảnh (màn lớn) mờ, bấm vào thì nói còn thiếu mấy ô
-  const drawExport = () => ['export', 'done'].forEach((k) => { const n = emptyCount() > 0; q(k).classList.toggle('mo', n); q(k).setAttribute('aria-disabled', n); });
+  // Điện thoại: nút Xuất mờ tới khi đủ ảnh, bấm vào thì nói còn thiếu mấy ô.
+  // Màn lớn: đủ ảnh thì nút Xuất ảnh thay chỗ nút chụp (.du); chọn một ô để chụp lại thì nút chụp quay lại, kèm nút Huỷ (.lai)
+  const drawExport = () => {
+    const n = emptyCount() > 0, still = !n && !inKho() && !picking(), was = camx.classList.contains('du');
+    q('export').classList.toggle('mo', n);
+    q('export').setAttribute('aria-disabled', n);
+    camx.classList.toggle('du', still && whole);
+    camx.classList.toggle('lai', still && !whole);
+    if (isWide() && !was && still && whole) popIn([q('done')], 0);
+  };
   const drawFull = () => { drawExport(); shutter.classList.toggle('full', shotsFull()); shutter.setAttribute('aria-label', shotsFull() ? 'Kho đã đủ ảnh, mở kho để xoá bớt' : 'Chụp'); };
   function openKho() {
     if (running || shooting || inKho() || !S.shots.length) return;
@@ -281,10 +289,13 @@ function render() {
     frames.follow(); drawBoard();
     if (hasPhotos()) saveDraft();
   }
-  q('done').onclick = () => q('export').click();
+  // vừa chụp xong tấm cuối mà bấm liền tay: nút này hiện đúng chỗ nút chụp nên bỏ qua cú bấm đó
+  q('done').onclick = () => { if (performance.now() - doneAt >= DONE_MS) q('export').click(); };
+  q('keep').onclick = () => { if (shooting) return; stopRun(); whole = true; camTarget(-1); drawBoard(); };
   q('frame').onclick = () => {
     camx.classList.toggle('pickf');
     q('frame').setAttribute('aria-label', picking() ? 'Xong' : 'Đổi khung');
+    drawExport();
     if (picking()) frames.open(); else drawAdjust();
     board.refit(); // bảng đã đủ chiều cao mới tính lại chỗ cho khung
     if (picking()) { popIn(panel.querySelectorAll('.cx-ftabs'), 0); lineIn(panel.querySelectorAll('.xp-fr'), 'x', 0); } else { popIn(tools.querySelectorAll('.cx-slider'), 0); lineIn(tools.querySelectorAll('.cx-adj'), 'x', 0); }

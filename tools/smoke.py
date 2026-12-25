@@ -67,7 +67,7 @@ async def shoot_by_hand(g):
 async def flow_camera(b):  # chụp tự động, chụp lại, chữ, bộ lọc, lưu, bộ mới
     c, g = await page(b)
     check('tải khung lên đang cất đi', await g.locator('[data-act=frames], [data-up], [data-cat=mine]').count() == 0)
-    for tab, n in (('retro', 7), ('postcard', 6), ('dog', 3)):
+    for tab, n in (('newyear', 13), ('retro', 7), ('postcard', 4), ('dog', 3)):
         await g.click(f'[data-cat={tab}]'); await g.wait_for_timeout(300); check(f'tab {tab}: {n} khung', await g.locator('.hm-it').count() == n)
     await g.click('[data-cat=newyear]')
     await g.click('[data-tpl=ny-1-4]'); await g.click('[data-act=use]:visible'); await g.wait_for_timeout(1800)
@@ -181,8 +181,13 @@ async def flow_edge(b):  # từ chối quyền, dừng hẹn giờ, máy không 
         await g.click('[data-act=use]:visible'); await g.wait_for_timeout(1500); await shoot_by_hand(g); await g.click('[data-a=shoot]'); await g.wait_for_timeout(900)
         nut = '[data-a=done]:visible' if w > 1000 else '[data-a=export]:visible'
         await g.evaluate("document.querySelector('[data-a=export]').click()"); await g.wait_for_timeout(300)
-        check(f'màn hình {w} × {h}: thiếu ảnh thì chưa xuất được, có nhắc', (await g.evaluate(STATE))['view'] == 'camera' and 'mo' in await g.get_attribute(nut, 'class') and 'Còn 3 ô' in await g.inner_text('#toast'))
+        check(f'màn hình {w} × {h}: thiếu ảnh thì chưa xuất được, có nhắc', (await g.evaluate(STATE))['view'] == 'camera' and (await g.locator('.cx-done').is_hidden() and await g.locator('.cx-shutter').is_visible() if w > 1000 else 'mo' in await g.get_attribute(nut, 'class')) and 'Còn 3 ô' in await g.inner_text('#toast'))
         for _ in range(3): await g.click('[data-a=shoot]'); await g.wait_for_timeout(1700)
+        if w > 1000:
+            await g.wait_for_timeout(900); hien = "['.cx-done', '.cx-shutter', '.cx-keep'].map((k) => document.querySelector(k).offsetWidth > 0)"
+            check('MacBook đủ ảnh: Xuất ảnh thay chỗ nút chụp', await g.evaluate(hien) == [True, False, False], await g.evaluate(hien))
+            await g.click('[data-slot="1"]'); await g.wait_for_timeout(900); check('MacBook chụp lại: nút chụp quay lại, có Huỷ', await g.evaluate(hien) == [False, True, True], await g.evaluate(hien))
+            await g.click('[data-a=keep]'); await g.wait_for_timeout(900); check('MacBook bấm Huỷ: về lại đủ ảnh', await g.evaluate(hien) == [True, False, False] and (await g.evaluate(STATE))['anh'] == 4)
         await g.click(nut); await g.wait_for_timeout(600)
         if w > 1000:
             await g.click('.xp-act [data-a=frame]'); await g.click('.p-frame [data-id=ny-8-4]')
