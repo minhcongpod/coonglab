@@ -68,6 +68,9 @@ async def flow_camera(b):  # chụp tự động, chụp lại, chữ, bộ lọ
     c, g = await page(b)
     check('tải khung lên đang cất đi', await g.locator('[data-act=frames], [data-up], [data-cat=mine]').count() == 0)
     await g.click('[data-cat=couple]'); check('tab Couple: 2 kiểu × 1, 2, 4, 6 ảnh', await g.locator('.hm-it[data-tpl^=cp-]').count() == 8 == await g.locator('.hm-it').count()); await g.click('[data-cat=newyear]')
+    for tab, n in (('retro', 8), ('idol', 5), ('postcard', 7), ('magazine', 5)):
+        await g.click(f'[data-cat={tab}]'); await g.wait_for_timeout(300); check(f'tab {tab}: {n} khung', await g.locator('.hm-it').count() == n)
+    await g.click('[data-cat=newyear]')
     await g.click('[data-tpl=ny-1-4]'); await g.click('[data-act=use]:visible'); await g.wait_for_timeout(1800)
     await g.click('[data-a=shoot]'); await until(g, 4); s = await g.evaluate(STATE)
     check('hẹn giờ: tự chụp đủ 4 ô, có clip', s['anh'] == 4 and s['clip'] == 4, s)
