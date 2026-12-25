@@ -7,7 +7,8 @@ import { freePhoto } from './photo.js';
  * Một tấm ảnh. raw, params, auto chỉ có ở ảnh chụp đã làm đẹp, để trang Xuất chỉnh lại từ ảnh gốc.
  * @typedef {Object} Photo
  * @property {number} id
- * @property {HTMLCanvasElement} full     bản đủ nét để in
+ * @property {number} w, h                cỡ bản đủ nét
+ * @property {Object} hd                  bản đủ nét để in, mở bằng withFull (photo.js)
  * @property {HTMLCanvasElement} preview  cạnh dài 1400, để xem
  * @property {HTMLCanvasElement} thumb    cạnh dài 200, cho các dải ảnh
  * @property {Promise<Blob>} [raw]        JPEG gốc của camera, chưa lọc
@@ -43,7 +44,7 @@ export const MAX_SHOTS = 10;
 export const S = {
   view: 'home',
   tpl: DEFAULT_TPL,
-  tplCat: 'all', // tab đang chọn ở trang chủ
+  tplCat: '', // tab đang chọn ở trang chủ
   shots: [], // kho ảnh: mọi ảnh đã chụp theo thứ tự chụp, tối đa MAX_SHOTS
   slots: [], // ô của khung: trỏ tới một ảnh trong kho, hoặc ô trống. Một ảnh dùng được ở nhiều ô
   texts: [], // chữ trên ảnh ghép; chữ riêng của một ảnh nằm trong slot.texts

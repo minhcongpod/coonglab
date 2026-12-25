@@ -29,7 +29,7 @@ function tplLabel(t) {
 function render() {
   trimWall();
   const cats = CATEGORIES.filter((c) => c.id !== 'mine' || myFrames().length);
-  if (!cats.some((c) => c.id === S.tplCat)) S.tplCat = 'all';
+  if (!cats.some((c) => c.id === S.tplCat)) S.tplCat = cats[0].id;
   const list = wallOrder(TEMPLATES.filter((t) => inCategory(t, S.tplCat)));
   // tường ảnh: khung sau luôn xếp vào cột đang ngắn nhất
   const cols = Array.from({ length: wallCols() }, () => ({ h: 0, l: [] }));

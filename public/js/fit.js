@@ -8,6 +8,8 @@ const FW = 390, FH = 844;
 let Z = 1;
 export const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 export const STANDALONE = !!navigator.standalone || matchMedia('(display-mode: standalone)').matches; // mở từ màn hình chính
+// đang mở trong Zalo, Facebook, Instagram...: trình duyệt của các app này thường không tải được file
+export const INAPP = !STANDALONE && /Zalo|FBAN|FBAV|FB_IAB|Instagram|Messenger|Line\/|TikTok|musical_ly|BytedanceWebview|MicroMessenger|; wv\)/i.test(navigator.userAgent);
 const COARSE = matchMedia('(pointer:coarse)').matches;
 
 function fit() {

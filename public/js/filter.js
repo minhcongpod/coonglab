@@ -1,8 +1,8 @@
 // Bộ lọc ở trang Xuất (Figma 682:1359): chỉnh lại ảnh đã chụp từ ảnh gốc, cùng bộ thông số với màn chụp.
-import { makePhoto, openRaw, scaleTo, freePhoto } from './photo.js';
+import { makePhoto, openRaw, packed, scaleTo, freePhoto } from './photo.js';
 import { AUTO, loadBeautyLib } from './live.js';
 import { SLIDER, bindSlider, cardRow } from './adjust.js';
-import { freeCanvas, newCanvas, onFrame, sleep, toBlob } from './util.js';
+import { freeCanvas, newCanvas, onFrame, sleep } from './util.js';
 
 const FACE = ['lipstick', 'eye']; // bộ lọc cần biết vị trí khuôn mặt
 let still = null; // một bộ vẽ WebGL dùng chung cho mọi ảnh
@@ -27,7 +27,7 @@ function draw(cv, v, faces, out) {
 // Ảnh gốc thu nhỏ và khuôn mặt đã tìm: nhớ theo ảnh gốc, mở lại bộ lọc không phải giải nén lại từ đầu
 const known = new WeakMap(); // photo.raw -> { side, small, faces }
 async function source(p, side) {
-  if (!p.raw) return { small: scaleTo(p.full, side), faces: p.faces || null }; // ảnh chọn từ máy
+  if (!p.raw) return { small: scaleTo(p.preview, side), faces: p.faces || null }; // ảnh chọn từ máy
   let k = known.get(p.raw);
   if (!k || k.side !== side) {
     const full = await openRaw(await p.raw);
@@ -86,11 +86,10 @@ export async function filterSession(slots, side, onDraw) {
       close();
       for (const it of list) {
         if (!it.dirty) continue;
-        const p = it.old, raw = p.raw || toBlob(p.full); // ảnh chọn từ máy: giữ bản chưa lọc để còn chỉnh lại
-        const full = p.raw ? await openRaw(await raw) : p.full;
+        const p = it.old, raw = p.raw || packed(p); // ảnh chọn từ máy: giữ bản chưa lọc để còn chỉnh lại
+        const full = await openRaw(await raw);
         const done = Object.assign(makePhoto(draw(full, it.v, it.src.faces, newCanvas(0, 0))), { raw, params: it.v, auto: it.auto, faces: it.src.faces });
-        await raw;
-        if (full !== p.full) freeCanvas(full);
+        freeCanvas(full);
         it.s.photo = it.old = done; // ảnh sau có lỗi thì cancel() vẫn giữ ảnh này
         freePhoto(p);
       }

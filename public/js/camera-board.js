@@ -114,7 +114,7 @@ export function cameraBoard(main, { pick, toggle }) {
   }
   function show(c, side) {
     freeCanvas(c.cv);
-    c.cv = scaleTo(side > CELL ? c.photo.full : c.photo.preview, side);
+    c.cv = scaleTo((side > CELL && c.photo.hd.cv) || c.photo.preview, side);
     c.el.replaceChildren(c.cv);
   }
   // viền nút chụp đầy dần: khung 4 ảnh thì mỗi ảnh đi 1/4 vòng (Figma 682:5954)

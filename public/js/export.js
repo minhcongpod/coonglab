@@ -3,14 +3,15 @@
 import { S, camTarget, dropSet, fillFrame, firstEmpty, hasPhotos, tplNow } from './state.js';
 import { definePage, go } from './nav.js';
 import { allTexts, drawText, ensureFonts, exportBlob, renderComposite } from './render.js';
-import { askText, boxOf, place, shrink, wordLayer } from './words.js';
+import { askText, boxOf, place, wordLayer, wrap } from './words.js';
 import { TEXT_PANEL, textPanel } from './export-text.js';
 import { filterPanel, filterSession } from './filter.js';
 import { framePicker } from './frame-row.js';
-import { photoThumb } from './photo.js';
+import { photoThumb, withFull } from './photo.js';
 import { sheetCanvas, sheetMini } from './previews.js';
 import { canEncode, collectClips, playPreview } from './clip.js';
 import { clipFor, clipStale, dropClip } from './clip-job.js';
+import { dropDraft, saveDraft } from './draft.js';
 import { photoBlob, saveFile } from './save.js';
 import { publish, qrText, sharesMade } from './share.js';
 import { qrMatrix } from './qr.js';
@@ -101,14 +102,13 @@ function render() {
   // khung chứa chữ: khung ghép, hoặc chính ảnh lẻ
   const area = () => {
     if (cur.kind !== 'one') return t;
-    const { width: w, height: h } = shots[cur.i].photo.full;
+    const { w, h } = shots[cur.i].photo;
     return { w, h, photo: true, slots: [{ x: 0, y: 0, w, h }] };
   };
   const ratioOf = (it) => {
     if (it.kind === 'sheet') return t.w / t.h;
     if (it.kind === 'clip') return clipRatio;
-    const f = shots[it.i].photo.full;
-    return f.width / f.height;
+    return shots[it.i].photo.w / shots[it.i].photo.h;
   };
   const base = document.createElement('canvas'); // hình chưa có chữ, để kéo chữ cho mượt
   const paint = () => {
@@ -124,7 +124,7 @@ function render() {
     const cv = view.firstElementChild, ctx = base.getContext('2d');
     if (base.width !== cv.width || base.height !== cv.height) { base.width = cv.width; base.height = cv.height; } // cùng cỡ thì khỏi cấp lại bộ nhớ
     if (cur.kind === 'sheet') renderComposite(ctx, { ...S, texts: [] }, { scale: cv.width / t.w, quality });
-    else { ctx.imageSmoothingQuality = 'high'; ctx.drawImage(shots[cur.i].photo[quality], 0, 0, base.width, base.height); }
+    else { ctx.imageSmoothingQuality = 'high'; const p = shots[cur.i].photo; ctx.drawImage((quality === 'full' && p.hd.cv) || p.preview, 0, 0, base.width, base.height); }
     paint();
   };
   let words = null; // lớp chạm của chữ
@@ -139,8 +139,12 @@ function render() {
       if (mode || cur.kind === 'clip' || k === 1) return;
       const w = Math.round(Math.min(cv.offsetWidth * canvasDpr() * k, a.w, SHARP * Math.min(1, a.w / a.h)));
       if (w <= cv.width * 1.1) return;
-      cv.width = w; cv.height = Math.round(w * a.h / a.w);
-      drawBase('full');
+      const of = cur;
+      withFull((of.kind === 'one' ? [shots[of.i]] : used()).map((s) => s.photo), () => {
+        if (!cv.isConnected || cur !== of || mode) return; // khách đã xem thứ khác
+        cv.width = w; cv.height = Math.round(w * a.h / a.w);
+        drawBase('full');
+      }).catch(() => {});
     },
   });
   let fitted = ''; // cỡ chỗ xem của lần đo gần nhất
@@ -244,6 +248,7 @@ function render() {
       if (!view.isConnected) return;
     }
     if (keep) {
+      saveDraft();
       if (changed) { const c = collectClips(used()); if (c.length) clips = c; } // khung mới có thêm ảnh từ kho
       clipStale();
       if (hasClip) setTimeout(() => { if (view.isConnected && !mode) clipFor(clips); }, 300);
@@ -314,13 +319,12 @@ function render() {
     words.draw(); paint(); drawWordPanel();
   }
   async function editText(i) {
-    const x = texts()[i], v = await askText(app, x, mico('check'));
+    const x = texts()[i], v = await askText(app, { ...x, text: x.src || x.text }, mico('check'));
     if (!view.isConnected) return;
     if (!v) { removeText(i); return; }
-    x.text = v;
+    x.text = x.src = v;
     await ensureFonts([x]);
-    if (!x.moved) place(x, area(), i);
-    shrink(x, area());
+    if (!x.moved) place(x, area(), i); else wrap(x, area());
     words.draw(); paint(); drawWordPanel();
   }
   q('text').onclick = async () => {
@@ -329,7 +333,7 @@ function render() {
     const v = await askText(app, x, mico('check')); // gọi trước mọi việc khác để bật được bàn phím
     if (!v || !view.isConnected) return;
     const before = snapshot(), a = area(), k = base.width / a.w;
-    x.text = v;
+    x.text = x.src = v;
     await ensureFonts([x]);
     place(x, a, texts().length);
     const b = boxOf(x, a);
@@ -372,7 +376,7 @@ function render() {
     showBusy('Đang hoàn tất link ảnh…');
     await sharesMade(20000); // chưa tạo xong file cho link thì chờ, vì sắp xoá bộ ảnh
     hideBusy();
-    leave(); dropSet(); dropClip(); go('home');
+    leave(); dropSet(); dropClip(); dropDraft(); go('home');
   };
 
   // ----- lưu thứ đang chọn -----
@@ -394,7 +398,12 @@ function render() {
     } finally { hideBusy(); }
   };
   q('save').onclick = async () => {
-    const it = cur, clip = it.kind === 'clip';
+    const it = cur, clip = it.kind === 'clip', left = it.kind === 'sheet' ? t.slots.filter((_, i) => !(S.slots[i] && S.slots[i].photo)).length : 0;
+    if (left) {
+      const v = await sheet(`<div class="fr-ask"><b>Còn ${left} ô trống</b><p>Lưu bây giờ thì các ô đó sẽ màu đen.</p><div class="fr-n"><button class="btn" data-v="save">Vẫn lưu</button><button class="btn y" data-v="shoot">Chụp thêm</button></div></div>`, true);
+      if (v === 'shoot') { camTarget(firstEmpty()); go('camera'); }
+      if (v !== 'save') return;
+    }
     try {
       if (!await saveFile(await (clip ? clipFile() : photoFile(it)))) return;
       donePop(clip ? 'Đã lưu clip' : 'Đã lưu ảnh');
@@ -412,6 +421,7 @@ function render() {
     freeCanvas(base);
   };
   select(cur);
+  saveDraft();
   sharpen();
   share();
   const all = allTexts({ texts: S.texts, slots: shots });

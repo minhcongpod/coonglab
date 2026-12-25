@@ -1,5 +1,6 @@
 // Vẽ thành phẩm (khung + ảnh + chữ) lên canvas. Dùng chung cho xem trước và xuất file.
 import { drawQr, qrSpot } from './qr.js';
+import { withFull } from './photo.js';
 import { resolveTemplate } from './templates.js';
 import { freeCanvas, newCanvas, toBlob } from './util.js';
 
@@ -95,7 +96,7 @@ const box = (ctx, r, color) => { ctx.fillStyle = color; ctx.fillRect(r.x, r.y, r
  * @param {number} [opt.scale] tỉ lệ so với cỡ in
  * @param {number} [opt.x] góc trái trên của vùng cần vẽ, để chỉ vẽ một phần bản in
  * @param {number} [opt.y]
- * @param {'full'|'preview'|'thumb'} [opt.quality] lấy bản ảnh nào
+ * @param {'full'|'preview'|'thumb'} [opt.quality] lấy bản ảnh nào; 'full' phải gọi trong withFull
  * @param {string} [opt.empty] màu ô chưa có ảnh
  * @param {number} [opt.mark] ô đang chụp, tô vàng
  */
@@ -103,11 +104,12 @@ export function renderComposite(ctx, st, { scale = 1, x = 0, y = 0, quality = 'p
   const tpl = resolveTemplate(st.tpl);
   ctx.setTransform(scale, 0, 0, scale, -x * scale, -y * scale);
   ctx.clearRect(0, 0, tpl.w, tpl.h);
+  const pic = (p) => (quality === 'full' ? p.hd.cv || p.preview : p[quality]);
   tpl.bg(ctx, tpl.w, tpl.h);
   tpl.slots.forEach((r, i) => {
     const s = st.slots[i];
     if (i === mark) box(ctx, r, '#ffcc00');
-    else if (s && s.photo) drawImageInSlot(ctx, r, s, s.photo[quality]);
+    else if (s && s.photo) drawImageInSlot(ctx, r, s, pic(s.photo));
     else box(ctx, r, empty);
   });
   tpl.fg(ctx, tpl.w, tpl.h);
@@ -134,7 +136,8 @@ export async function exportBlob(st) {
   if (tpl.load) await tpl.load(); // khung có hình: chờ bản đủ cỡ in
   const c = newCanvas(tpl.w, tpl.h);
   try {
-    renderComposite(c.getContext('2d'), st, { quality: 'full' });
+    const used = st.slots.slice(0, tpl.slots.length).filter((s) => s && s.photo).map((s) => s.photo);
+    await withFull(used, () => renderComposite(c.getContext('2d'), st, { quality: 'full' }));
     return await toBlob(c);
   } finally { freeCanvas(c); }
 }

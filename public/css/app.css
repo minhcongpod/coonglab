@@ -55,6 +55,7 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 .camx{background:#000;overflow:hidden;overflow:clip} /* clip: khung tràn ra ngoài cũng không cuộn lệch màn được */
 .cx-top{display:flex;align-items:center;justify-content:space-between;padding:32px 16px 16px;flex:none}
 .mico{display:block;background:currentColor;-webkit-mask-size:contain;mask-size:contain;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-position:center;mask-position:center}
+.cx-export:disabled{opacity:.4}
 .cx-export{height:40px;padding:0 24px;border-radius:100px;background:var(--yellow);color:#000;font:700 16px/20px var(--font)}
 .cx-vf{position:relative;flex:1;min-height:0;overflow:hidden;background:rgba(255,255,255,.1)}
 .cx-vf video,.cx-vf canvas.beauty{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
@@ -127,6 +128,7 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 /* Nút tải khung lên (trang chủ) + trang Khung của bạn */
 .fr-ask b{font-size:18px}
 .fr-ask p{font-size:14px;line-height:20px;color:var(--text-2);margin:6px 0 0}
+.hold{display:block;max-width:100%;max-height:calc(var(--ah)*.5);margin:16px auto 0;border-radius:8px;-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto}
 .fr-n{display:flex;gap:8px;margin-top:16px}
 .fr-n .btn{flex:1;padding:0 8px}
 

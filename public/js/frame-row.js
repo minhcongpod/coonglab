@@ -76,12 +76,14 @@ function frameRow(root, pick) {
   };
 }
 
-const TABS = [0, 'newyear', 1, 2, 4, 6]; // 0: tất cả, số: khung có bấy nhiêu ảnh
+const TABS = ['newyear', 1, 2, 4, 6]; // số: khung có bấy nhiêu ảnh
+// tab có khung đang dùng; 0: không tab nào có (khung tải lên có số ảnh lạ), khi đó hiện mọi khung
+const tabOf = (t) => (TABS.includes(t.cat) ? t.cat : TABS.includes(t.slots.length) ? t.slots.length : 0);
 /** Bảng chọn khung đầy đủ, dùng chung cho màn chụp và trang Xuất. */
 export function framePicker(root, pick) {
-  root.insertAdjacentHTML('beforeend', `<div class="cx-ftabs">${TABS.map((k) => `<button data-n="${k}">${k === 'newyear' ? 'New Year' : k ? `${k} ảnh` : 'Tất cả'}</button>`).join('')}</div>`);
+  root.insertAdjacentHTML('beforeend', `<div class="cx-ftabs">${TABS.map((k) => `<button data-n="${k}">${k === 'newyear' ? 'New Year' : `${k} ảnh`}</button>`).join('')}</div>`);
   const tabs = [...root.querySelector('.cx-ftabs').children], drawRow = frameRow(root, pick);
-  let tab = 0;
+  let tab = tabOf(tplNow());
   const draw = (wait = false) => {
     tabs.forEach((b, i) => b.classList.toggle('on', TABS[i] === tab));
     drawRow(tab === 'newyear' ? { cat: tab, wait } : { n: tab, wait });
@@ -89,11 +91,11 @@ export function framePicker(root, pick) {
   tabs.forEach((b, i) => { b.onclick = () => { tab = TABS[i]; draw(); }; });
   return {
     draw: () => draw(),
-    open() { tab = 0; draw(true); },
+    open() { tab = tabOf(tplNow()); draw(true); },
     // vừa đổi khung: khung mới không thuộc tab đang mở (khung tải lên) thì chuyển sang tab có nó
     follow() {
-      const t = tplNow(), n = t.slots.length;
-      if (tab === 'newyear') { if (t.cat !== 'newyear') tab = 0; } else if (tab && tab !== n) tab = TABS.includes(n) ? n : 0;
+      const t = tplNow();
+      if (tab === 'newyear' ? t.cat !== tab : tab !== t.slots.length) tab = tabOf(t);
       draw();
     },
   };

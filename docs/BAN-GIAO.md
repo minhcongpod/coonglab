@@ -92,7 +92,7 @@ Quy ước:
 2. **Chụp ảnh** (`camera.js`): xem mục 4b. Nút Back: chưa có ảnh nào thì về thẳng trang chủ; đã có ảnh thì hỏi "Bỏ bộ ảnh này?", chọn Rời đi là xoá cả bộ (`dropSet`). Mỗi lần chụp, riêng khung ngắm tối lại một nhịp (`.cx-blink`); màn hình chỉ sáng trắng khi bật flash với camera trước.
 3. **Xuất** (`export.js`, chữ ở `words.js`, bộ lọc ở `filter.js`; Figma `682:1481`): xem to một thứ, dải chọn 52px gồm ảnh ghép, clip hậu trường (nếu có) và từng ảnh lẻ.
    - Nút quay lại: về thẳng màn chụp để chụp lại (đang mở bảng khung/chữ/bộ lọc thì bỏ thay đổi, đóng bảng). Nút **Mới**: popup giữa màn hình hỏi lại, rồi về trang chủ chọn khung, chụp bộ mới. Nút **✓**: giữ thay đổi.
-   - **Đổi khung**: chỉ cho ảnh ghép (chọn ảnh lẻ thì nút mờ). Chọn được mọi khung (24/12/2026), cùng bảng tab với màn chụp (`framePicker` trong `frame-row.js`). Khung ít ô hơn: ảnh xếp theo thứ tự ô, ảnh dư vẫn ở dải ảnh lẻ và clip. Khung nhiều ô hơn: ô thiếu để đen, chạm vào ô để chụp thêm.
+   - **Đổi khung**: chỉ cho ảnh ghép (chọn ảnh lẻ thì nút mờ). Chọn được mọi khung (24/12/2026), cùng bảng tab với màn chụp (đã bỏ tab Tất cả 25/12/2026, mở ra ở tab có khung đang dùng) (`framePicker` trong `frame-row.js`). Khung ít ô hơn: ảnh xếp theo thứ tự ô, ảnh dư vẫn ở dải ảnh lẻ và clip. Khung nhiều ô hơn: ô thiếu để đen, chạm vào ô để chụp thêm.
    - **Chữ**: chữ mới hiện ngay giữa ảnh để khách biết mà kéo (24/12/2026), chữ thêm sau nằm dưới chữ trước. chọn ảnh ghép thì chữ nằm trên ảnh ghép (`S.texts`), chọn ảnh lẻ thì chữ thuộc ảnh đó (`S.slots[i].texts`) và đi theo ảnh vào ảnh ghép. Mỗi chữ có text, font, color, x, y, size theo tỉ lệ, rot, bg. Kéo để dời, kéo góc hoặc 2 ngón để đổi cỡ và xoay, nút chữ A đầu hàng font đổi nền (không, đặc, mờ), chạm lại để sửa, × để xoá. 6 font Google có tiếng Việt (`FONTS` trong `render.js`), 9 màu.
    - **Bộ lọc**: ảnh lẻ thì chỉnh ảnh đó, ảnh ghép thì chỉnh mọi ảnh. Vẽ lại từ ảnh gốc (`photo.raw`) với `photo.params` lúc chụp nên thanh trượt bắt đầu đúng mức đang có, kéo về 0 là ra ảnh gốc. Clip hậu trường không đổi theo.
    - **Lưu**: iPhone mở bảng chia sẻ (có Lưu hình ảnh và gửi đi), máy khác tải file. iPhone đòi thao tác chạm mới cho mở bảng này, nên tạo file lâu quá thì hiện thêm nút xác nhận (`nativeShare`).
@@ -205,3 +205,12 @@ Camera chỉ chạy trên https hoặc localhost.
 - **Làm đẹp** chỉ vẽ khi camera có khung mới.
 - **Giảm nóng máy** (sửa 24/12/2026): khung ngắm vẽ ở cạnh dài 960 (ảnh chụp vẫn 1920); máy chưa vẽ kịp khung trước thì bỏ khung sau (`_behind`). Tìm mặt khoảng 7 lần/giây, mặt đang di chuyển thì 11, không có ai thì 2, không dùng Son và Mắt thì không tìm. Đang bật hẹn giờ thì bấm chụp mới ghi clip (trừ khung 1 ảnh: ghi sẵn vì cảnh dài gần 5 giây); chụp tay thì ghi sẵn, 60 giây không ai chạm mới ngừng. 20 giây không ai chạm thì vẽ 15 hình/giây. App ghim rời màn chụp 90 giây thì tắt hẳn camera.
 - **Lúc chụp**: giữ lại đúng một khung hình (`grabFrame`), ảnh gốc, ảnh đã lọc và vị trí mặt đều lấy từ khung đó; tìm mặt quá 0,4 giây thì dùng vị trí gần nhất.
+
+## Cập nhật 25/12/2026: sửa sau đợt rà soát trên điện thoại
+
+- **Trong Zalo, Facebook, Instagram** (`INAPP` trong `fit.js`, `inapp.js`): trước khi vào chụp hỏi một lần "Mở bằng Safari / Chrome". Bấm Lưu mà app đó không có bảng chia sẻ thì hiện ảnh để nhấn giữ, không báo "Đã lưu"; clip thì chỉ đường mở trình duyệt thật.
+- **Nút Back** (`nav.js`): rời trang chủ thì thêm một mốc lịch sử, Back chạy như nút Quay lại; đang mở bảng hỏi thì đóng bảng. App ghim trên iPhone không dùng.
+- **Lưu tạm bộ ảnh** (`draft.js`, IndexedDB `coonglab-tam`): ảnh, ảnh gốc, chữ, bộ lọc, clip. Mở lại app trong 6 giờ thì hỏi làm tiếp. Xoá khi bỏ bộ ảnh hoặc chụp bộ mới. MacBook không lưu vì là máy dùng chung.
+- **Bộ nhớ ảnh** (`photo.js`): không còn `photo.full`. Bản đủ nét nằm ở `photo.hd` dạng JPEG, mở bằng `withFull(photos, fn)` rồi tự cất; cỡ ở `photo.w`, `photo.h`. 10 ảnh từ khoảng 130 MB còn khoảng 75 MB (đo với camera giả 1080 × 1440).
+- Rời app lúc hẹn giờ thì dừng. Vừa đủ ảnh thì bỏ qua các cú bấm chụp liền tay (`DONE_MS`). Chưa có ảnh thì nút Xuất mờ. Lưu ảnh ghép còn ô trống thì hỏi lại. Chữ dài tự xuống dòng (`wrap` trong `words.js`, chữ khách gõ giữ ở `src`).
+- **Tab Tất cả đã bỏ** ở trang chủ và bảng chọn khung; tab đầu là New Year. Khung trắng nằm trong các tab 1, 2, 4, 6 ảnh.

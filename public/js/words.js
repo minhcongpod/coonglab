@@ -12,12 +12,29 @@ export function shrink(t, tpl) {
   const w = boxOf(t, tpl).w;
   if (w > tpl.w * 0.92) t.size *= (tpl.w * 0.92) / w;
 }
+// Chữ dài: tự xuống dòng để không bị thu quá nhỏ. t.src là chữ khách gõ, t.text là chữ đã chia dòng
+const LINE = 0.07, LINES = 6; // cỡ chữ mong muốn khi phải xuống dòng (phần của bề ngang khung), nhiều dòng nhất
+export function wrap(t, tpl) {
+  const want = t.size, fits = (text, size) => boxOf({ ...t, text, size }, tpl).w <= tpl.w * 0.92;
+  t.text = t.src || t.text;
+  if (fits(t.text, Math.min(want, LINE))) { shrink(t, tpl); return; }
+  const split = (size) => t.text.split('\n').flatMap((line) => {
+    const out = [];
+    line.split(' ').forEach((w) => { const k = out.length - 1; if (k >= 0 && fits(`${out[k]} ${w}`, size)) out[k] += ` ${w}`; else out.push(w); });
+    return out;
+  });
+  let size = Math.min(want, LINE), lines = split(size);
+  while (lines.length > LINES && size > MIN) { size *= 0.88; lines = split(size); }
+  t.text = lines.join('\n');
+  t.size = size;
+  shrink(t, tpl);
+}
 // Chỗ đặt chữ ban đầu: ngay giữa ảnh, để khách thấy mà kéo đi chỗ khác. i: chữ thứ mấy, chữ sau nằm dưới chữ trước
 export function place(t, tpl, i = 0) {
   t.x = 0.5;
   t.y = Math.min(0.5 + i * 0.1, 0.9);
   t.size = 0.1;
-  shrink(t, tpl);
+  wrap(t, tpl);
 }
 
 // Ô gõ chữ phủ cả màn hình. Phải gọi ngay trong lúc chạm thì iPhone mới bật bàn phím. Trả về chữ (có thể rỗng)

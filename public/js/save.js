@@ -1,5 +1,7 @@
 // Tạo file và lưu vào máy: ảnh ghép, từng ảnh lẻ. iPhone đi qua bảng chia sẻ (Lưu hình ảnh, gửi đi, in).
-import { isIOS } from './fit.js';
+import { INAPP, isIOS } from './fit.js';
+import { holdToSave } from './inapp.js';
+import { packed, withFull } from './photo.js';
 import { drawText, ensureFonts } from './render.js';
 import { sheet } from './ui.js';
 import { freeCanvas, newCanvas, toBlob } from './util.js';
@@ -21,7 +23,10 @@ async function nativeShare(data) {
 // Trả về false nếu người dùng tự đóng bảng chia sẻ
 export async function saveFile(file) {
   // iPhone: bảng chia sẻ có nút "Lưu hình ảnh / Lưu video" vào app Ảnh
-  if (isIOS && canShareFile(file)) return nativeShare({ files: [file] });
+  if ((isIOS || INAPP) && canShareFile(file)) {
+    try { return await nativeShare({ files: [file] }); } catch (e) { if (!INAPP) throw e; }
+  }
+  if (INAPP) { await holdToSave(file); return false; } // tải file ở đây im lặng thất bại, không được báo "Đã lưu"
   const a = document.createElement('a');
   a.href = URL.createObjectURL(file);
   a.download = file.name;
@@ -33,10 +38,11 @@ export async function saveFile(file) {
 
 // JPEG đủ nét của một ảnh lẻ, kèm chữ riêng của ảnh đó
 export async function photoBlob({ photo, texts = [] }) {
+  if (!texts.length) return packed(photo);
   await ensureFonts(texts);
-  const { width: w, height: h } = photo.full, c = newCanvas(w, h), ctx = c.getContext('2d');
+  const { w, h } = photo, c = newCanvas(w, h), ctx = c.getContext('2d');
   try {
-    ctx.drawImage(photo.full, 0, 0);
+    await withFull([photo], () => ctx.drawImage(photo.hd.cv, 0, 0, w, h));
     texts.forEach((t) => drawText(ctx, t, { w, h }));
     return await toBlob(c);
   } finally { freeCanvas(c); }
