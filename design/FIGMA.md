@@ -52,7 +52,7 @@ Component thêm: Lab · Frame (`651:831`), Frame card (`652:804`), Frame row (`6
 
 ## Màn thêm ngày 24/12/2026 (cùng section `734:908`)
 
-Kho ảnh: 16 kho trống `755:673`, 17 ảnh bay `755:891`, 18 chọn ảnh `755:1062`, 19 đủ 10 ảnh `755:1268`, 20 Xuất ảnh `755:1480`, 21 trạng thái `755:1736`, component `754:661`. Popup đã lưu ảnh `758:827`, đã lưu clip `758:1012`. Khách quét QR `758:1213`. Khung có QR: section `747:632`. Khung Couple: section `796:4977` (Trứng và bánh mì 1/2/4/6 ảnh `819:1169`, `819:1313`, `742:632`, `819:1453`; Trăng và mặt trời `819:1640`, `819:1790`, `742:3480`, `819:1939`).
+Kho ảnh: 16 kho trống `755:673`, 17 ảnh bay `755:891`, 18 chọn ảnh `755:1062`, 19 đủ 10 ảnh `755:1268`, 20 Xuất ảnh `755:1480`, 21 trạng thái `755:1736`, component `754:661`. Popup đã lưu ảnh `758:827`, đã lưu clip `758:1012`. Khách quét QR `758:1213`. Khung có QR: section `747:632`. Khung Couple (đã bỏ khỏi app 25/12/2026): section `796:4977` (Trứng và bánh mì 1/2/4/6 ảnh `819:1169`, `819:1313`, `742:632`, `819:1453`; Trăng và mặt trời `819:1640`, `819:1790`, `742:3480`, `819:1939`).
 
 ## Khung ảnh New Year 2027: section "Frame có QR" (node `747:632`)
 

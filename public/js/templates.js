@@ -5,18 +5,18 @@ import { loadImage } from './util.js';
 
 export const CATEGORIES = [
   { id: 'newyear', label: 'New Year' }, // theo mùa: hết mùa thì xoá ở đây, trong THEMES và ART
-  { id: 'couple', label: 'Couple' },
   { id: 'retro', label: 'Retro' },
   { id: 'idol', label: 'Idol' },
   { id: 'postcard', label: 'Bưu thiếp' },
   { id: 'magazine', label: 'Tạp chí' },
+  { id: 'dog', label: 'Yêu chó' },
   { id: 'mine', label: 'Của tôi' }, // khung tự tải lên (custom.js), chỉ hiện khi có
   { id: '1', label: '1 ảnh' }, // lọc theo số ảnh trong khung
   { id: '2', label: '2 ảnh' },
   { id: '4', label: '4 ảnh' },
   { id: '6', label: '6 ảnh' },
 ];
-export const THEMES = ['newyear', 'couple', 'retro', 'idol', 'postcard', 'magazine']; // tab theo chủ đề, các tab còn lại theo số ảnh
+export const THEMES = ['newyear', 'retro', 'idol', 'postcard', 'magazine', 'dog']; // tab theo chủ đề, các tab còn lại theo số ảnh
 export const inCategory = (t, cat) => (cat === 'mine' ? !!t.mine : THEMES.includes(cat) ? t.cat === cat : t.slots.length === +cat);
 
 // ===== Các bố cục dùng chung, giấy 10 × 15 cm (1200 × 1800 px, 12 px = 1 mm) =====
@@ -64,37 +64,26 @@ export const TEMPLATES = [1, '1n', 2, 4, 6, '6n'].map((n) => {
 const ART = {
   // New Year 2027, Figma section 747:632 (số thiếu là kiểu đã bỏ). Hết mùa thì xoá.
   newyear: { pre: 'ny', kinds: [[1, 'Pháo hoa nửa đêm', '#0d1238'], [8, 'Bill cuối năm', '#ff5630'], [2, 'Vang và champagne', '#f8efdf'], [11, 'Tranh cắt giấy', '#fff3de']] },
-  // Couple, Figma section 796:4977: cắt đôi thì mỗi người một nửa khác nhau
-  couple: { pre: 'cp', kinds: [[1, 'Trứng và bánh mì', '#fff3cf'], [2, 'Trăng và mặt trời', '#232e6b']] },
 };
-// ===== Khung một kiểu: mỗi ý tưởng chỉ có một bố cục riêng (POD chọn 25 trong 100 mẫu, 25/12/2026) =====
+// ===== Khung một kiểu: mỗi ý tưởng chỉ có một bố cục riêng (POD chọn, 25/12/2026) =====
 // [mã, tab, tên, màu nền, ô ảnh [x, y, rộng, cao], giấy ngang]. Ô có thể tròn, vòm, nghiêng: hình khung che phần thừa quanh ô.
 const ONES = [
   ['fr-01', 'retro', 'Hôm đó vui ghê', '#f2eee4', [[84, 84, 1032, 1270]]],
   ['fr-02', 'retro', 'Dây phơi ảnh', '#e6c6a3', [[100, 251, 444, 462], [658, 283, 440, 458], [102, 1053, 440, 458], [658, 1037, 440, 458]]],
-  ['fr-03', 'retro', 'Ghim lên bảng bần', '#7a4b25', [[147, 208, 876, 944]]],
   ['fr-06', 'retro', 'Tờ in thử', '#1b1917', [[66, 130, 536, 348], [632, 130, 536, 348], [1198, 130, 536, 348], [66, 610, 536, 348], [632, 610, 536, 348], [1198, 610, 536, 348]], 1],
   ['fr-09', 'retro', 'Băng cát-xét tặng bạn', '#f1deb6', [[80, 80, 1040, 860]]],
-  ['fr-14', 'retro', 'Máy quay! Diễn!', '#1c1f21', [[90, 330, 1000, 750]], 1],
-  ['fr-17', 'retro', 'Album gia đình', '#282320', [[90, 110, 570, 440], [736, 210, 374, 475], [90, 690, 374, 475], [540, 790, 570, 440]]],
   ['fr-21', 'retro', 'Cháy sáng', '#f8f6f0', [[66, 66, 768, 930], [966, 66, 768, 930]], 1],
-  ['pc-04', 'idol', 'Nơ và ren hồng phấn', '#faccd8', [[210, 300, 780, 1000]]],
-  ['pc-12', 'idol', 'Túi quần jean', '#3c5d90', [[150, 150, 900, 640], [150, 880, 900, 640]]],
-  ['pc-14', 'idol', 'Game hẹn hò', '#8f7bf0', [[90, 130, 1620, 780]], 1],
   ['pc-15', 'idol', 'Tấm sticker bóc dán', '#f3f6ff', [[80, 90, 500, 500], [640, 100, 480, 500], [80, 720, 480, 600], [640, 730, 480, 580]]],
-  ['pc-23', 'idol', 'Gấu ôm ảnh', '#f2dec3', [[230, 560, 740, 850]]],
   ['bt-01', 'postcard', 'Thư máy bay', '#f5efe2', [[96, 96, 860, 860]], 1],
   ['bt-05', 'postcard', 'Thẻ lên máy bay', '#0d2b45', [[74, 236, 452, 312], [74, 572, 452, 312], [74, 908, 452, 312], [674, 236, 452, 312], [674, 572, 452, 312], [674, 908, 452, 312]]],
-  ['bt-09', 'postcard', 'Sài Gòn chiều vàng', '#f9965f', [[100, 100, 880, 800]], 1],
   ['bt-11', 'postcard', 'Hộ chiếu dấu vui', '#e2dfd3', [[110, 1010, 470, 600]]],
   ['bt-13', 'postcard', 'Cảm ơn bạn', '#f6f2e9', [[250, 200, 700, 960]]],
   ['bt-20', 'postcard', 'Giấy tập dán băng keo', '#dae7f2', [[113, 188, 674, 544], [417, 843, 666, 534]]],
   ['bt-22', 'postcard', 'Mẫu vật ép khô', '#e8e0ce', [[120, 130, 560, 700], [1120, 130, 560, 700]], 1],
-  ['bc-01', 'magazine', 'Bìa thời trang LỤA', '#14100e', [[0, 0, 1200, 1800]]],
-  ['bc-05', 'magazine', 'Tạp chí Lạc Lối', '#16372d', [[80, 430, 1040, 960]]],
   ['bc-12', 'magazine', 'In riso lệch màu', '#f4efe0', [[150, 270, 900, 1040]]],
-  ['bc-20', 'magazine', 'Tạp chí du lịch ĐI', '#296cf3', [[90, 620, 1020, 800]]],
-  ['bc-22', 'magazine', 'Trang mục lục', '#ffffff', [[80, 330, 640, 480], [760, 330, 360, 480], [80, 990, 360, 480], [480, 990, 640, 480]]],
+  ['yc-01', 'dog', 'Cún ló đầu', '#ffcf4d', [[60, 60, 1680, 830]], 1],
+  ['tc-02', 'dog', 'Mâm lá chuối', '#8cbf5a', [[190, 120, 1420, 800]], 1],
+  ['tc-03', 'dog', 'Bia hơi vỉa hè', '#dcae35', [[70, 170, 1660, 760]], 1],
 ];
 // Khung có hình: file nhỏ cho danh sách, file đủ cỡ in tải khi khung được dùng
 function artFrame({ id, name, cat, color, w, h, slots }) {

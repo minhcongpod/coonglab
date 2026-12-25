@@ -83,9 +83,12 @@ const tabOf = (t) => (TABS.includes(t.cat) ? t.cat : TABS.includes(t.slots.lengt
 export function framePicker(root, pick) {
   root.insertAdjacentHTML('beforeend', `<div class="cx-ftabs">${TABS.map((k) => `<button data-n="${k}">${CATEGORIES.find((c) => c.id === `${k}`).label}</button>`).join('')}</div>`);
   const tabs = [...root.querySelector('.cx-ftabs').children], drawRow = frameRow(root, pick);
+  const bar = root.querySelector('.cx-ftabs');
   let tab = tabOf(tplNow());
   const draw = (wait = false) => {
     tabs.forEach((b, i) => b.classList.toggle('on', TABS[i] === tab));
+    const on = tabs[TABS.indexOf(tab)];
+    if (on) bar.scrollLeft = on.offsetLeft - bar.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2; // tab đang mở luôn nằm trong tầm nhìn
     drawRow(THEMES.includes(tab) ? { cat: tab, wait } : { n: tab, wait });
   };
   tabs.forEach((b, i) => { b.onclick = () => { tab = TABS[i]; draw(); }; });
