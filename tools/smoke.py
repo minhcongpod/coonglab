@@ -67,7 +67,7 @@ async def shoot_by_hand(g):
 async def flow_camera(b):  # chụp tự động, chụp lại, chữ, bộ lọc, lưu, bộ mới
     c, g = await page(b)
     check('tải khung lên đang cất đi', await g.locator('[data-act=frames], [data-up], [data-cat=mine]').count() == 0)
-    for tab, n in (('retro', 5), ('idol', 1), ('postcard', 6), ('magazine', 1), ('dog', 3)):
+    for tab, n in (('retro', 7), ('postcard', 6), ('dog', 3)):
         await g.click(f'[data-cat={tab}]'); await g.wait_for_timeout(300); check(f'tab {tab}: {n} khung', await g.locator('.hm-it').count() == n)
     await g.click('[data-cat=newyear]')
     await g.click('[data-tpl=ny-1-4]'); await g.click('[data-act=use]:visible'); await g.wait_for_timeout(1800)

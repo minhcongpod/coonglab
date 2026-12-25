@@ -6,9 +6,7 @@ import { loadImage } from './util.js';
 export const CATEGORIES = [
   { id: 'newyear', label: 'New Year' }, // theo mùa: hết mùa thì xoá ở đây, trong THEMES và ART
   { id: 'retro', label: 'Retro' },
-  { id: 'idol', label: 'Idol' },
   { id: 'postcard', label: 'Bưu thiếp' },
-  { id: 'magazine', label: 'Tạp chí' },
   { id: 'dog', label: 'Yêu chó' },
   { id: 'mine', label: 'Của tôi' }, // khung tự tải lên (custom.js), chỉ hiện khi có
   { id: '1', label: '1 ảnh' }, // lọc theo số ảnh trong khung
@@ -16,7 +14,7 @@ export const CATEGORIES = [
   { id: '4', label: '4 ảnh' },
   { id: '6', label: '6 ảnh' },
 ];
-export const THEMES = ['newyear', 'retro', 'idol', 'postcard', 'magazine', 'dog']; // tab theo chủ đề, các tab còn lại theo số ảnh
+export const THEMES = ['newyear', 'retro', 'postcard', 'dog']; // tab theo chủ đề, các tab còn lại theo số ảnh
 export const inCategory = (t, cat) => (cat === 'mine' ? !!t.mine : THEMES.includes(cat) ? t.cat === cat : t.slots.length === +cat);
 
 // ===== Các bố cục dùng chung, giấy 10 × 15 cm (1200 × 1800 px, 12 px = 1 mm) =====
@@ -73,14 +71,14 @@ const ONES = [
   ['fr-06', 'retro', 'Tờ in thử', '#1b1917', [[66, 130, 536, 348], [632, 130, 536, 348], [1198, 130, 536, 348], [66, 610, 536, 348], [632, 610, 536, 348], [1198, 610, 536, 348]], 1],
   ['fr-09', 'retro', 'Băng cát-xét tặng bạn', '#f1deb6', [[80, 80, 1040, 860]]],
   ['fr-21', 'retro', 'Cháy sáng', '#f8f6f0', [[66, 66, 768, 930], [966, 66, 768, 930]], 1],
-  ['pc-15', 'idol', 'Tấm sticker bóc dán', '#f3f6ff', [[80, 90, 500, 500], [640, 100, 480, 500], [80, 720, 480, 600], [640, 730, 480, 580]]],
+  ['pc-15', 'retro', 'Tấm sticker bóc dán', '#f3f6ff', [[80, 90, 500, 500], [640, 100, 480, 500], [80, 720, 480, 600], [640, 730, 480, 580]]],
   ['bt-01', 'postcard', 'Thư máy bay', '#f5efe2', [[96, 96, 860, 860]], 1],
   ['bt-05', 'postcard', 'Thẻ lên máy bay', '#0d2b45', [[74, 236, 452, 312], [74, 572, 452, 312], [74, 908, 452, 312], [674, 236, 452, 312], [674, 572, 452, 312], [674, 908, 452, 312]]],
   ['bt-11', 'postcard', 'Hộ chiếu dấu vui', '#e2dfd3', [[110, 1010, 470, 600]]],
   ['bt-13', 'postcard', 'Cảm ơn bạn', '#f6f2e9', [[250, 200, 700, 960]]],
   ['bt-20', 'postcard', 'Giấy tập dán băng keo', '#dae7f2', [[113, 188, 674, 544], [417, 843, 666, 534]]],
   ['bt-22', 'postcard', 'Mẫu vật ép khô', '#e8e0ce', [[120, 130, 560, 700], [1120, 130, 560, 700]], 1],
-  ['bc-12', 'magazine', 'In riso lệch màu', '#f4efe0', [[150, 270, 900, 1040]]],
+  ['bc-12', 'retro', 'In riso lệch màu', '#f4efe0', [[150, 270, 900, 1040]]],
   ['yc-01', 'dog', 'Cún ló đầu', '#ffcf4d', [[60, 60, 1680, 830]], 1],
   ['tc-02', 'dog', 'Mâm lá chuối', '#8cbf5a', [[190, 120, 1420, 800]], 1],
   ['tc-03', 'dog', 'Bia hơi vỉa hè', '#dcae35', [[70, 170, 1660, 760]], 1],
