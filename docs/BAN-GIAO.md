@@ -130,7 +130,7 @@ Quy ước:
 - Bộ lọc Mắt chỉ còn chiều to lên (0 đến 1). Nền thẻ bộ lọc đặc: `#1a1a1a`, đang chọn và Auto bật `#312701`, thẻ đang chọn thêm viền vàng 1px; ở màn chụp thẻ cao 66px, trang Xuất 76px.
 - Khung ảnh tràn ra dưới thanh trên và bảng dưới, phủ đen 80% (`.cx-shade`). Chụp xong ô ảnh tối 20% một nhịp (`.cx-blink`), rồi khung trượt 0,8 giây sang ô kế tiếp.
 - Hình khung nhỏ bên phải nút chụp (24/12/2026): ảnh vừa chụp hiện ngay trong ô, ô đang chụp vàng, ô trống đen; bấm để mở phần đổi khung, lúc đó chỗ này thành nút ✓ vàng 44px để chốt khung.
-- Mở và đóng bảng chọn khung (24/12/2026): bộ lọc, bảng khung, kho ảnh và lúc đủ ảnh đều cao `--ph` = 122px (màn thấp 106px) nên khung phía trên đứng yên (Figma `751:2134`); nền bảng đen 80% thêm một lớp đen dần xuống đáy; hình khung nhỏ thu lại thành nút ✓, thẻ khung hiện lần lượt từ trái qua phải như thẻ bộ lọc (`lineIn`). Hàng cuộn ngang nào cũng chừa 8px trên dưới để viền và cú nảy không bị xén.
+- Mở và đóng bảng chọn khung (24/12/2026): bộ lọc, bảng khung, kho ảnh đều cao `--ph` = 122px (màn thấp 106px) nên khung phía trên đứng yên (Figma `751:2134`); riêng lúc đủ ảnh thì ẩn hẳn phần này để xem khung to nhất (25/12/2026), nền bảng trượt theo (`slideEdge`); nền bảng đen 80% thêm một lớp đen dần xuống đáy; hình khung nhỏ thu lại thành nút ✓, thẻ khung hiện lần lượt từ trái qua phải như thẻ bộ lọc (`lineIn`). Hàng cuộn ngang nào cũng chừa 8px trên dưới để viền và cú nảy không bị xén.
 - Các dòng dưới đây về cột trái, sơ đồ và dải ô là bản cũ.
 
 

@@ -144,7 +144,8 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 .cx-art{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .cx-ring{position:absolute;border:3.7px solid var(--yellow);pointer-events:none}
 .camx.whole .cx-vf,.camx.whole .cx-ring{display:none}
-.camx.whole .cx-tools,.cx-tools.none{visibility:hidden} /* vẫn giữ chỗ */
+.cx-tools.none{visibility:hidden} /* vẫn giữ chỗ */
+.camx.whole .cx-tools{display:none} /* đủ ảnh: nhường chỗ cho cả khung (Figma 734:4070) */
 .cx-cb{width:40px;height:40px;border-radius:100px;color:#fff;display:flex;align-items:center;justify-content:center;padding:0;flex:none}
 .cx-cb.on{color:var(--yellow)}
 .cx-cb img{display:block}
@@ -430,7 +431,6 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 .wide .whole .cx-done{display:flex;grid-column:2;grid-row:2;align-self:end;margin:0 24px 8px;height:60px;font-size:20px} /* đủ ảnh: chỗ bộ lọc thành nút Xuất to */
 .wide .whole.pickf .cx-done,.wide .whole .cx-export{display:none}
 .wide .cx-tools{grid-row:3;gap:20px}
-.wide .camx.whole .cx-tools{display:none}
 .wide .cx-tools .cx-slider{padding:0 36px}
 .wide .cx-tools .cx-adjrow{display:grid;grid-template-columns:repeat(3,1fr);padding:0 24px;margin:0;overflow:visible}
 .wide .cx-adjrow .cx-adj{width:auto;height:76px}
