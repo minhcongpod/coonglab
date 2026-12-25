@@ -21,7 +21,10 @@ const limit = (v, m) => Math.max(-m, Math.min(m, v));
 // Mức phóng và độ lệch (đã giới hạn) để ảnh luôn phủ kín ô
 function slotGeom(r, s, img) {
   const k = Math.max(r.w / img.width, r.h / img.height) * s.scale;
-  return { k, x: limit(s.x * r.w, Math.max(0, (img.width * k - r.w) / 2)), y: limit(s.y * r.h, Math.max(0, (img.height * k - r.h) / 2)) };
+  const over = Math.max(0, (img.height * k - r.h) / 2);
+  // ảnh dọc đặt vào ô ngang (khách đổi khung): lấy phần hơi lệch lên trên để không cắt mất đầu
+  const up = r.w > r.h && img.height > img.width ? over / 2 : 0;
+  return { k, x: limit(s.x * r.w, Math.max(0, (img.width * k - r.w) / 2)), y: limit(s.y * r.h + up, over) };
 }
 function drawImageInSlot(ctx, r, s, img) {
   const g = slotGeom(r, s, img);

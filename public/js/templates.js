@@ -15,16 +15,18 @@ export const CATEGORIES = [
 export const THEMES = ['newyear', 'couple']; // tab theo chủ đề, các tab còn lại theo số ảnh
 export const inCategory = (t, cat) => (cat === 'mine' ? !!t.mine : THEMES.includes(cat) ? t.cat === cat : t.slots.length === +cat);
 
-// ===== 4 bố cục dùng chung, giấy 10 × 15 cm (1200 × 1800 px, 12 px = 1 mm) =====
-// Mọi ô ảnh tỉ lệ 4:5. Khung 2, 4, 6 ảnh có khe trục giữa = 2 × lề bên: cắt đôi ở giữa thì mỗi nửa có 2 lề bên bằng nhau.
+// ===== Các bố cục dùng chung, giấy 10 × 15 cm (1200 × 1800 px, 12 px = 1 mm) =====
+// Ô ảnh dọc tỉ lệ 4:5, ô ngang ('1n', '6n') tỉ lệ 4:3 (POD, 25/12/2026, Figma 829:1173). Khung 2, 4, 6 ảnh có khe trục giữa = 2 × lề bên: cắt đôi ở giữa thì mỗi nửa có 2 lề bên bằng nhau.
 function layout(n) {
   const L = {
     1: { W: 1200, H: 1800, side: 48, w: 1104, h: 1380, cols: 1, rows: 1 },
     2: { W: 1800, H: 1200, side: 48, w: 804, h: 1005, cols: 2, rows: 1 }, // giấy ngang, cắt ra 2 tấm 7,5 × 10
     4: { W: 1200, H: 1800, side: 48, w: 504, h: 630, cols: 2, rows: 2 }, // cắt ra 2 dải 5 × 15
     6: { W: 1200, H: 1800, side: 79, w: 442, h: 552, cols: 2, rows: 3 }, // lề trên = dưới = 4 mm
+    '1n': { W: 1800, H: 1200, side: 188, w: 1424, h: 1068, cols: 1, rows: 1, top: 66 }, // giấy ngang, ảnh ngang ở giữa
+    '6n': { W: 1200, H: 1800, side: 48, w: 504, h: 378, cols: 2, rows: 3, top: 144 }, // cắt ra 2 dải 5 × 15; trên để tên, ngày, dưới còn 3,4 cm cho hình vẽ
   }[n];
-  const TOP = 48;
+  const TOP = L.top || 48;
   const GAP = 24;
   const colX = (c) => L.side + c * (L.w + 2 * L.side);
   const slots = []; // thứ tự chụp: hết một cột từ trên xuống rồi mới sang cột bên phải
@@ -37,11 +39,11 @@ export const COUNTS = [1, 2, 4, 6];
 export const layoutSlots = (n) => { const L = layout(n); return { w: L.W, h: L.H, slots: L.slots }; };
 
 // ===== Khung cơ bản: nền trắng, không chữ, không logo =====
-export const TEMPLATES = COUNTS.map((n) => {
-  const L = layout(n);
+export const TEMPLATES = [1, '1n', 2, 4, 6, '6n'].map((n) => {
+  const L = layout(n), side = `${n}`.endsWith('n');
   return {
     id: `basic-${n}`,
-    name: `${n} ảnh`,
+    name: `Khung trắng${side ? ' ngang' : ''}`,
     cat: 'basic',
     w: L.W,
     h: L.H,

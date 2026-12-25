@@ -117,7 +117,7 @@ Quy ước:
 - Điện thoại (rộng ≤ 500): zoom = rộng / 390, cao = màn hình / zoom.
 - MacBook, máy tính dùng chuột (cao > 500, rộng > 1,15 lần cao): lớp `wide` (luôn kèm `land`), kín màn hình, bảng điều khiển 440 bên trái, hình lớn bên phải (từ 25/12/2026, Figma `780:774`, section `779:767`). CSS ở cuối `app.css`. Trang chủ có `.hm-side` thay thanh đáy; màn chụp có khung xem to `.cx-big`, đủ ảnh thì có nút Xuất to `.cx-done`.
 - iPad, cửa sổ hẹp (lớp `dev`): khung 390 × 844 ở giữa, zoom = min(rộng/390, cao/844), bo góc 34. POD chốt không làm bố cục riêng cho iPad (24/12/2026).
-- **Camera ngoài** (24/12/2026, `camera-stream.js`): cắm webcam USB là tự chuyển sang, rút ra thì về camera của máy, nhớ lựa chọn trong `localStorage` (`lab-camera`, `lab-mirror:<tên>`). Chỉ chạy ở bố cục MacBook. Nút đổi camera mở danh sách camera và công tắc Lật gương; icon của nút và từng dòng theo loại camera (Figma `780:3404`): `webcam` cho camera của máy, `camExt` (vàng trên nút) cho máy ảnh cắm ngoài. Camera ngoài xin hình 2560 × 1440. Phím cách hoặc Enter là chụp.
+- **Camera ngoài** (24/12/2026, `camera-stream.js`): cắm webcam USB là tự chuyển sang, rút ra thì về camera của máy, nhớ lựa chọn trong `localStorage` (`lab-camera`, `lab-mirror:<tên>`). Chỉ chạy ở bố cục MacBook. Nút đổi camera mở danh sách camera và công tắc Lật gương; icon của nút và từng dòng theo loại camera (Figma `780:3404`): `webcam` cho camera của máy, `camExt` cho máy ảnh cắm ngoài; nút trên header luôn vàng. Camera ngoài xin hình 2560 × 1440. Phím cách hoặc Enter là chụp.
 - Thêm so với hai app kia: xoay ngang (cao ≤ 500, lớp `land`) dùng lưới 2 cột; màn lùn (cao dưới 700 sau zoom, lớp `short`) bớt khoảng trống.
 - `env(safe-area-inset-*)` không bị zoom nên luôn chia cho `--z` (biến `--sat`, `--sab`, `--sal`, `--sar`). Canvas dùng `canvasDpr()` để nét theo zoom. Không dùng `vh`/`dvh` trong CSS.
 - Máy tính dùng chuột: kéo hoặc lăn chuột để cuộn các dải ngang.
@@ -142,7 +142,7 @@ Quy ước:
   - Hàng nút dưới (Figma 682:1751): bên trái là kho ảnh (mục 4e), giữa nút chụp 80px, bên phải là hình khung đang dùng (cạnh dài 60px, bo góc 2, viền trắng 10% 1px, ô ảnh màu đen), chạm để mở bảng chọn khung, chạm lại để đóng.
   - Thanh trượt bộ lọc (`SLIDER`, `bindSlider` trong `adjust.js`, dùng chung màn chụp và trang Xuất) có 5 khấc 0, 25, 50, 75, 100%; kéo tới cách khấc 3,5% thì hút vào.
   - Hàng bộ lọc màn chụp (Figma 655:1235) chỉ có 6 thẻ: Auto, Mịn da, Sáng da, Son, Mắt, Reset (`CAM_KEYS`; Reset đưa mọi bộ lọc về 0). Trang Xuất vẫn đủ mọi bộ lọc. Icon thẻ dạng đặc, vẽ trong `ICONS` của `adjust.js`, dùng chung hai nơi.
-  - Sơ đồ khung (góc trên cột trái) chỉ để xem, chạm vào không mở gì (23/12/2026). Chọn lại khung bằng hình khung bên phải nút chụp (Figma 668:6663): tab theo số ảnh, hàng khung, nút tải khung lên, nút ✓. Ảnh đã chụp giữ nguyên theo thứ tự ô; khung ít ô hơn thì ảnh dư ẩn đi, chọn lại khung nhiều ô thì hiện lại.
+  - Sơ đồ khung ở bảng trái (MacBook): bấm ô nào là chụp lại ô đó (25/12/2026). Chọn lại khung bằng hình khung bên phải nút chụp (Figma 668:6663): tab theo số ảnh, hàng khung, nút tải khung lên, nút ✓. Ảnh đã chụp giữ nguyên theo thứ tự ô; khung ít ô hơn thì ảnh dư ẩn đi, chọn lại khung nhiều ô thì hiện lại.
   - Thẻ bộ lọc có 3 trạng thái (Figma 567:3372): chưa chỉnh = trắng; đang chọn = chữ vàng, nền vàng mờ, không viền (23/12/2026); đã chỉnh khác 0 = chữ vàng kể cả khi chọn thẻ khác.
   - Chụp không tự lưu ảnh vào máy, chỉ lưu ở màn Xuất.
   - Khung ngắm bo góc 16px, đúng tỉ lệ ô đang chụp, chiếm phần còn lại bên phải.
@@ -230,8 +230,11 @@ Camera chỉ chạy trên https hoặc localhost.
 - **Bảng chọn khung** (25/12/2026): mọi ô ảnh trong thẻ khung màu đen, không lồng ảnh đã chụp (`mini(..., { bare: true })`). Khung nhỏ cạnh nút chụp cao 55, bo 6, bằng chồng ảnh ở bên trái.
 - **MacBook, đổi khung / chữ / bộ lọc ở trang Xuất**: nút Áp dụng ở đáy bảng (`.xp-apply`) thay nút ✓ trên cùng.
 - **Điện thoại, trang Xuất** (25/12/2026, Figma `796:4893`): vùng dưới cao cố định `--bar` = 200px (màn thấp 184px) lúc xem, đổi khung, thêm chữ, bộ lọc; ảnh ghép 358 × 537 đứng yên ở cả bốn. Nút Áp dụng ở đáy thay nút ✓. Xoay ngang hết chỗ nên vẫn dùng nút ✓.
-- **Tab đang chọn** của bảng khung và trang chủ: nền trắng 20%.
+- **Tab đang chọn** của bảng khung và trang chủ: nền đặc `#434343` để khung phía sau không lộ qua chữ.
 - **Bảng trái MacBook** nền trắng 8% (`--panel` #141414), ô và nút trong bảng `--tile` #272727.
 - **Logo MacBook** cao 36 theo Figma (`.wide .hm-logo`, hình 168 × 30, phần còn lại là khoảng trống trong component).
 - **Bấm logo** ở mọi trang là về trang chủ (`LOGO_BTN` trong `ui.js`, `toHome` trong `nav.js`). Màn chụp và trang Xuất đang có ảnh thì hỏi "Bỏ bộ ảnh này?" trước (`leave.js`).
 - **Nút In** (`print.js`, chỉ MacBook, Figma `796:4963`): mở hộp thoại in của máy với tấm đang xem, khổ 4 × 6 inch, không lề, ảnh ngang thì giấy ngang. Clip thì không in được, khung còn ô trống thì hỏi như lúc lưu.
+- **MacBook, khung to ở bảng trái màn chụp**: bấm ô nào là chụp lại ô đó (`drawBig` trong `camera.js`); đổi khung thì bấm hình khung nhỏ cạnh nút chụp. Điện thoại: chạm ô ngay trên khung lớn.
+- **Nút Lên hình** có icon máy ảnh (`camExt`).
+- **Khung ảnh ngang** (POD chốt 4:3, 25/12/2026, Figma `829:1173`): bố cục `1n` (giấy ngang, ảnh 1424 × 1068 ở giữa) và `6n` (6 ô 504 × 378, cắt đôi được) trong `layout()`. Hiện có khung trắng `basic-1n`, `basic-6n`, nằm trong tab 1 ảnh và 6 ảnh; khung có hình chưa vẽ. Ảnh dọc đổi sang ô ngang thì lấy phần lệch lên trên (`slotGeom`).

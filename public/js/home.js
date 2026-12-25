@@ -23,7 +23,7 @@ const wallCols = () => {
 function tplLabel(t) {
   const n = `${t.slots.length} ảnh`;
   if (t.mine) return [t.name, `Của tôi · ${n}`];
-  if (t.cat === 'basic') return ['Khung trắng', `Cơ bản · ${n}`];
+  if (t.cat === 'basic') return [t.name, `Cơ bản · ${n}`];
   return [t.name.replace(/, \d ảnh$/, ''), `${CATEGORIES.find((c) => c.id === t.cat)?.label || ''} · ${n}`];
 }
 function render() {
@@ -46,13 +46,13 @@ function render() {
       <div class="hm-tabs ${myFrames().length ? 'tight' : ''}">${cats.map((c) => `<button class="hm-tab ${S.tplCat === c.id ? 'on' : ''}" data-cat="${c.id}">${c.label}</button>`).join('')}</div>
       <div class="hm-wall">${cols.map((c) => `<div>${c.l.map(card).join('')}</div>`).join('')}</div>
     </div>
-    <div class="hm-bar"><img alt=""><div><b></b><small></small></div><button class="btn lg y" data-act="use">Lên hình</button></div>
+    <div class="hm-bar"><img alt=""><div><b></b><small></small></div><button class="btn lg y" data-act="use">${mico('camExt', 20)}Lên hình</button></div>
     <div class="hm-side">
       <div class="hm-top">${LOGO_BTN}${UP}</div>
       <div class="hm-321"><i aria-hidden="true">3</i><i aria-hidden="true">2</i><i aria-hidden="true">1</i><button data-act="cam" aria-label="Lên hình">${CAM321}</button></div>
       <div class="hm-big"><img alt=""></div>
       <div class="hm-name"><b></b><small></small></div>
-      <button class="btn lg y" data-act="use">Lên hình</button>
+      <button class="btn lg y" data-act="use">${mico('camExt')}Lên hình</button>
     </div>
   </div>`;
   const q = (s) => app.querySelector(s), items = [...app.querySelectorAll('.hm-it')], sc = q('.hm-sc'), tabs = q('.hm-tabs'), bars = [q('.hm-bar'), q('.hm-side')];

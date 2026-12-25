@@ -55,7 +55,7 @@ const page = () => `
       <button class="cbtn clear" data-a="back" aria-label="Về trang chủ">${BACK}</button>${LOGO_BTN}
       <div class="cx-acts">
         <button class="cx-cb" data-a="flash" aria-label="Flash">${swapIcons(['boltSlash', 'bolt'], +flash)}</button>
-        <button class="cx-cb" data-a="switch" aria-label="Đổi camera trước/sau">${swapIcons(['camSwitch', 'webcam', 'camExt'], isWide() ? 1 : 0)}</button>
+        <button class="cx-cb ${isWide() ? 'on' : ''}" data-a="switch" aria-label="Đổi camera trước/sau">${swapIcons(['camSwitch', 'webcam', 'camExt'], isWide() ? 1 : 0)}</button>
         <button class="cx-cb" data-a="timer">${swapIcons(TIMERS.map((x) => x[1]), TIMERS.findIndex((x) => x[0] === timer))}</button>
       </div>
       <button class="cx-export" data-a="export">Xuất</button>
@@ -73,7 +73,7 @@ const page = () => `
       </div>
       <i class="cx-shade"></i>
     </div>
-    <button class="cx-big" data-a="big" aria-label="Đổi khung"><img alt=""></button>
+    <div class="cx-big"><img alt=""><div></div></div>
     <button class="btn lg y cx-done" data-a="done">Xuất ảnh</button>
     <div class="cx-tools">
       ${SLIDER}
@@ -121,12 +121,14 @@ function render() {
 
   // ----- khung và các ô ảnh -----
   const aim = (i) => { idx = i; whole = false; camTarget(i); };
+  // chạm vào một ô: chụp (lại) ô đó
+  const pick = (i) => {
+    if (running || shooting) return;
+    if (inKho()) { idx = i; sel = shotAt(i); drawKho(); return; }
+    if (i !== idx || whole) { aim(i); drawBoard(); }
+  };
   const board = cameraBoard(main, {
-    pick(i) {
-      if (running || shooting) return;
-      if (inKho()) { idx = i; sel = shotAt(i); drawKho(); return; }
-      if (i !== idx || whole) { aim(i); drawBoard(); }
-    },
+    pick,
     // chạm vào phần khung ngoài các ô: thu ra xem cả bộ, chạm lần nữa thì quay về ô đang chụp
     toggle() { if (running || shooting || inKho() || !hasPhotos()) return; whole = !whole; drawBoard(); },
   });
@@ -248,6 +250,14 @@ function render() {
     tray.stack(); drawFull();
     if (S.shots.length) drawKho(); else closeKho();
   };
+  // khung to ở bảng trái (MacBook): mỗi ô ảnh là một nút, bấm để chụp lại ô đó. Đổi khung thì bấm hình khung nhỏ cạnh nút chụp
+  const bigImg = app.querySelector('.cx-big img'), bigCells = bigImg.nextElementSibling;
+  const drawBig = () => {
+    bigCells.innerHTML = t.slots.map((r, i) => `<button data-cell="${i}" aria-label="${shotAt(i) ? 'Chụp lại' : 'Chụp'} ảnh ${i + 1}" style="left:${r.x / t.w * 100}%;top:${r.y / t.h * 100}%;width:${r.w / t.w * 100}%;height:${r.h / t.h * 100}%"></button>`).join('');
+  };
+  bigCells.onclick = (e) => { const b = e.target.closest('[data-cell]'); if (b) pick(+b.dataset.cell); };
+  const placeBig = () => { bigCells.style.cssText = `left:${bigImg.offsetLeft}px;top:${bigImg.offsetTop}px;width:${bigImg.offsetWidth}px;height:${bigImg.offsetHeight}px`; };
+  bigImg.onload = placeBig;
   // hình khung đang dùng ở bên phải nút chụp: ảnh đã chụp nằm trong ô, ô đang chụp màu vàng, ô còn trống màu đen
   const drawCurrentFrame = () => {
     const im = q('frame').querySelector('img'), now = t;
@@ -255,7 +265,7 @@ function render() {
       if (now !== t || !open()) return;
       im.src = mini(now.id, 240, { empty: '#000', mark: whole ? -1 : idx });
       im.style.cssText = now.w > now.h ? 'width:55px' : 'height:55px';
-      if (isWide()) q('big').firstElementChild.src = mini(now.id, 800, { empty: '#000', mark: whole ? -1 : idx }); // màn lớn: khung xem to ở bảng bên trái
+      if (isWide()) { bigImg.src = mini(now.id, 800, { empty: '#000', mark: whole ? -1 : idx }); drawBig(); } // màn lớn: khung xem to ở bảng bên trái
     };
     if (now.loadSmall) now.loadSmall().then(set, set); else set();
   };
@@ -272,7 +282,6 @@ function render() {
     if (hasPhotos()) saveDraft();
   }
   q('done').onclick = () => q('export').click();
-  q('big').onclick = () => q('frame').click();
   q('frame').onclick = () => {
     camx.classList.toggle('pickf');
     q('frame').setAttribute('aria-label', picking() ? 'Xong' : 'Đổi khung');
@@ -321,11 +330,11 @@ function render() {
     if (vf.classList.contains('wait')) settle();
     drawFlash();
   };
-  // MacBook: nút hiện đúng loại camera đang dùng, webcam của máy hay máy ảnh cắm ngoài (vàng). Điện thoại: icon đổi trước / sau
+  // MacBook: nút hiện đúng loại camera đang dùng, webcam của máy hay máy ảnh cắm ngoài, luôn vàng vì đang dùng. Điện thoại: icon đổi trước / sau
   const drawSwitch = () => {
     const b = q('switch'), ext = isWide() && !!(currentCamera() || {}).ext;
     showIcon(b, !isWide() ? 0 : ext ? 2 : 1);
-    b.classList.toggle('on', ext);
+    b.classList.toggle('on', isWide());
     b.setAttribute('aria-label', isWide() ? 'Chọn camera' : 'Đổi camera trước/sau');
   };
   const useCamera = async (c) => {
@@ -531,7 +540,7 @@ function render() {
   };
 
   // ----- mở trang -----
-  const watch = new ResizeObserver(() => board.resize());
+  const watch = new ResizeObserver(() => { board.resize(); placeBig(); });
   cleanup = () => {
     stopRun();
     clearTimeout(later);
@@ -542,7 +551,7 @@ function render() {
     video.srcObject = null;
   };
   buildCards(); drawAdjust(); drawTimer(); tray.stack(); drawFull(); drawBoard(); mirror();
-  watch.observe(main);
+  watch.observe(main); watch.observe(bigImg.parentNode);
   connect();
   const first = t.slots[0];
   recorder.start(S.shots.map((x) => x.clip).find((c) => c && c.chunks), first.w / first.h);

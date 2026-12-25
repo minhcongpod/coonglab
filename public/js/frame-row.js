@@ -30,7 +30,7 @@ const sizeOf = (t) => {
   const k = PX / Math.max(t.w, t.h), w = Math.round(t.w * k), h = Math.round(t.h * k);
   return `width:${w * SIDE / PX}px;height:${h * SIDE / PX}px`;
 };
-const labelOf = (t) => (t.cat === 'basic' ? `Khung trắng ${t.slots.length} ảnh` : esc(t.name));
+const labelOf = (t) => (t.cat === 'basic' ? `${t.name} ${t.slots.length} ảnh` : esc(t.name));
 
 /**
  * @param {HTMLElement} root

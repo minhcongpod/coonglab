@@ -67,7 +67,8 @@ export function cameraBoard(main, { pick, toggle }) {
       const w = t.w * k;
       x = W / 2 - (r.x + r.w / 2) * k;
       if (!isWide()) x = w >= W ? Math.min(0, Math.max(W - w, x)) : (W - w) / 2; // điện thoại: khung luôn phủ kín bề ngang; màn lớn: ô luôn ở chính giữa
-      y = Math.min(TOP, (H - r.h * k) / 2) - r.y * k;
+      const mid = (H - r.h * k) / 2;
+      y = (r.w > r.h ? mid : Math.min(TOP, mid)) - r.y * k; // ô ngang thấp nên nằm giữa vùng nhìn
     }
     box = { x, y, w: t.w * k, h: t.h * k };
     zoom.reset();

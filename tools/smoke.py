@@ -233,9 +233,29 @@ async def flow_cameras(b):  # MacBook có webcam và máy ảnh cắm ngoài: ic
     await g.click('[data-act=use]:visible'); await g.wait_for_timeout(3000); check('MacBook: máy ảnh ngoài thì icon máy ảnh, vàng', await g.evaluate(icon) == 'camExt vàng', await g.evaluate(icon))
     await g.click('[data-a=switch]'); await g.wait_for_timeout(400); if_ = await g.evaluate("[...document.querySelectorAll('.cx-cams .mico')].map((e) => e.getAttribute('style').match(/cam\\/(\\w+)/)[1]).join()")
     check('danh sách camera: đúng icon từng loại', if_ == 'webcam,camExt,check', if_)
-    await g.click('.cx-cams button:has-text("FaceTime")'); await g.wait_for_timeout(2000); check('chọn webcam: nút đổi sang icon webcam', await g.evaluate(icon) == 'webcam', await g.evaluate(icon))
+    await g.click('.cx-cams button:has-text("FaceTime")'); await g.wait_for_timeout(2000); check('chọn webcam: nút đổi sang icon webcam, vẫn vàng', await g.evaluate(icon) == 'webcam vàng', await g.evaluate(icon))
+    await shoot_by_hand(g)
+    for _ in range(2): await g.click('[data-a=shoot]'); await g.wait_for_timeout(1700)
+    ids = "import('/js/state.js').then(({ S }) => S.slots.map((s) => s.photo && s.photo.id))"; old = await g.evaluate(ids)
+    khop = await g.evaluate("(() => { const a = document.querySelector('.cx-big img').getBoundingClientRect(), b = document.querySelector('.cx-big div').getBoundingClientRect(); return Math.abs(a.x - b.x) + Math.abs(a.y - b.y) + Math.abs(a.width - b.width) + Math.abs(a.height - b.height); })()"); check('khung ở bảng trái: vùng bấm khớp hình', khop < 2, khop)
+    await g.click('.cx-big [data-cell="0"]'); await g.wait_for_timeout(900); mo = await g.locator('.pickf').count(); await g.click('[data-a=shoot]'); await g.wait_for_timeout(1700); new = await g.evaluate(ids)
+    check('bấm ô 1 ở bảng trái: chụp lại đúng ô 1, không mở bảng khung', mo == 0 and new[0] != old[0] and new[1:] == old[1:], (old, new))
+    await g.click('[data-a=frame]'); await g.wait_for_timeout(400); check('bấm khung nhỏ: mở bảng chọn khung', await g.locator('.pickf').count() == 1)
     check('không có lỗi', not g.errs, g.errs); await c.close()
     c, g = await page(b); await g.click('[data-act=use]:visible'); await g.wait_for_timeout(1500); check('điện thoại: giữ icon đổi trước / sau', await g.evaluate(icon) == 'camSwitch', await g.evaluate(icon)); await c.close()
+
+async def flow_ngang(b):  # khung ảnh ngang 4:3
+    for tpl, n, giay in (('basic-1n', 1, (1800, 1200)), ('basic-6n', 6, (1200, 1800))):
+        c, g = await page(b); await g.click(f'[data-cat="{n}"]'); await g.wait_for_timeout(500); await g.evaluate(f"document.querySelector('[data-tpl={tpl}]').click()")
+        check(f'{tpl}: tên khung', await g.inner_text('.hm-bar b') == 'Khung trắng ngang')
+        await g.click('[data-act=use]:visible'); await g.wait_for_timeout(1800); await shoot_by_hand(g)
+        r = await g.evaluate("(() => { const a = document.querySelector('.cx-vf').getBoundingClientRect(), b = document.querySelector('.cx-main').getBoundingClientRect(); return [a.width / a.height, (a.y + a.height / 2) - (b.y + b.height / 2)]; })()"); check(f'{tpl}: ô ngắm 4:3, nằm giữa', abs(r[0] - 4 / 3) < .02 and abs(r[1]) < 3, r)
+        for _ in range(n): await g.click('[data-a=shoot]'); await g.wait_for_timeout(1700)
+        await g.click('[data-a=export]'); await g.wait_for_timeout(1500); _, data = await save(g); im = Image.open(io.BytesIO(data)); check(f'{tpl}: xuất đúng cỡ giấy', im.size == giay, im.size)
+        wh = await g.evaluate("import('/js/state.js').then(({ S }) => [S.shots[0].photo.w, S.shots[0].photo.h])"); check(f'{tpl}: ảnh lẻ ngang, đủ nét', abs(wh[0] / wh[1] - 4 / 3) < .02 and wh[0] >= 1000, wh)
+        if CHROME: await g.click('.xp-it.k-clip'); name, data = await save(g); check(f'{tpl}: lưu clip ngang', name.endswith('.mp4') and len(data) > 50000, (name, len(data)))
+        await g.click('.xp-it.k-sheet'); await g.click('.xp-act [data-a=frame]'); await g.wait_for_timeout(400); await g.evaluate("document.querySelector('.p-frame [data-n=\"1\"]').click()"); await g.evaluate("document.querySelector('.p-frame [data-id=basic-1]').click()"); await g.click('[data-a=apply]'); await g.wait_for_timeout(600)
+        _, data = await save(g); check(f'{tpl}: đổi sang khung dọc vẫn xuất được', Image.open(io.BytesIO(data)).size == (1200, 1800)); check('không có lỗi', not g.errs, g.errs); await c.close()
 
 async def main():
     html = open(JS + '../index.html').read()
@@ -245,7 +265,7 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path=CHROME, args=['--enable-unsafe-swiftshader'])
         with tempfile.TemporaryDirectory() as tmp:
-            for f in (flow_camera(b), flow_files(b, tmp), flow_share(b), flow_cameras(b), flow_edge(b)): await f
+            for f in (flow_camera(b), flow_files(b, tmp), flow_share(b), flow_cameras(b), flow_ngang(b), flow_edge(b)): await f
         await b.close()
     print('\nTất cả đạt' if not bad else f'\nHỎNG {len(bad)}: ' + '; '.join(bad))
     sys.exit(bool(bad))
