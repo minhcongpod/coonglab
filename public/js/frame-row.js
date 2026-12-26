@@ -1,4 +1,4 @@
-// Bảng chọn khung: tab theo số ảnh, hàng khung, nút tải khung lên, dùng ở màn chụp và trang Xuất.
+// Bảng chọn khung: tab theo số ảnh, hàng khung, nút tải khung lên, dùng ở màn chụp.
 import { S, nSlots, tplNow } from './state.js';
 import { CATEGORIES, TEMPLATES, THEMES } from './templates.js';
 import { UPLOAD, addFrame } from './custom.js';
@@ -79,7 +79,7 @@ function frameRow(root, pick) {
 const TABS = [...THEMES, 1, 2, 4, 6]; // số: khung có bấy nhiêu ảnh
 // tab có khung đang dùng; 0: không tab nào có (khung tải lên có số ảnh lạ), khi đó hiện mọi khung
 const tabOf = (t) => (TABS.includes(t.cat) ? t.cat : TABS.includes(t.slots.length) ? t.slots.length : 0);
-/** Bảng chọn khung đầy đủ, dùng chung cho màn chụp và trang Xuất. */
+/** Bảng chọn khung đầy đủ. */
 export function framePicker(root, pick) {
   root.insertAdjacentHTML('beforeend', `<div class="cx-ftabs">${TABS.map((k) => `<button data-n="${k}">${CATEGORIES.find((c) => c.id === `${k}`).label}</button>`).join('')}</div>`);
   const tabs = [...root.querySelector('.cx-ftabs').children], drawRow = frameRow(root, pick);

@@ -54,20 +54,11 @@ export function slideEdge(el, dy) {
   el.animate([{ translate: `0 ${dy}px` }, { translate: '0 0' }], { duration: 560, easing: SMOOTH, pseudoElement: '::after' });
 }
 
-// Bảng chỉnh ở trang Xuất: trượt từ dưới lên khi mở, trượt xuống khi đóng. Trả về hàm kết thúc ngay. done: chạy một lần khi xong
-export function slideSheet(els, dy, out, done = () => {}) {
-  let over = false;
-  const run = OFF ? [] : els.map((el) => el.animate([{ translate: `0 ${out ? 0 : dy}px` }, { translate: `0 ${out ? dy : 0}px` }], { duration: out ? 300 : 380, easing: out ? 'cubic-bezier(.4,0,.6,1)' : SMOOTH, fill: 'both' }));
-  const end = () => { if (over) return; over = true; done(); run.forEach((a) => a.cancel()); };
-  if (run.length) run[0].finished.then(end, () => {}); else end();
-  return end;
-}
-
 // ----- vào trang -----
 const byTop = (a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top;
 const BLOCKS = {
   home: (q) => [...q('.hm-321 > *'), ...q('.hm-tabs'), ...q('.hm-it').sort(byTop), ...q('.hm-bar')],
-  camera: (q) => q('.cx-main, .cx-slider, .cx-left, .cx-shutter, .cx-frm'),
+  camera: (q) => q('.cx-main, .cx-left, .cx-shutter, .cx-frm'),
   export: (q) => q('.xp-view, .xp-it, .xp-act button'),
   shared: (q) => q('.busy, .sh-msg > *'),
   frames: (q) => q('.fr-tabs, .fr-box, .fr-act .btn'),
@@ -118,7 +109,7 @@ export async function swapPage(page, root, change) {
 
 // ----- bấm nút: lún xuống rồi nảy -----
 const PRESS = 'button, a.btn';
-const WIDE = '.btn, .hm-it, .hm-tab, .cx-adj, .xp-fr, .xp-it, .cx-ftabs button, .xp-fonts button, .hm-321 button';
+const WIDE = '.btn, .hm-it, .hm-tab, .cx-adj, .xp-fr, .xp-it, .cx-ftabs button, .hm-321 button';
 const KEYS = ['k', 'n', 'id', 'cat', 'slot', 'c', 'f', 'a', 'tpl'];
 let held = null, hold = null, wait = 0;
 const letGo = () => { clearTimeout(wait); if (hold) hold.cancel(); held = hold = null; };
@@ -140,7 +131,7 @@ export function bouncy(root) {
   root.addEventListener('pointerdown', (e) => {
     const b = e.target.closest(PRESS);
     letGo();
-    if (!b || b.disabled || b.closest('.tx-layer')) return; // tay nắm của chữ: kéo, không nảy
+    if (!b || b.disabled) return;
     held = b;
     hold = b.animate({ scale: [1, b.matches(WIDE) ? 0.94 : 0.84] }, { duration: 110, easing: 'ease-out', fill: 'forwards' });
   }, true);

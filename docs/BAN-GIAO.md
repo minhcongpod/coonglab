@@ -4,14 +4,14 @@ Cập nhật: 24/12/2026.
 
 ## 1. App là gì
 
-**Coong Lab** (https://coonglab.web.app) là web app chỉnh ảnh và ghép khung của nhà Coong (cùng hệ với Coong Cafe, Coong Nợ): chụp hoặc tải ảnh, ghép vào khung template, chỉnh bộ lọc, thêm chữ, rồi xuất ảnh JPG đúng khổ in 300dpi để lưu, chia sẻ hoặc in lấy liền. PRD và thiết kế: Project "Coong Lab" trên claude.ai, Figma file `zPMuqeH5Ps1noce052zdpf` trang **Lab** (node `565:3208`). Các màn đúng với app hiện tại: section `734:908`, bảng node ở `design/FIGMA.md`.
+**Coong Lab** (https://coonglab.web.app) là web app chỉnh ảnh và ghép khung của nhà Coong (cùng hệ với Coong Cafe, Coong Nợ): chụp hoặc tải ảnh, ghép vào khung template, chỉnh bộ lọc, rồi xuất ảnh JPG đúng khổ in 300dpi để lưu, chia sẻ hoặc in lấy liền. PRD và thiết kế: Project "Coong Lab" trên claude.ai, Figma file `zPMuqeH5Ps1noce052zdpf` trang **Lab** (node `565:3208`). Các màn đúng với app hiện tại: section `734:908`, bảng node ở `design/FIGMA.md`.
 
 ## 2. Hạ tầng
 
 - **Firebase project:** `coonglab` (gói Spark miễn phí). **Hosting site:** `coonglab` → coonglab.web.app.
 - **Storage** (cần gói Blaze, xem mục 4d): chỉ cho link xem ảnh 24 giờ. Chưa bật thì MacBook tự ẩn mã QR, nút chia sẻ báo chưa tạo được link.
 - Ngoài ra chỉ dùng Hosting + Analytics (`public/js/firebase.js`, tải sau 1,5 giây, lỗi thì bỏ qua). Không có Firestore, ngoài link 24 giờ thì không lưu ảnh lên máy chủ: mọi xử lý ảnh chạy trên máy người dùng.
-- Không build. Thư viện ngoài: Google Fonts (Space Grotesk, Patrick Hand, Space Mono, đều có tiếng Việt), Firebase JS SDK 10.12.2 từ gstatic.
+- Không build. Thư viện ngoài: Google Fonts (Space Grotesk), Firebase JS SDK 10.12.2 từ gstatic.
 
 ## 3. Deploy
 
@@ -37,7 +37,7 @@ Sắp lại ngày 23/12/2026: mỗi trang một file, phần dùng chung tách r
 |---|---|
 | `home.js` | Trang chủ, tường ảnh |
 | `camera.js` | Màn chụp: bố cục, hẹn giờ, chụp, nối các phần bên dưới |
-| `export.js`, `export-text.js` | Trang Xuất; bảng chữ (màu, nền, font) |
+| `export.js` | Trang Xuất: xem, cắt clip, lưu (MacBook: in) |
 | `frames.js` | Trang khung của bạn (`/khung`) |
 
 **Nền chung**
@@ -49,7 +49,7 @@ Sắp lại ngày 23/12/2026: mỗi trang một file, phần dùng chung tách r
 | `ui.js` | Icon, logo, toast, màn chờ, bảng hỏi (`sheet`) |
 | `util.js` | Canvas tạm, mở ảnh, `onFrame` (gộp việc theo khung hình khi kéo) |
 | `swipe.js` | Vuốt sang phải (hoặc kéo chuột) để quay lại, kiểu Coong Nợ: trang chạy theo tay 60% và mờ dần, quá 80px thì mờ hẳn, trang trước hiện dần (`dragPage`, `swapPage` trong `fx.js`). Trang khai `stays` nếu lúc đó nút back chỉ hỏi lại hoặc đóng bảng. Chỗ kéo ngang có việc khác thì thêm vào `BUSY` |
-| `zoom.js` | Hai ngón để phóng ảnh (tối đa 5 lần), đã phóng thì kéo một ngón; bấm vẫn là bấm. Dùng ở màn chụp lúc xem cả khung và ở trang Xuất với ảnh ghép, ảnh lẻ (không cho clip, không khi sửa chữ). Vùng đang phóng có lớp `.zoomed`, `swipe.js` bỏ qua để không quay lại nhầm. `pinchValue`: hai ngón zoom camera trên màn chụp, 1 tới 3 lần, giữ nguyên giữa các ảnh, đổi camera trước/sau thì về 1. Zoom bằng cách cắt hình (`zoom` trong `view.js`), ảnh, ảnh gốc và clip cùng một vùng. Thu dưới 1 (tới 0,5) là góc rộng: `setLens` trong `camera-stream.js` bảo máy đổi sang ống kính siêu rộng, chỉ khi camera báo có (`zoom.min < 1`: camera sau iPhone 11 trở lên, iOS 17 trở lên; camera trước iPhone không có) |
+| `zoom.js` | Hai ngón để phóng ảnh (tối đa 5 lần), đã phóng thì kéo một ngón; bấm vẫn là bấm. Dùng ở màn chụp lúc xem cả khung và ở trang Xuất với ảnh ghép, ảnh lẻ (không cho clip). Vùng đang phóng có lớp `.zoomed`, `swipe.js` bỏ qua để không quay lại nhầm. `pinchValue`: hai ngón zoom camera trên màn chụp, 1 tới 3 lần, giữ nguyên giữa các ảnh, đổi camera trước/sau thì về 1. Zoom bằng cách cắt hình (`zoom` trong `view.js`), ảnh, ảnh gốc và clip cùng một vùng. Thu dưới 1 (tới 0,5) là góc rộng: `setLens` trong `camera-stream.js` bảo máy đổi sang ống kính siêu rộng, chỉ khi camera báo có (`zoom.min < 1`: camera sau iPhone 11 trở lên, iOS 17 trở lên; camera trước iPhone không có) |
 | `fit.js`, `fx.js`, `firebase.js` | Co giãn màn hình; chuyển động (trang mới: thêm khối vào `BLOCKS`; hàng hiện lần lượt trái qua phải hoặc trên xuống: `LINES`, `lineIn`); Analytics |
 
 **Camera**
@@ -59,7 +59,7 @@ Sắp lại ngày 23/12/2026: mỗi trang một file, phần dùng chung tách r
 | `camera-stream.js` | Mở, đổi, tạm tắt, tắt hẳn camera; đèn flash |
 | `camera-board.js` | Khung thật phóng to trên màn chụp: camera nằm trong ô đang chụp, trượt sang ô kế, thu ra cả khung; viền nút chụp |
 | `view.js` | Cắt hình đúng khung ngắm |
-| `live.js` | Làm đẹp trên khung ngắm, trạng thái Auto |
+| `live.js` | Bộ lọc trên khung ngắm, mức mặc định (`DEF`) |
 | `hand.js` | Nhận chữ V để bắt đầu chụp |
 | `face.js`, `face-worker.js` | Tìm khuôn mặt bằng MediaPipe (tải từ jsDelivr, chỉ khi dùng Son hoặc Mắt), chạy ở luồng riêng để không khựng nút bấm và hiệu ứng. Máy cũ không chạy được luồng riêng thì tự về luồng chính. Worker phải là kiểu cũ, không phải module |
 | `beauty.js` | Bộ vẽ WebGL. Thuật toán GPUPixel, LUT ở `public/img/beauty/` |
@@ -71,19 +71,18 @@ Sắp lại ngày 23/12/2026: mỗi trang một file, phần dùng chung tách r
 | File | Nội dung |
 |---|---|
 | `photo.js` | Mở file, tạo 3 cỡ ảnh, trả bộ nhớ (`freePhoto`) |
-| `render.js` | Vẽ ảnh ghép và chữ, `exportBlob` (JPEG đúng cỡ in) |
+| `render.js` | Vẽ ảnh ghép, `exportBlob` (JPEG đúng cỡ in) |
 | `previews.js` | Ảnh khung thu nhỏ, có nhớ lại (`mini`, `wallThumb`) |
 | `templates.js`, `custom.js` | Khung có sẵn; khung khách tải lên |
-| `frame-row.js` | Bảng chọn khung (`framePicker`): tab, hàng khung, nút tải khung, dùng ở màn chụp và trang Xuất |
-| `adjust.js`, `filter.js` | Thẻ bộ lọc và thanh trượt dùng chung; phiên chỉnh lại từ ảnh gốc |
-| `words.js` | Gõ, kéo, xoay chữ |
+| `frame-row.js` | Bảng chọn khung (`framePicker`): tab, hàng khung, nút tải khung, dùng ở màn chụp |
+| `adjust.js` | Thẻ bộ lọc và thước chạm của màn chụp |
 | `clip.js`, `clip-plan.js`, `clip-fx.js`, `clip-job.js`, `trim-bar.js`, `mp4.js` | Dựng, phát, cắt clip; tính nhịp; flash và đoạn kết; việc dựng ở nền; thanh cắt; ghép file MP4 |
 | `save.js` | Lưu file, bảng chia sẻ của iPhone |
 
 Quy ước:
 - **Thêm file js** thì thêm dòng `modulepreload` vào `index.html` (smoke.py có kiểm).
 - Canvas tạm dùng xong gọi `freeCanvas`. Listener gắn vào `document`/`window` trong một trang phải gỡ ở `leave`.
-- Việc nặng khi kéo (thanh trượt, chữ) đi qua `onFrame`, mỗi khung hình tối đa một lần. Kéo chỉ đổi lớp và style, không dựng lại HTML.
+- Việc nặng khi kéo (thước chạm) đi qua `onFrame`, mỗi khung hình tối đa một lần. Kéo chỉ đổi lớp và style, không dựng lại HTML.
 - Thứ tự ô (`slots`) cũng là thứ tự chụp, thứ tự ảnh lẻ và thứ tự clip: hết cột trái từ trên xuống rồi sang cột phải (24/12/2026).
 - Thêm khung mới: thêm một phần tử vào `TEMPLATES` trong `templates.js` (`w`, `h` theo pixel 300dpi, `slots`, `bg`, `fg`).
 
@@ -91,21 +90,17 @@ Quy ước:
 
 1. **Trang chủ** (`home.js`, tường ảnh, Figma `704:836`): logo, nút tròn tải khung, hàng 3 · 2 · 1 · máy ảnh (chạm ô máy ảnh là vào chụp), tab Tất cả / New Year / Của tôi (chỉ khi máy có khung tự tải) / 1 / 2 / 4 / 6 ảnh dính trên đầu khi cuộn, lưới so le 2 cột (xoay ngang 4 cột) khung có ô ảnh màu đen như nền, không dùng ảnh mẫu (từ 24/12/2026; `wallThumb`, vẽ lần lượt từng khung), khung đang chọn viền vàng và dấu tích, thanh dưới luôn hiện khung đang chọn và nút **Lên hình**. Thứ tự khung ở tường: `wallOrder`. Chạm lại vào khung của mình đang chọn thì mở trang khung để xem to hoặc xoá.
 2. **Chụp ảnh** (`camera.js`): xem mục 4b. Nút Back: chưa có ảnh nào thì về thẳng trang chủ; đã có ảnh thì hỏi "Bỏ bộ ảnh này?", chọn Rời đi là xoá cả bộ (`dropSet`). Mỗi lần chụp, riêng khung ngắm tối lại một nhịp (`.cx-blink`); màn hình chỉ sáng trắng khi bật flash với camera trước.
-3. **Xuất** (`export.js`, chữ ở `words.js`, bộ lọc ở `filter.js`; Figma `682:1481`): xem to một thứ, dải chọn 52px gồm ảnh ghép, clip hậu trường (nếu có) và từng ảnh lẻ.
-   - Nút quay lại: về thẳng màn chụp để chụp lại (đang mở bảng khung/chữ/bộ lọc thì bỏ thay đổi, đóng bảng). Nút **Mới**: popup giữa màn hình hỏi lại, rồi về trang chủ chọn khung, chụp bộ mới. Nút **✓**: giữ thay đổi.
-   - **Đổi khung**: chỉ cho ảnh ghép (chọn ảnh lẻ thì nút mờ). Chọn được mọi khung (24/12/2026), cùng bảng tab với màn chụp (đã bỏ tab Tất cả 25/12/2026, mở ra ở tab có khung đang dùng) (`framePicker` trong `frame-row.js`). Khung ít ô hơn: ảnh xếp theo thứ tự ô, ảnh dư vẫn ở dải ảnh lẻ và clip. Khung nhiều ô hơn: ô thiếu để đen, chạm vào ô để chụp thêm.
-   - **Chữ**: chữ mới hiện ngay giữa ảnh để khách biết mà kéo (24/12/2026), chữ thêm sau nằm dưới chữ trước. chọn ảnh ghép thì chữ nằm trên ảnh ghép (`S.texts`), chọn ảnh lẻ thì chữ thuộc ảnh đó (`S.slots[i].texts`) và đi theo ảnh vào ảnh ghép. Mỗi chữ có text, font, color, x, y, size theo tỉ lệ, rot, bg. Kéo để dời, kéo góc hoặc 2 ngón để đổi cỡ và xoay, nút chữ A đầu hàng font đổi nền (không, đặc, mờ), chạm lại để sửa, × để xoá. 6 font Google có tiếng Việt (`FONTS` trong `render.js`), 9 màu.
-   - **Bộ lọc**: ảnh lẻ thì chỉnh ảnh đó, ảnh ghép thì chỉnh mọi ảnh. Vẽ lại từ ảnh gốc (`photo.raw`) với `photo.params` lúc chụp nên thanh trượt bắt đầu đúng mức đang có, kéo về 0 là ra ảnh gốc. Clip hậu trường không đổi theo.
+3. **Xuất** (`export.js`; Figma `796:4893`, POD rút gọn 21:26 ngày 26/12/2026): xem to một thứ, dải chọn 52px gồm ảnh ghép, clip hậu trường (nếu có) và từng ảnh lẻ, dưới cùng là nút lưu (MacBook có thêm nút In). Đã bỏ hẳn đổi khung, thêm chữ, bộ lọc ở trang này: khung và bộ lọc chọn ở màn chụp, ảnh không giữ bản gốc chưa lọc nữa.
+   - Nút quay lại: về thẳng màn chụp để chụp lại hoặc đổi khung.
    - **Lưu**: iPhone mở bảng chia sẻ (có Lưu hình ảnh và gửi đi), máy khác tải file. iPhone đòi thao tác chạm mới cho mở bảng này, nên tạo file lâu quá thì hiện thêm nút xác nhận (`nativeShare`).
    - Chụp không bao giờ được im lặng mất ảnh: `takeShot` ghi ảnh vào ô trước mọi việc khác, làm đẹp hoặc nhận diện mặt lỗi thì lấy ảnh gốc của camera, lỗi khác thì hiện thông báo. `beauty.js` tự tải lại bộ nhận diện sau 5 lỗi liên tiếp. Canvas dùng xong trả bộ nhớ ngay (iPhone có giới hạn).
-   - Mở bảng khung / chữ / bộ lọc thì ảnh giữ nguyên cỡ và vị trí: dải chọn và hàng nút chỉ ẩn đi (`visibility`), bảng nằm đè lên chỗ đó.
-   - Gõ chữ: nút ✓ trên bàn phím iPhone (blur) = nút ✓ vàng, về màn chữ và kéo được ngay. Nút nền chữ (`.xp-bg`) nằm đầu hàng màu, cùng 8 màu vừa một hàng không phải cuộn (bỏ màu cam, 25/12/2026). Icon đổi khung là `img/cam/khung.svg`; SVG được trình duyệt nhớ đệm nên đổi hình icon thì đổi luôn tên file.
+   - SVG được trình duyệt nhớ đệm nên đổi hình icon thì tăng số `?v=` trong `mico` (`ui.js`).
 - Ảnh ghép không áp thêm màu; màu và làm đẹp nằm sẵn trong từng ảnh.
-- **Clip hậu trường** (`clip.js`, `mp4.js`), theo quy tắc POD đưa ngày 26/12/2026: chỉ ảnh chụp bằng **đếm ngược 5 giây** mới có clip (kể cả chạm vào ô để chụp lại, vì lúc đó luôn đếm 5 giây). Chụp tay hoặc chọn ảnh từ máy thì không; kho không có tấm nào hẹn giờ thì trang Xuất không có mục clip. Các cảnh nối theo thứ tự chụp trong kho, mỗi cảnh là những giây ngay trước lúc bấm chụp, đúng tốc độ thật. Độ dài mỗi cảnh theo tổng số ảnh trong kho (`shotSecs` trong `clip-plan.js`): 1 đến 2 ảnh 5 giây, 3 đến 4 ảnh 3 giây, 5 đến 9 ảnh 2 giây (POD sửa 12:46); quay được ngắn hơn thì lấy phần có. Cảnh trước hoà vào cảnh sau 0,3 giây, mỗi cảnh tiến gần 12%. Mỗi lúc bấm chụp có đèn flash (`clip-fx.js`): chớp mồi nhẹ rồi chớp chính, chỗ sáng loé trước, tắt dần trong khoảng 0,4 giây; không chớp dồn quá 3 lần một giây vì dễ gây khó chịu cho người nhạy với ánh sáng nháy. Đoạn kết (`outro`): các ảnh trong khung rơi nhanh chồng lên nhau trong 0,5 giây, bay về đúng ô trong 0,5 giây kèm một chớp nhẹ, thành bản in rồi giữ 2 giây tới hết clip. Giờ của từng khung hình được xếp lại cho đều (`evenTimes`); camera chậm hơn 27 hình/giây thì trộn hai khung liền nhau. Lúc đang ghép, trang Xuất phát tạm đoạn đầu kèm phần trăm. Máy ghi luôn giữ 5 giây gần nhất (`KEEP`) vì lúc chụp chưa biết kho sẽ có mấy ảnh, và chỉ ghi trong lúc đếm.
-- **Bộ lọc màn chụp** (26/12/2026, Figma 880:1887, cả điện thoại và MacBook): thước chạm (`bindRuler` trong `adjust.js`) thay thanh trượt: kim đứng giữa, vuốt thước hoặc chạm vào vạch, thả tay thì trôi theo quán tính rồi dừng êm, hút nhẹ ở 0, 25, 50, 75, 100. Dưới là 6 nút tròn, vòng vàng quanh icon là mức đang chỉnh, ở 0 thì không có vòng. Trang Xuất vẫn dùng thanh trượt cũ (`bindSlider`). Thanh trên điện thoại: icon 24, cách nhau 8, thứ tự đổi camera, flash, chữ V, hẹn giờ.
+- **Clip hậu trường** (`clip.js`, `mp4.js`), theo quy tắc POD đưa ngày 26/12/2026: chỉ ảnh chụp bằng **đếm ngược 5 giây** mới có clip (kể cả lúc chụp lại một ô). Chụp tay hoặc chọn ảnh từ máy thì không; kho không có tấm nào hẹn giờ thì trang Xuất không có mục clip. Các cảnh nối theo thứ tự chụp trong kho, mỗi cảnh là những giây ngay trước lúc bấm chụp, đúng tốc độ thật. Độ dài mỗi cảnh theo tổng số ảnh trong kho (`shotSecs` trong `clip-plan.js`): 1 đến 2 ảnh 5 giây, 3 đến 4 ảnh 3 giây, 5 đến 9 ảnh 2 giây (POD sửa 12:46); quay được ngắn hơn thì lấy phần có. Cảnh trước hoà vào cảnh sau 0,3 giây, mỗi cảnh tiến gần 12%. Mỗi lúc bấm chụp có đèn flash (`clip-fx.js`): chớp mồi nhẹ rồi chớp chính, chỗ sáng loé trước, tắt dần trong khoảng 0,4 giây; không chớp dồn quá 3 lần một giây vì dễ gây khó chịu cho người nhạy với ánh sáng nháy. Đoạn kết (`outro`): các ảnh trong khung rơi nhanh chồng lên nhau trong 0,5 giây, bay về đúng ô trong 0,5 giây kèm một chớp nhẹ, thành bản in rồi giữ 2 giây tới hết clip. Giờ của từng khung hình được xếp lại cho đều (`evenTimes`); camera chậm hơn 27 hình/giây thì trộn hai khung liền nhau. Lúc đang ghép, trang Xuất phát tạm đoạn đầu kèm phần trăm. Máy ghi luôn giữ 5 giây gần nhất (`KEEP`) vì lúc chụp chưa biết kho sẽ có mấy ảnh, và chỉ ghi trong lúc đếm.
+- **Bộ lọc màn chụp** (POD chốt 21:37 ngày 26/12/2026, Figma 880:3231, cả điện thoại và MacBook): hàng 9 nút tròn 52 cách nhau 8, vuốt ngang: Mịn da, Sáng da, Son, Mắt, Phơi sáng, Tương phản, Bão hoà, Sắc nét, Reset ở cuối. Đã bỏ Auto và Hạt phim. Mỗi lần mở camera về mức mặc định Mịn da 25, Sáng da 25, Sắc nét 100 (`DEF` trong `live.js`), bấm Reset cũng về mức này. Trên hàng nút là thước chạm (`bindRuler` trong `adjust.js`): kim đứng giữa, vuốt thước hoặc chạm vào vạch, thả tay thì trôi theo quán tính, hút nhẹ ở các vạch 0, 25, 50, 75, 100 phần trăm thước. Phơi sáng, Tương phản, Bão hoà chạy từ -100 tới 100, số 0 ở giữa. Vòng vàng quanh icon là mức đang chỉnh, số âm thì chạy ngược chiều, ở 0 thì không có vòng. Thanh trên điện thoại: icon 24, cách nhau 8, thứ tự đổi camera, flash, chữ V, hẹn giờ.
 - **Giơ chữ V để chụp** (`hand.js`, 26/12/2026): nút chữ V trên thanh trên để tắt bật; mỗi lần mở app MacBook bật sẵn, điện thoại tắt sẵn, không nhớ lựa chọn cũ. Giữ chữ V 1 giây là tự đếm 5 giây rồi chụp liền cả lượt tới khi kín khung. Đủ ảnh rồi thì mỗi lần giơ chụp thêm 1 ảnh, lần lượt thay ô 1, 2, 3..., ảnh cũ vẫn ở trong kho, tới khi kho đủ 9 ảnh; lúc này không hiện dòng nhắc chụp lại (chạm vẫn được). Chữ V chỉ chạy khi bật hẹn giờ 5s: tắt hẹn giờ thì chữ V tắt theo, bấm bật chữ V thì hẹn giờ bật theo. Chỉ nhìn phần hình trong ô đang chụp, xen kẽ cả hình với từng vùng phóng to (`ZONES`) để nhận được tay ở xa; chỉ nhìn lúc chờ (đang đếm, kho đầy, mở kho, chọn khung thì nghỉ). Vừa chụp hoặc vừa bấm dừng thì phải hạ tay rồi giơ lại. Dùng MediaPipe Hand Landmarker (7,8 MB, tải từ Google, chạy ở luồng riêng cùng `face-worker.js`); không tải được thì không hiện dòng nhắc, chụp như thường. Tắt thì không tải.
-- **Đủ ảnh** (26/12/2026, Figma 734:4070 và 862:1237): dưới khung có dòng "Chưa ưng? Chạm từng ô để chụp lại" (`.cx-again`, class `du` trên `.camx`), chỉ hiện khi đã đủ ảnh, không có ở khung 1 ảnh (class `mot`) và lúc bật chữ V; ẩn lúc mở kho, chọn khung, phóng to. Trang Xuất trên điện thoại: nút cách đáy trang 16, vùng dưới vẫn cao 200.
-- **Cắt clip** (`trim-bar.js`, 26/12/2026): chọn clip ở trang Xuất thì ba nút khung, chữ, bộ lọc được thay bằng thanh cắt kiểu iPhone, cả điện thoại và MacBook: nút phát, dải hình, hai tay nắm (xám khi chưa cắt, vàng khi đã cắt), vạch đang phát. Còn ít nhất 1 giây. Khoảng đã cắt nằm ở `job.range` (`clip-job.js`), mất khi kho đổi ảnh. Lưu thì `cutClip` (`clip.js`) cắt trên các khung đã nén, chỉ nén lại khúc lẻ dưới 1 giây ở đầu nên xong ngay, không giảm nét. Hình nhỏ trên dải lấy sẵn lúc dựng clip (`film`).
+- **Đủ ảnh** (26/12/2026, Figma 734:4070 và 862:1237): dưới khung có dòng "Chưa ưng? Chạm từng ô để chụp lại" (`.cx-again`, class `du` trên `.camx`), chỉ hiện khi đã đủ ảnh, không có ở khung 1 ảnh (class `mot`) và lúc bật chữ V; ẩn lúc mở kho, chọn khung, phóng to. Trang Xuất trên điện thoại: nút cách đáy trang 16.
+- **Cắt clip** (`trim-bar.js`, 26/12/2026): chọn clip ở trang Xuất thì hiện thanh cắt kiểu iPhone, điện thoại nằm trên dải chọn, MacBook nằm trên nút lưu: nút phát, dải hình, hai tay nắm (xám khi chưa cắt, vàng khi đã cắt), vạch đang phát. Còn ít nhất 1 giây. Khoảng đã cắt nằm ở `job.range` (`clip-job.js`), mất khi kho đổi ảnh. Lưu thì `cutClip` (`clip.js`) cắt trên các khung đã nén, chỉ nén lại khúc lẻ dưới 1 giây ở đầu nên xong ngay, không giảm nét. Hình nhỏ trên dải lấy sẵn lúc dựng clip (`film`).
 - Màn chỉnh sửa cũ (preset màu, cắt, xoay) đã bỏ hẳn khỏi mã ngày 23/12/2026 (`imageproc.js`, `beauty-panel.js` không còn).
 
 - **Khung cơ bản** (`TEMPLATES` trong `templates.js`): 4 khung 1 / 2 / 4 / 6 ảnh, nền trắng, không chữ, không logo. Giấy luôn 10 × 15 cm (1200 × 1800 px; khung 2 ảnh nằm ngang 1800 × 1200). Mọi ô tỉ lệ 4:5, toạ độ nằm trong `layout(n)`: lề trên/hai bên 48px (4 mm), khe giữa các hàng 24px, khe trục giữa = 2 × lề bên để cắt đôi chia 2 người; khung 6 ảnh lề trên = dưới = 48px, hai bên 79px. Khung Giáng sinh sẽ thiết kế sau; 10 kiểu khung cũ trên 4 bố cục này (gồm Noel) còn trong git, commit `238bc76`.
@@ -136,7 +131,7 @@ Quy ước:
 - Chụp xong: để yên 0,28 giây rồi khung trượt sang ô trống kế tiếp. Đủ ảnh: ẩn bộ lọc, thu ra cả khung (`.whole`), tạm dừng làm đẹp và ghi clip.
 - Chạm vào một ảnh để phóng lại và chụp thay ảnh đó. Chạm viền khung để xem cả khung, chạm lần nữa để quay về. Đang xem cả khung mà bấm nút chụp hoặc icon ảnh thì phóng về ô gần nhất trước, bấm lần nữa mới làm (để không thay nhầm ảnh).
 - `camTarget(-1)` = mở màn chụp ở chế độ xem cả khung.
-- Bộ lọc Mắt chỉ còn chiều to lên (0 đến 1). Nền thẻ bộ lọc đặc: `#1a1a1a`, đang chọn và Auto bật `#312701`, thẻ đang chọn thêm viền vàng 1px; ở màn chụp thẻ cao 66px, trang Xuất 76px.
+- Bộ lọc Mắt chỉ có chiều to lên (0 đến 1).
 - Khung ảnh tràn ra dưới thanh trên và bảng dưới, phủ đen 80% (`.cx-shade`). Chụp xong ô ảnh tối 20% một nhịp (`.cx-blink`), rồi khung trượt 0,8 giây sang ô kế tiếp.
 - Hình khung nhỏ bên phải nút chụp (24/12/2026): ảnh vừa chụp hiện ngay trong ô, ô đang chụp vàng, ô trống đen; bấm để mở phần đổi khung, lúc đó chỗ này thành nút ✓ vàng 44px để chốt khung.
 - Mở và đóng bảng chọn khung (24/12/2026): bộ lọc, bảng khung, kho ảnh đều cao `--ph` = 122px (màn thấp 106px) nên khung phía trên đứng yên (Figma `751:2134`); riêng lúc đủ ảnh thì ẩn hẳn phần này để xem khung to nhất (25/12/2026), nền bảng trượt theo (`slideEdge`); nền bảng đen 80% thêm một lớp đen dần xuống đáy; hình khung nhỏ thu lại thành nút ✓, thẻ khung hiện lần lượt từ trái qua phải như thẻ bộ lọc (`lineIn`). Hàng cuộn ngang nào cũng chừa 8px trên dưới để viền và cú nảy không bị xén.
@@ -148,19 +143,17 @@ Quy ước:
   - Khung 1 ảnh cũng có cột trái như các khung khác (22/12/2026, người dùng đổi lại).
   - Hàng nút dưới (Figma 682:1751): bên trái là kho ảnh (mục 4e), giữa nút chụp 80px, bên phải là hình khung đang dùng (cạnh dài 60px, bo góc 2, viền trắng 10% 1px, ô ảnh màu đen), chạm để mở bảng chọn khung, chạm lại để đóng.
   - Thanh trượt bộ lọc (`SLIDER`, `bindSlider` trong `adjust.js`, dùng chung màn chụp và trang Xuất) có 5 khấc 0, 25, 50, 75, 100%; kéo tới cách khấc 3,5% thì hút vào.
-  - Hàng bộ lọc màn chụp (Figma 655:1235) chỉ có 6 thẻ: Auto, Mịn da, Sáng da, Son, Mắt, Reset (`CAM_KEYS`; Reset đưa mọi bộ lọc về 0). Trang Xuất vẫn đủ mọi bộ lọc. Icon thẻ dạng đặc, vẽ trong `ICONS` của `adjust.js`, dùng chung hai nơi.
   - Sơ đồ khung ở bảng trái (MacBook): bấm ô nào là chụp lại ô đó (25/12/2026). Chọn lại khung bằng hình khung bên phải nút chụp (Figma 668:6663): tab theo số ảnh, hàng khung, nút tải khung lên, nút ✓. Ảnh đã chụp giữ nguyên theo thứ tự ô; khung ít ô hơn thì ảnh dư ẩn đi, chọn lại khung nhiều ô thì hiện lại.
   - Thẻ bộ lọc có 3 trạng thái (Figma 567:3372): chưa chỉnh = trắng; đang chọn = chữ vàng, nền vàng mờ, không viền (23/12/2026); đã chỉnh khác 0 = chữ vàng kể cả khi chọn thẻ khác.
   - Chụp không tự lưu ảnh vào máy, chỉ lưu ở màn Xuất.
   - Khung ngắm bo góc 16px, đúng tỉ lệ ô đang chụp, chiếm phần còn lại bên phải.
-  - Dưới khung ngắm **luôn hiện** thanh trượt và hàng thẻ chỉnh 64×76 (cuộn ngang, thẻ đang chọn và Auto đang bật: nền vàng 16%, icon và chữ vàng, không viền): Tự động, Mịn da, Sáng da, Son, Mắt, Phơi sáng, Tương phản, Bão hòa, Sắc nét, Hạt phim. Mục hai chiều có vạch ở giữa. Thẻ Vùng sáng, Vùng tối, Nhiệt độ trong Figma chỉ là minh hoạ, app không có.
   - Hàng cuối: ảnh tròn 44px (chọn ảnh từ máy cho ô), nút chụp, nút vàng **đưa mọi chỉnh về 0**.
 - Máy không chạy được bộ lọc (không có WebGL) thì ẩn cả thanh trượt và thẻ chỉnh.
 - Viền nút chụp (88px) đầy dần theo số ảnh đã chụp, mỗi ảnh 1/n vòng, bắt đầu từ đỉnh, theo chiều kim đồng hồ (`drawRing`).
 - Chụp xong ảnh vào ô luôn (không có bước xem lại), tự nhảy sang ô trống kế tiếp.
-- Hẹn giờ chỉ có 5s (mặc định) và Tắt, bấm để đổi (POD bỏ 3s ngày 26/12/2026). Đủ ảnh mà bấm vào một ô: tự đếm rồi chụp lại ô đó, luôn 5 giây kể cả đang tắt hẹn giờ (`AGAIN`), cả điện thoại và MacBook (`again` trong `camera.js`); bấm nút chụp giữa chừng thì dừng, giữ ảnh cũ. Icon hẹn giờ và flash nằm chồng sẵn (`swapIcons` trong `camera.js`), đổi trạng thái là hiện ngay và nảy nhẹ, không chớp. Icon đổi theo trạng thái được tải sẵn (`WARM` trong `ui.js`), thêm icon kiểu này thì thêm tên vào đó. **Tắt** = chụp thủ công (bấm là chụp 1 ảnh). **5s** = chụp tự động: bấm nút 1 lần, mỗi ảnh đếm ngược 5s giữa màn hình rồi chụp, chuyển sang ô kế tiếp và đếm tiếp cho đến khi kín các ô. Bấm nút chụp lần nữa để dừng.
+- Hẹn giờ chỉ có 5s (mặc định) và Tắt, bấm để đổi (POD bỏ 3s ngày 26/12/2026). Đủ ảnh mà chạm vào một ô: chỉ mở camera ở ô đó, chờ khách bấm chụp hoặc giơ chữ V mới chụp (POD, 21:53 ngày 26/12/2026; trước đó tự đếm luôn), cả điện thoại và MacBook (`pick`, `again` trong `camera.js`); chạm ra ngoài ô thì về cả khung; bấm nút chụp giữa chừng thì dừng, giữ ảnh cũ. Icon hẹn giờ và flash nằm chồng sẵn (`swapIcons` trong `camera.js`), đổi trạng thái là hiện ngay và nảy nhẹ, không chớp. Icon đổi theo trạng thái được tải sẵn (`WARM` trong `ui.js`), thêm icon kiểu này thì thêm tên vào đó. **Tắt** = chụp thủ công (bấm là chụp 1 ảnh). **5s** = chụp tự động: bấm nút 1 lần, mỗi ảnh đếm ngược 5s giữa màn hình rồi chụp, chuyển sang ô kế tiếp và đếm tiếp cho đến khi kín các ô. Bấm nút chụp lần nữa để dừng.
 - Giữ ngón tay trên khung ngắm để xem ảnh gốc chưa chỉnh (như iPhone), thả tay là trở lại. Màn chụp không hiện thông báo (toast) nào.
-- **Tự động** = Mịn da 25% + Sáng da 25%, đúng khấc đầu của thanh trượt (bỏ Son khỏi Auto 25/12/2026 cho nhẹ). Son và Mắt cần nhận diện khuôn mặt, khách chỉnh tới mới tải MediaPipe (13 MB); son vẽ cho mọi người trong hình (tối đa 4 mặt), chỉnh Mắt chỉ áp dụng cho một mặt. Mỗi lần vào màn chụp đều bật Tự động (đi đổi khung rồi quay lại thì giữ chỉnh đang có). Bật thì thẻ Auto có nền vàng mờ, icon và chữ vàng; bấm lại để tắt hết; kéo tay bất kỳ thanh nào thì Tự động tắt.
+- Son và Mắt cần nhận diện khuôn mặt, khách chỉnh tới mới tải MediaPipe (13 MB); son vẽ cho mọi người trong hình (tối đa 4 mặt), chỉnh Mắt chỉ áp dụng cho một mặt. Mỗi lần vào màn chụp đều bật Tự động (đi đổi khung rồi quay lại thì giữ chỉnh đang có). Bật thì thẻ Auto có nền vàng mờ, icon và chữ vàng; bấm lại để tắt hết; kéo tay bất kỳ thanh nào thì Tự động tắt.
 - Thông số chỉ giữ trong phiên chụp (không lấy lại thông số cũ khi mở camera). Bộ nhận diện khuôn mặt (~13MB) chỉ tải khi dùng Mắt hoặc Son.
 - Icon lấy từ Figma đặt ở `public/img/cam/` (bolt, timer3, timer5, timerOff, camSwitch…). Icon các thẻ bộ lọc vẽ riêng trong `ICONS` của `adjust.js`. Icon hẹn giờ: Figma 730:1921 (24/12/2026).
 
@@ -185,9 +178,9 @@ gcloud storage buckets update $B --cors-file=cors.json --lifecycle-file=life.jso
 
 ## 4e. Kho ảnh (24/12/2026, Figma `755:1062`, `755:1268`)
 
-- `S.shots` là mọi ảnh đã chụp, tối đa `MAX_SHOTS` = 12. `S.slots[i]` trỏ tới một ảnh trong kho hoặc là ô trống; một ảnh dùng được ở nhiều ô. Chụp lại một ô thì ảnh cũ vẫn ở trong kho. Chỉ `dropShot` và `dropSet` mới trả bộ nhớ ảnh.
+- `S.shots` là mọi ảnh đã chụp, tối đa `MAX_SHOTS` = 9. `S.slots[i]` trỏ tới một ảnh trong kho hoặc là ô trống; một ảnh dùng được ở nhiều ô. Chụp lại một ô thì ảnh cũ vẫn ở trong kho. Chỉ `dropShot` và `dropSet` mới trả bộ nhớ ảnh.
 - `tray.js`: chồng ảnh cạnh nút chụp (0 ảnh: trống, 1 ảnh: một tấm, từ 2 ảnh: xoè ra kèm số đếm, hai tấm sau mờ còn 60% và 30%), hàng ảnh vuốt ngang, ảnh bay vào kho (`flyTo` trong `fx.js`, 0,6 giây).
-- Mở kho (lớp `khom`): chạm ô trên khung rồi chạm ảnh để đặt; số vàng là ô đang dùng ảnh. Nút đỏ xoá ảnh đang chọn, có hỏi lại. Ảnh vừa đặt mà xoá luôn thì ô lấy lại ảnh trước đó.
+- Mở kho (lớp `khom`; POD chốt 22:11 ngày 26/12/2026, Figma `901:2189` điện thoại, `893:5278` MacBook): trên có "Kho ảnh 4/9" và Xoá tất cả, giữa là hàng ảnh vuốt ngang (MacBook: lưới 3 cột), dưới là nút Xong và Xoá thay chỗ nút chụp. Chạm ô trên khung rồi chạm ảnh để đặt; số vàng là ô đang dùng ảnh. Xoá thì xoá ảnh đang chọn, có hỏi lại; ảnh vừa đặt mà xoá luôn thì ô lấy lại ảnh trước đó. Xoá tất cả (popup `901:2771`) xoá hết ảnh, clip và bản lưu tạm rồi về chụp từ ô 1.
 - Đổi khung (màn chụp và trang Xuất): `fillFrame` tự lấy ảnh chưa dùng trong kho, theo thứ tự chụp, điền vào các ô trống. Kho không đủ thì điền hết số có, còn thiếu mới phải chụp.
 - Đủ 9 ảnh (POD giảm từ 12, 26/12/2026): nút chụp mờ, bấm vào thì mở kho.
 - Trang Xuất: dải chọn có mọi ảnh trong kho; clip nối hậu trường của các ảnh chụp hẹn giờ trong kho. Ảnh ghép và clip đứng yên bên trái, rồi vách ngăn, chỉ ảnh lẻ vuốt ngang và mờ thành đen khi trượt tới vách (`stripHtml`, `stripFade` trong `ui.js`; Figma `758:908`). Trang quét QR dùng chung dải này.
@@ -233,11 +226,9 @@ Camera chỉ chạy trên https hoặc localhost.
 - Rời app lúc hẹn giờ thì dừng. Vừa đủ ảnh thì bỏ qua các cú bấm chụp liền tay (`DONE_MS`). Khung chưa đủ ảnh thì không xuất được, cả điện thoại và MacBook (POD, 25/12/2026): nút Xuất mờ, bấm vào báo còn mấy ô (`emptyCount` trong `state.js`). Ở trang Xuất đổi sang khung nhiều ô hơn mà thiếu ảnh thì chưa lưu được ảnh ghép: chụp thêm hoặc đổi khung; ảnh lẻ và clip vẫn lưu được. Chữ dài tự xuống dòng (`wrap` trong `words.js`, chữ khách gõ giữ ở `src`).
 - **Tab Tất cả đã bỏ** ở trang chủ và bảng chọn khung; thứ tự tab: New Year, Retro, Bưu thiếp, Yêu chó, rồi 1, 2, 4, 6 ảnh. Khung trắng nằm trong các tab 1, 2, 4, 6 ảnh.
 - **MacBook, bảng bên trái** (POD chốt 25/12/2026, Figma `780:853`): màn chụp không có logo, nút Xuất nằm góc phải thanh trên như điện thoại, mờ tới khi đủ ảnh; bộ lọc 6 thẻ một hàng. Đủ ảnh thì bảng giữ nguyên, không tự mở kho; kho chỉ mở khi bấm chồng ảnh, dạng lưới 3 cột. Trang Xuất: dải chọn là lưới 3 cột trong bảng, cuộn và chọn tấm khác được cả khi đang sửa chữ hoặc bộ lọc (`swap` trong `export.js`: phần đã chỉnh ở tấm trước được giữ), mép dưới lưới mờ dần. Bảng chọn khung che hết lưới.
-- **Mở, đóng bảng chỉnh ở trang Xuất** (cả điện thoại): bảng trượt lên, bấm Áp dụng thì trượt xuống (`slideSheet` trong `fx.js`); ảnh, dải chọn và hàng nút nằm yên phía sau, không chạy lại hiệu ứng vào trang.
 - **Nút Mới ở trang Xuất đã bỏ** (25/12/2026). Chụp bộ mới: quay lại màn chụp, quay lại lần nữa, chọn Rời đi. Lúc rời đi, MacBook chờ tạo xong file cho link QR (`sharesMade`) rồi mới xoá bộ ảnh. Trang quét QR cũng thay nút Mới bằng nút chia sẻ.
 - **Bảng chọn khung** (25/12/2026): mọi ô ảnh trong thẻ khung màu đen, không lồng ảnh đã chụp (`mini(..., { bare: true })`). Khung nhỏ cạnh nút chụp cao 55, bo 6, bằng chồng ảnh ở bên trái.
-- **MacBook, đổi khung / chữ / bộ lọc ở trang Xuất**: nút Áp dụng ở đáy bảng (`.xp-apply`) thay nút ✓ trên cùng.
-- **Điện thoại, trang Xuất** (25/12/2026, Figma `796:4893`): vùng dưới cao cố định `--bar` = 200px (màn thấp 184px) lúc xem, đổi khung, thêm chữ, bộ lọc; ảnh ghép 358 × 537 đứng yên ở cả bốn. Nút Áp dụng ở đáy thay nút ✓. Xoay ngang hết chỗ nên vẫn dùng nút ✓.
+- **Điện thoại, trang Xuất** (26/12/2026, Figma `734:4723`, `734:4521`): vùng dưới `--bar` = 152px (màn thấp 140px) gồm dải chọn và nút lưu, đứng yên khi đổi thứ đang xem. Clip thì thanh cắt cao 40 nằm trên dải chọn 16px; clip và ảnh lẻ nằm giữa khoảng trống phía trên thanh cắt, ảnh ghép 358 × 537 (`fit` trong `export.js`).
 - **Tab đang chọn** của bảng khung và trang chủ: nền đặc `#434343` để khung phía sau không lộ qua chữ.
 - **Bảng trái MacBook** nền trắng 8% (`--panel` #141414), ô và nút trong bảng `--tile` #272727.
 - **Logo MacBook** cao 36 theo Figma (`.wide .hm-logo`, hình 168 × 30, phần còn lại là khoảng trống trong component).

@@ -1,12 +1,13 @@
 // Màn chụp ảnh (Figma 727:1273). Thanh trên: về, flash, đổi camera, hẹn giờ, Xuất; giữa: khung thật, camera nằm trong ô đang chụp
 // (camera-board.js); dưới: thanh trượt + thẻ bộ lọc, rồi kho ảnh, nút chụp, đổi khung. Đủ ảnh thì thu ra cả khung, ẩn bộ lọc.
-import { MAX_SHOTS, S, camTarget, dropShot, emptyCount, ensureSlots, fillFrame, firstEmpty, getCamSlot, hasPhotos, putPhoto, shotsFull, tplNow } from './state.js';
+import { MAX_SHOTS, S, camTarget, dropSet, dropShot, emptyCount, ensureSlots, fillFrame, firstEmpty, getCamSlot, hasPhotos, putPhoto, shotsFull, tplNow } from './state.js';
 import { definePage, go, toHome } from './nav.js';
 import { adoptCamera, alive, cameras, currentCamera, external, facing, mirrored, opening, parkStream, pickCamera, setLens, setMirror, setTorch, startStream, stopCamera, torchLost, torchable, wideMin } from './camera-stream.js';
 import { cameraBoard } from './camera-board.js';
 import { beautyParams, live } from './live.js';
 import { RULER, bindRuler, cardRow } from './adjust.js';
 import { clipRecorder } from './recorder.js';
+import { dropClip } from './clip-job.js';
 import { dropDraft, saveDraft } from './draft.js';
 import { framePicker } from './frame-row.js';
 import { grab, grabFrame } from './view.js';
@@ -19,12 +20,10 @@ import { lineIn, popIn } from './fx.js';
 import { pinchValue } from './zoom.js';
 import { isIOS, isWide, STANDALONE } from './fit.js';
 import { BACK, app, mico, sheet, toast } from './ui.js';
-import { freeCanvas, sleep, toBlob } from './util.js';
+import { freeCanvas, sleep } from './util.js';
 
-const CAM_KEYS = ['smooth', 'white', 'lipstick', 'eye']; // màn chụp chỉ hiện các bộ lọc này cùng Auto và Reset (Figma 655:1235); trang Xuất có đủ
 const ZOOM_MAX = 3; // phóng nữa thì ảnh in ra bị vỡ
 const TIMERS = [[5, 'timer5'], [0, 'timerOff']]; // giây, icon; bấm thì đi theo thứ tự này
-const AGAIN = 5; // đủ ảnh mà bấm vào một ô thì tự chụp lại: luôn đếm từng này giây, kể cả đang tắt hẹn giờ
 // Các icon của một nút nằm chồng sẵn lên nhau, đổi trạng thái là hiện ngay và nảy nhẹ. Không dựng lại icon nên không bị chớp
 const swapIcons = (names, at) => `<span class="cx-swap">${names.map((n, i) => mico(n, isWide() ? 28 : 24).replace('class="mico"', `class="mico${i === at ? ' now' : ''}"`)).join('')}</span>`;
 const showIcon = (btn, at) => btn.querySelectorAll('.mico').forEach((el, i) => el.classList.toggle('now', i === at));
@@ -87,11 +86,15 @@ const page = () => `
       <div class="cx-adjrow"></div>
     </div>
     <div class="cx-pickf"></div>
-    <div class="cx-kho"></div>
+    <div class="cx-khow">
+      <div class="cx-kh"><b></b><button data-a="delall">Xoá tất cả</button></div>
+      <div class="cx-kho"></div>
+      <div class="cx-kn"><button class="btn y" data-a="khok">${mico('check', 22)}Xong</button><button class="btn cx-del" data-a="del">${mico('xoa', 22)}Xoá</button></div>
+    </div>
     <div class="cx-row2">
-      <div class="cx-side"><button class="cx-left none" data-a="kho" aria-label="Kho ảnh"><span></span><b>${mico('check')}</b></button></div>
+      <div class="cx-side"><button class="cx-left none" data-a="kho" aria-label="Kho ảnh"><span></span></button></div>
       <button class="cx-shutter" data-a="shoot" aria-label="Chụp"><svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="38" pathLength="1"/></svg><i></i></button>
-      <div class="cx-side end"><button class="cx-frm" data-a="frame" aria-label="Đổi khung"><img alt=""><u>${mico('khung', 32)}</u><b>${mico('check')}</b></button><button class="cx-del" data-a="del" aria-label="Xoá ảnh đang chọn">${mico('xoa')}</button></div>
+      <div class="cx-side end"><button class="cx-frm" data-a="frame" aria-label="Đổi khung"><img alt=""><u>${mico('khung', 32)}</u><b>${mico('check')}</b></button></div>
     </div>
     <div class="flashfx"></div>
   </div>`;
@@ -128,20 +131,23 @@ function render() {
 
   // ----- khung và các ô ảnh -----
   const aim = (i) => { idx = i; whole = false; camTarget(i); };
-  // chạm vào một ô: chụp (lại) ô đó
+  // chạm vào một ô: đưa camera vào ô đó, chờ khách bấm chụp hoặc giơ chữ V mới chụp (POD, 26/12/2026)
   const pick = (i) => {
     if (running || shooting) return;
     if (inKho()) { idx = i; sel = shotAt(i); drawKho(); return; }
-    if (!emptyCount()) { again(i); return; }
+    if (!emptyCount() && (performance.now() - doneAt < DONE_MS || kho9())) return;
     if (i !== idx || whole) { aim(i); drawBoard(); }
   };
+  // kho đã đủ ảnh thì mở kho và nhắc xoá bớt
+  const kho9 = () => { if (!shotsFull()) return false; openKho(); toast(`Kho đã đủ ${MAX_SHOTS} ảnh, xoá bớt để chụp tiếp`); return true; };
   const board = cameraBoard(main, {
     pick,
-    // chạm vào phần khung ngoài các ô: thu ra xem cả bộ, chạm lần nữa thì quay về ô đang chụp
-    toggle() { if (running || shooting || inKho() || !hasPhotos() || !emptyCount()) return; whole = !whole; drawBoard(); },
+    // chạm vào phần khung ngoài các ô: thu ra xem cả bộ, chạm lần nữa thì quay về ô đang chụp. Đủ ảnh thì chỉ thu ra
+    toggle() { if (running || shooting || inKho() || !hasPhotos()) return; if (!emptyCount()) { if (!whole) seeAll(); return; } whole = !whole; drawBoard(); },
   });
   // ----- kho ảnh -----
   // Mở kho: khung thu nhỏ, ô đang chọn có viền vàng. Chạm ô rồi chạm ảnh để đặt ảnh vào ô.
+  const khoName = app.querySelector('.cx-kh b');
   const inKho = () => camx.classList.contains('khom');
   const shotAt = (i) => (S.slots[i] && S.slots[i].photo ? S.slots[i] : null);
   let sel = null, undo = null; // ảnh đang chọn; lần đặt gần nhất { at, old, shot }
@@ -156,7 +162,7 @@ function render() {
     drawKho();
     saveDraft();
   });
-  const drawKho = () => { tray.draw(sel); q('del').disabled = !sel; drawBoard(); };
+  const drawKho = () => { tray.draw(sel); khoName.textContent = `Kho ảnh ${S.shots.length}/${MAX_SHOTS}`; q('del').disabled = !sel; drawBoard(); };
   // nút Xuất mờ tới khi đủ ảnh, bấm vào thì nói còn thiếu mấy ô
   const drawExport = () => { const n = emptyCount() > 0; q('export').classList.toggle('mo', n); q('export').setAttribute('aria-disabled', n); };
   const drawFull = () => { drawExport(); shutter.classList.toggle('full', shotsFull()); shutter.setAttribute('aria-label', shotsFull() ? 'Kho đã đủ ảnh, mở kho để xoá bớt' : 'Chụp'); };
@@ -196,20 +202,21 @@ function render() {
   let cards = null;
   // Bộ làm đẹp tải xong mới biết có những thẻ nào
   const buildCards = () => {
-    cards = cardRow(tools.querySelector('.cx-adjrow'), [{ key: 'auto', label: 'Auto' }, ...beautyParams().filter((p) => CAM_KEYS.includes(p.key)), { key: 'reset', label: 'Reset' }], (k) => {
+    cards = cardRow(tools.querySelector('.cx-adjrow'), [...beautyParams(), { key: 'reset', label: 'Reset' }], (k) => {
       ruler.stop();
-      if (k === 'auto' || k === 'reset') {
+      if (k === 'reset') {
         if (!live.ready) return;
-        if (k === 'auto') live.toggleAuto(); else live.reset();
+        live.reset();
         applyAdjust();
         return;
       }
       curKey = k;
+      cards.reveal(k);
       drawAdjust();
     }, true);
   };
   const drawAdjust = () => {
-    cards.mark(curKey, (k) => (k === 'auto' ? live.auto : !!live.get(k)), (k) => (k === 'auto' || k === 'reset' ? 0 : live.get(k)));
+    cards.mark(curKey, (k) => !!live.get(k), live.get);
     const on = live.ready && !!range();
     ruleEl.classList.toggle('off', !on);
     if (on) ruler.paint(live.get(curKey));
@@ -239,7 +246,15 @@ function render() {
   // ----- chọn lại khung ngay trên màn chụp (Figma 668:6663, 682:1751) -----
   const panel = app.querySelector('.cx-pickf'), picking = () => camx.classList.contains('pickf');
   const frames = framePicker(panel, useFrame);
-  q('kho').onclick = () => { if (inKho()) closeKho(); else openKho(); };
+  q('kho').onclick = openKho;
+  q('khok').onclick = () => closeKho();
+  // xoá cả kho rồi chụp lại từ ô 1 (Figma 901:2189, 901:2771)
+  q('delall').onclick = async () => {
+    if (await sheet(`<div class="fr-ask xl"><b>Xoá hết ${S.shots.length} ảnh?</b><p>Ảnh và clip sẽ mất hẳn, không lấy lại được.</p><div class="fr-n"><button class="btn" data-v="">Giữ lại</button><button class="btn red" data-v="1">Xoá hết</button></div></div>`, true) !== '1' || !open()) return;
+    dropSet(); dropClip(); dropDraft();
+    undo = null; sel = null;
+    tray.stack(); drawFull(); closeKho(0);
+  };
   q('del').onclick = async () => {
     const shot = sel;
     if (!shot || await sheet('<div class="fr-ask"><b>Xoá ảnh này?</b><p>Ảnh đã xoá không lấy lại được</p><div class="fr-n"><button class="btn" data-v="">Giữ lại</button><button class="btn red" data-v="1">Xoá</button></div></div>', true) !== '1' || !open()) return;
@@ -431,8 +446,8 @@ function render() {
   shutter.onclick = async () => {
     if (running) { stopRun(); if (redo()) seeAll(); return; }
     if (performance.now() - doneAt < DONE_MS) { doneAt = performance.now(); return; }
-    if (shotsFull()) { openKho(); toast(`Kho đã đủ ${MAX_SHOTS} ảnh, xoá bớt để chụp tiếp`); return; }
-    if (!emptyCount()) { if (inKho()) closeKho(-1); again(idx); return; }
+    if (kho9()) return;
+    if (!emptyCount()) { if (inKho()) closeKho(-1); if (timer || !backToCell()) again(idx); return; } // tắt hẹn giờ mà đang xem cả khung: mở camera ra trước, bấm lần nữa mới chụp
     if (inKho()) { closeKho(idx); return; }
     if (backToCell()) return;
     if (!video.srcObject || !video.videoWidth) return;
@@ -448,13 +463,12 @@ function render() {
     }
     if (me === turn) stopRun();
   }
-  // Đủ ảnh rồi, bấm vào một ô: tự đếm ngược và chụp lại ô đó, không cần bấm nút chụp. Dừng giữa chừng thì giữ ảnh cũ
+  // Đủ ảnh rồi, bấm chụp hoặc giơ chữ V: chụp lại ô i, đang bật hẹn giờ thì đếm trước. Dừng giữa chừng thì giữ ảnh cũ
   async function again(i) {
-    if (running || shooting || performance.now() - doneAt < DONE_MS) return;
-    if (shotsFull()) { openKho(); toast(`Kho đã đủ ${MAX_SHOTS} ảnh, xoá bớt để chụp tiếp`); return; }
+    if (running || shooting || performance.now() - doneAt < DONE_MS || kho9()) return;
     const me = startRun();
     aim(i); drawBoard();
-    await countDown(AGAIN);
+    if (timer) await countDown(timer);
     if (me !== turn || !open()) return;
     if (video.srcObject && video.videoWidth) await capture();
     if (me === turn) stopRun();
@@ -487,7 +501,7 @@ function render() {
       return false;
     }
     // giữ lại đúng khung hình lúc bấm: ảnh gốc, ảnh đã lọc và khuôn mặt đều lấy từ đây
-    const at = idx, timed = running, shotAt = performance.now(), size = viewSize(), side = flip(), frame = grabFrame(video);
+    const at = idx, timed = running && timer > 0, shotAt = performance.now(), size = viewSize(), side = flip(), frame = grabFrame(video);
     setTorch(false);
     flashFx.classList.remove('on');
     // khung ngắm tối lại một nhịp = đã chụp
@@ -512,13 +526,7 @@ function render() {
   async function takePhoto(frame, size, side) {
     let pretty = null;
     try { const cv = await live.shoot(frame); if (cv) pretty = grab(cv, size, side); } catch (e) { console.warn('[chụp] làm đẹp', e); }
-    if (!pretty) return makePhoto(grab(frame, size, side));
-    // giữ ảnh gốc chưa lọc để sang trang Xuất còn chỉnh lại được
-    let raw = null;
-    try { raw = grab(frame, size, side); } catch (e) { console.warn('[chụp] ảnh gốc', e); }
-    const photo = makePhoto(pretty);
-    if (raw) Object.assign(photo, { raw: toBlob(raw).finally(() => freeCanvas(raw)), params: live.params, auto: live.auto });
-    return photo;
+    return makePhoto(pretty || grab(frame, size, side));
   }
 
   // ----- clip hậu trường: chỉ ghi lúc đang đếm 5 giây, chụp tay thì không có clip (POD, 26/12/2026). Chạm vào màn hình là hết nghỉ -----
@@ -538,7 +546,7 @@ function render() {
   // ----- giơ chữ V (hand.js; POD, 26/12/2026) -----
   // Còn ô trống: giơ một lần là chụp cả lượt tới khi kín khung. Đủ ảnh rồi: mỗi lần giơ chụp thêm 1 ảnh, lần lượt từ ô 1, tới khi kho đầy; ảnh cũ vẫn ở trong kho
   const vHint = app.querySelector('.cx-v');
-  const waitV = () => open() && !document.hidden && !running && !shooting && !later && whole === !emptyCount() && !inKho() && !picking() && alive() && !shotsFull() && !app.querySelector('.scrim, .busy');
+  const waitV = () => open() && !document.hidden && !running && !shooting && !later && (!whole || !emptyCount()) && !inKho() && !picking() && alive() && !shotsFull() && !app.querySelector('.scrim, .busy');
   let stopV = () => {};
   const drawV = () => {
     const b = q('v'), on = vOn();
@@ -561,7 +569,7 @@ function render() {
       on() { const ok = waitV(); if (ready && ok) say(whole ? 'Giơ chữ V để chụp thêm' : 'Giơ chữ V để chụp'); vHint.classList.toggle('nghi', !ok); return ok; },
       ready() { ready = true; },
       hold(k) { vHint.classList.toggle('giu', k > 0); vHint.style.setProperty('--p', k); if (k) { touched = performance.now(); live.rest(false); } },
-      fire() { vHint.classList.add('nghi'); if (emptyCount()) runAll(timer); else again(S.shots.length % t.slots.length); },
+      fire() { vHint.classList.add('nghi'); if (emptyCount()) runAll(timer); else again(whole ? S.shots.length % t.slots.length : idx); },
       fail() { const asked = vPick === '1'; vPick = '0'; drawV(); if (asked) toast('Chưa mở được nhận chữ V, kiểm tra mạng rồi bật lại nhé'); },
     });
   };
@@ -608,7 +616,7 @@ function render() {
   live.attach(video, (cv) => vf.insertBefore(cv, vf.querySelector('.cx-blink'))).then((ok) => {
     if (!ok) { if (open()) tools.classList.add('none'); return; } // máy không chạy được bộ lọc
     mirror(); syncBeauty();
-    if (!tools.querySelector(`[data-k=${CAM_KEYS[0]}]`)) { buildCards(); lineIn(tools.querySelectorAll('.cx-adj'), 'x', 0); }
+    if (!tools.querySelector('[data-k=smooth]')) { buildCards(); lineIn(tools.querySelectorAll('.cx-adj'), 'x', 0); }
     drawAdjust();
   }).catch(() => {});
 }

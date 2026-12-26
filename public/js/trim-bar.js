@@ -1,5 +1,5 @@
 // Thanh cắt clip ở trang Xuất (POD, 26/12/2026), kiểu cắt phim của iPhone: nút phát, dải hình, hai tay nắm và vạch đang phát.
-// Chưa cắt thì tay nắm xám, cắt rồi thì vàng. Chỉ hiện khi đang chọn clip, thay chỗ ba nút khung, chữ, bộ lọc.
+// Chưa cắt thì tay nắm xám, cắt rồi thì vàng. Chỉ hiện khi đang chọn clip, nằm trên dải chọn (MacBook: trên nút lưu).
 import { mico } from './ui.js';
 
 const MIN = 1; // giây ngắn nhất còn lại

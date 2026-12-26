@@ -30,7 +30,7 @@ async function record({ photo, clip }) {
   for (let i = 0; i < 60 && clip && clip.pending; i++) await sleep(50);
   const buf = async (b) => (b ? (await b).arrayBuffer() : null);
   return {
-    id: photo.id, jpg: await buf(packed(photo)), raw: await buf(photo.raw), params: photo.params || null, auto: !!photo.auto,
+    id: photo.id, jpg: await buf(packed(photo)),
     clip: clip && clip.chunks && clip.chunks.length ? { w: clip.w, h: clip.h, desc: clip.desc, color: plainColor(clip.color), chunks: clip.chunks } : null, // bản JPEG dự phòng quá nặng, bỏ
   };
 }
@@ -42,7 +42,7 @@ async function write() {
   if (!shots.length) return;
   for (const s of shots) if (!wrote.has(s.photo.id)) fresh.push(await record(s));
   if (mine !== run) return; // khách vừa bỏ bộ ảnh
-  const set = { k: 'bo', t: Date.now(), tpl: S.tpl, keep, slots: S.slots.map((s) => shots.indexOf(s)), texts: S.texts, own: shots.map((s) => s.texts || null) };
+  const set = { k: 'bo', t: Date.now(), tpl: S.tpl, keep, slots: S.slots.map((s) => shots.indexOf(s)) };
   await tx('readwrite', (anh, bo) => {
     fresh.forEach((r) => anh.put(r));
     bo.put(JSON.parse(JSON.stringify(set)));
@@ -77,20 +77,17 @@ export async function draftSize() {
 export async function loadDraft() {
   const [set, list] = await tx('readonly', (anh, bo) => [bo.get('bo'), anh.getAll()]);
   const shots = [];
-  for (const [i, id] of set.keep.entries()) {
+  for (const id of set.keep) {
     const r = list.find((x) => x.id === id);
     if (!r) { shots.push(null); continue; }
     const jpg = new Blob([r.jpg], { type: 'image/jpeg' }), s = newSlot(makePhoto(await openRaw(jpg), jpg));
-    if (r.raw) Object.assign(s.photo, { raw: Promise.resolve(new Blob([r.raw], { type: 'image/jpeg' })), params: r.params || {}, auto: r.auto });
     if (r.clip) s.clip = r.clip;
-    if (set.own[i]) s.texts = set.own[i];
     shots.push(s);
   }
   if (!shots.some(Boolean)) return false;
   if (TEMPLATES.some((t) => t.id === set.tpl)) S.tpl = set.tpl;
   S.shots = shots.filter(Boolean);
   S.slots = set.slots.map((k) => shots[k] || newSlot());
-  S.texts = set.texts;
   ensureSlots();
   camTarget(firstEmpty());
   wrote = new Set(); // ảnh vừa được đánh số lại: ghi lại cả bộ

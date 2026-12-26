@@ -1,8 +1,8 @@
-// Làm đẹp trực tiếp trên khung ngắm: một bộ vẽ (beauty.js) dùng chung cho mọi lần mở camera, cùng trạng thái Auto.
-// Auto = Mịn da 30% + Sáng da 20%. Không có Son, Mắt: hai cái đó phải tải bộ nhận diện khuôn mặt 13 MB, khách bấm mới tải. Mỗi lần mở camera đều bật Auto.
+// Bộ lọc trực tiếp trên khung ngắm: một bộ vẽ (beauty.js) dùng chung cho mọi lần mở camera.
+// Mỗi lần mở camera, và khi bấm Reset, thông số về mức mặc định DEF. Không để sẵn Son, Mắt: hai cái đó phải tải bộ nhận diện khuôn mặt 13 MB, khách bấm mới tải.
 import { isWide } from './fit.js';
 
-export const AUTO = { smooth: 0.25, white: 0.25 }; // đúng khấc đầu của thanh trượt (POD, 26/12/2026)
+const DEF = { smooth: 0.25, white: 0.25, sharp: 1 }; // POD, 26/12/2026
 
 let lib = null;
 export function loadBeautyLib() {
@@ -15,22 +15,18 @@ export function loadBeautyLib() {
 export const beautyParams = () => (window.CoongBeauty ? window.CoongBeauty.PARAMS : []);
 
 let beauty = null;
-let auto = false, before = null; // before: thông số trước khi bật Auto, tắt Auto thì trả lại
-let fresh = true; // vừa vào màn chụp từ trang khác: bật lại Auto
+let fresh = true; // vừa vào màn chụp từ trang khác: về mức mặc định
 let keep = false; // về trang chủ đổi khung rồi quay lại: giữ nguyên chỉnh
 
-const load = (params, isAuto, prev = null) => { beauty.reset(); beauty.setParams(params); auto = isAuto; before = prev; };
+const load = () => { beauty.reset(); beauty.setParams(DEF); };
 
 export const live = {
   get ready() { return !!beauty; },
-  get auto() { return auto; },
-  get params() { return beauty ? { ...beauty.params } : {}; },
   get canvas() { return beauty && beauty.canvas; },
   get: (k) => (beauty && beauty.params[k]) || 0,
   active: () => !!beauty && beauty.isActive(),
-  set(k, v) { beauty.setParam(k, v); auto = false; before = null; },
-  reset() { load({}, false); },
-  toggleAuto() { if (auto) load(before || {}, false); else load(AUTO, true, { ...beauty.params }); },
+  set(k, v) { beauty.setParam(k, v); },
+  reset() { load(); },
   // lâu không ai chạm: giảm nhịp vẽ
   rest(on) { if (beauty) beauty.lazy = on; },
   // chạy hay dừng theo thông số; tải bộ nhận diện mặt khi cần
@@ -50,7 +46,7 @@ export const live = {
     if (!CB || !CB.isSupported() || !video.isConnected) return false;
     if (!beauty) beauty = new CB(video);
     beauty.liveSide = isWide() ? 1600 : 0; // màn lớn: khung ngắm to, camera nằm ngang chỉ lấy khoảng giữa nên vẽ nét hơn
-    if (fresh && !keep) load(AUTO, true);
+    if (fresh && !keep) load();
     fresh = keep = false;
     beauty.stop();
     beauty.video = video;

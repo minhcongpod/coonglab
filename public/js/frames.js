@@ -46,7 +46,7 @@ function render() {
     const dpr = canvasDpr();
     cv.style.width = t.w * k + 'px'; cv.style.height = t.h * k + 'px';
     cv.width = Math.round(t.w * k * dpr); cv.height = Math.round(t.h * k * dpr);
-    renderComposite(cv.getContext('2d'), { tpl: t.id, slots: [], texts: [] }, { scale: cv.width / t.w, empty: mine ? '#000' : '#8e8e8e' });
+    renderComposite(cv.getContext('2d'), { tpl: t.id, slots: [] }, { scale: cv.width / t.w, empty: mine ? '#000' : '#8e8e8e' });
   };
   leave();
   watch = new ResizeObserver(draw);

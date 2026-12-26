@@ -49,8 +49,8 @@ if (GUARD) {
   addEventListener('popstate', () => {
     if (skip) { skip--; if (armed && !(history.state && history.state.lab)) { armed = false; guard(); } return; }
     armed = false;
-    const ask = app.querySelector('.scrim'), typing = app.querySelector('.tx-in');
-    if (ask || typing) (ask || typing).click(); // đang mở bảng hỏi hoặc ô gõ chữ: đóng lại
+    const ask = app.querySelector('.scrim');
+    if (ask) ask.click(); // đang mở bảng hỏi: đóng lại
     else if (!app.querySelector('.busy') && !HOME.includes(S.view)) app.querySelector('[data-a=back]')?.click();
     guard(); // vẫn chưa về trang chủ thì đặt lại mốc
   });

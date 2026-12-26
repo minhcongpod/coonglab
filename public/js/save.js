@@ -1,10 +1,7 @@
-// Tạo file và lưu vào máy: ảnh ghép, từng ảnh lẻ. iPhone đi qua bảng chia sẻ (Lưu hình ảnh, gửi đi, in).
+// Lưu file vào máy. iPhone đi qua bảng chia sẻ (Lưu hình ảnh, gửi đi, in).
 import { INAPP, isIOS } from './fit.js';
 import { holdToSave } from './inapp.js';
-import { packed, withFull } from './photo.js';
-import { drawText, ensureFonts } from './render.js';
 import { sheet } from './ui.js';
-import { freeCanvas, newCanvas, toBlob } from './util.js';
 
 const canShareFile = (f) => !!(navigator.canShare && navigator.canShare({ files: [f] }));
 
@@ -34,16 +31,4 @@ export async function saveFile(file) {
   a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
   return true;
-}
-
-// JPEG đủ nét của một ảnh lẻ, kèm chữ riêng của ảnh đó
-export async function photoBlob({ photo, texts = [] }) {
-  if (!texts.length) return packed(photo);
-  await ensureFonts(texts);
-  const { w, h } = photo, c = newCanvas(w, h), ctx = c.getContext('2d');
-  try {
-    await withFull([photo], () => ctx.drawImage(photo.hd.cv, 0, 0, w, h));
-    texts.forEach((t) => drawText(ctx, t, { w, h }));
-    return await toBlob(c);
-  } finally { freeCanvas(c); }
 }

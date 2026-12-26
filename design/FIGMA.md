@@ -20,12 +20,8 @@
 | 07 Chụp ảnh · chưa cho phép camera | `734:3866` |
 | 08 Đủ ảnh · xem cả khung | `734:4070` |
 | 09 Đủ ảnh · phóng to bằng hai ngón | `734:4248` |
-| 10 Xuất ảnh | `734:4521` |
-| 11 Xuất ảnh · phóng to bằng hai ngón | `734:4723` |
-| 12 Xuất ảnh · đổi khung (mọi khung) | `734:4911` |
-| 13 Xuất ảnh · khung còn ô trống | `734:6007` |
-| 14 Xuất ảnh · thêm chữ | `734:6715` |
-| 15 Xuất ảnh · bộ lọc | `734:6843` |
+| 10 Xuất video, có thanh cắt | `734:4521` |
+| 11 Xuất ảnh | `734:4723` |
 
 Component đổi cùng ngày: Lab · Tool (`567:3372`) nền đặc `#1a1a1a`, đang chọn `#312701`; logo (`567:3231`) chữ LAB in hoa. Icon hẹn giờ 3 giây, 5 giây, tắt: `730:1921`.
 

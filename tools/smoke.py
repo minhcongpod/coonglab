@@ -70,7 +70,7 @@ def dai_mp4(d):  # số giây của file mp4
 
 async def cat_clip(g, ten, luu=True):  # đang xem clip: kéo hai tay nắm, lưu ra đúng đoạn đã cắt, kéo trả lại thì nguyên cả clip
     await g.wait_for_function("document.querySelector('.cut') && !document.querySelector('.cut').classList.contains('wait')", timeout=60000)
-    check(f'{ten}: thanh cắt thay ba nút khung, chữ, bộ lọc', await g.locator('.cut').is_visible() and not await g.locator('.xp-act .rbtn:visible').count())
+    check(f'{ten}: có thanh cắt', await g.locator('.cut').is_visible())
     d = await g.evaluate("+document.querySelector('.cut-h.r').getAttribute('aria-valuemax')"); r = await g.locator('.cut-in').bounding_box(); y = r['y'] + r['height'] / 2; px = r['width'] / d
     async def keo(tu, den):
         await g.mouse.move(tu, y); await g.mouse.down(); await g.mouse.move((tu + den) / 2, y, steps=4); await g.mouse.move(den, y, steps=4); await g.mouse.up(); await g.wait_for_timeout(300)
@@ -94,21 +94,21 @@ async def flow_camera(b):  # chụp tự động, chụp lại, chữ, bộ lọ
     await g.click('[data-tpl=ny-1-4]'); await g.click('[data-act=use]:visible'); await g.wait_for_timeout(1800)
     await g.click('[data-a=shoot]'); await until(g, 4); s = await g.evaluate(STATE)
     check('hẹn giờ: tự chụp đủ 4 ô, có clip', s['anh'] == 4 and s['clip'] == 4, s)
-    await shoot_by_hand(g)
     whole = "document.querySelector('.camx').classList.contains('whole')"
     check('đủ ảnh thì thu ra cả khung', await g.evaluate(whole))
     check('đủ ảnh thì có dòng nhắc chụp lại', await g.locator('.cx-main .cx-again').is_visible() and await g.inner_text('.cx-main .cx-again') == 'Chưa ưng? Chạm từng ô để chụp lại')
     await g.click('[data-slot="2"]'); await g.wait_for_timeout(700)
     check('chạm ảnh 3: phóng lại vào ô đó', not await g.evaluate(whole) and await g.evaluate("(() => { const a = document.querySelector('.cx-vf').getBoundingClientRect(), b = document.querySelector('[data-slot=\"2\"]').getBoundingClientRect(); return Math.abs(a.x - b.x) + Math.abs(a.y - b.y) < 2 && a.width > 300; })()"))
+    await g.wait_for_timeout(1500); check('chạm ô thì chưa đếm, chờ bấm chụp', not await g.locator('.cx-count').is_visible()); await g.click('[data-a=shoot]'); await g.wait_for_timeout(600); check('bấm chụp thì mới đếm', await g.locator('.cx-count').is_visible())
     await g.click('[data-a=shoot]'); await g.wait_for_timeout(700)
     check('đang đếm chụp lại mà bấm nút chụp: dừng, về cả khung', await g.evaluate(whole) and (await g.evaluate(STATE))['anh'] == 4 and not await g.locator('.cx-count').is_visible())
     await g.click('[data-slot="0"]'); await g.wait_for_timeout(700); await g.click('[data-k=eye]')
     check('bộ lọc Mắt chỉ chỉnh to lên', await g.evaluate("document.querySelector('.cx-rule b').textContent === '0' && window.CoongBeauty.PARAMS.find((p) => p.key === 'eye').min === 0"))
-    await g.click('[data-a=shoot]'); await g.wait_for_timeout(700)
+    await g.evaluate("document.querySelector('.cx-board').click()"); await g.wait_for_timeout(700); check('chạm ra ngoài ô thì về cả khung', await g.evaluate(whole))
     first = "import('/js/state.js').then(({ S }) => S.slots[0].photo.id)"
     old = await g.evaluate(first)
-    await g.click('[data-slot="0"]'); await g.wait_for_timeout(6500)
-    check('bấm ô 1: tự đếm và chụp lại, xong về cả khung', await g.evaluate(first) != old and await g.evaluate(whole))
+    await g.click('[data-slot="0"]'); await g.wait_for_timeout(700); await g.click('[data-a=shoot]'); await g.wait_for_timeout(6500)
+    check('chạm ô 1 rồi bấm chụp: đếm và chụp lại, xong về cả khung', await g.evaluate(first) != old and await g.evaluate(whole))
     kho = "import('/js/state.js').then(({ S }) => ({ kho: S.shots.map((s) => s.photo.id), o: S.slots.map((s) => s.photo && s.photo.id) }))"
     k = await g.evaluate(kho); check('ảnh cũ vẫn trong kho', len(k['kho']) == 5 and old in k['kho'], k)
     await g.wait_for_timeout(1200); check('chồng ảnh có số đếm', await g.locator('.cx-left em').inner_text() == '5')
@@ -118,37 +118,19 @@ async def flow_camera(b):  # chụp tự động, chụp lại, chữ, bộ lọ
     await g.evaluate("import('/js/state.js').then(({ S }) => { window.__old = S.shots[0].photo; })"); await g.click('[data-a=del]'); await g.click('[data-v="1"]'); await g.wait_for_timeout(400); k = await g.evaluate(kho)
     check('kho: xoá ảnh, ô 2 lấy lại ảnh trước', len(k['kho']) == 4 and all(k['o']) and len(set(k['o'])) == 4, k)
     check('ảnh đã xoá trả bộ nhớ', await g.evaluate('(__old.hd.cv ? __old.hd.cv.width : 0) + __old.preview.width') == 0)
-    await g.click('[data-a=kho]'); await g.wait_for_timeout(500)
-    for _ in range(5): await g.click('[data-slot="3"]'); await g.wait_for_timeout(7200)
+    await g.click('[data-a=khok]'); await g.wait_for_timeout(500)
+    for _ in range(5): await g.click('[data-slot="3"]'); await g.wait_for_timeout(700); await g.click('[data-a=shoot]'); await g.wait_for_timeout(7200)
     k = await g.evaluate(kho); await g.click('[data-a=shoot]'); await g.wait_for_timeout(1500)
     check('đủ 9 ảnh: bấm chụp thì mở kho, không chụp thêm', len(k['kho']) == 9 and len((await g.evaluate(kho))['kho']) == 9 and await g.evaluate("document.querySelector('.camx').classList.contains('khom')"), k)
     await g.click('[data-a=export]'); await g.wait_for_timeout(1500)
-    await g.click('.xp-act [data-a=frame]'); await g.wait_for_timeout(500); await g.click('.p-frame [data-n="6"]'); await g.click('.p-frame [data-id=basic-6]'); await g.wait_for_timeout(300); k = await g.evaluate(kho)
-    check('đổi sang khung 6 ảnh: tự lấy ảnh trong kho', len(k['o']) == 6 and all(k['o']) and len(set(k['o'])) == 6, k)
-    await g.click('.xp-top [data-a=back]'); await g.wait_for_timeout(400)
-    check('quay lại thì khung cũ giữ nguyên', (await g.evaluate(STATE))['tpl'] == 'ny-1-4' and len((await g.evaluate(kho))['o']) == 4)
     check('trang Xuất tắt hẳn camera', await g.evaluate("__tracks.every((t) => t.readyState === 'ended')"))
-    cho = "['.xp-view canvas', '.xp-view'].map((q) => { const b = document.querySelector(q).getBoundingClientRect(); return [b.x, b.y, b.width, b.height].map(Math.round).join(); }).join('|')"; anh = await g.evaluate(cho)
-    for m in ('frame', 'filter'):
-        await g.click(f'.xp-act [data-a={m}]'); await g.wait_for_selector(f'.xp.m-{m}', timeout=60000); await g.wait_for_timeout(700)
-        check(f'mở bảng {m}: ảnh cùng cỡ cùng chỗ, bảng cao 200', await g.evaluate(cho) == anh and await g.evaluate(f"Math.round(document.querySelector('.xp-panel.p-{m}').offsetHeight)") == 200, (anh, await g.evaluate(cho)))
-        await g.click('.xp-top [data-a=back]'); await g.wait_for_timeout(400)
-    await g.click('.xp-act [data-a=text]'); await g.keyboard.type('Chào 2027'); await g.click('.tx-in button'); await g.wait_for_timeout(300)
-    where = "import('/js/state.js').then(({ S }) => S.texts[0].y)"
-    y0 = await g.evaluate(where); r = await g.locator('.tx.on').bounding_box()
-    await g.mouse.move(r['x'] + r['width'] / 2, r['y'] + r['height'] / 2); await g.mouse.down(); await g.mouse.move(r['x'] + r['width'] / 2, r['y'] - 120, steps=12); await g.mouse.up()
-    check('mở bảng chữ: ảnh cùng cỡ cùng chỗ, bảng cao 200', await g.evaluate(cho) == anh and await g.evaluate("document.querySelector('.p-text').offsetHeight") == 200)
-    check('điện thoại: có nút Áp dụng, không có nút ✓', await g.locator('[data-a=apply]').is_visible() and not await g.locator('[data-a=ok]').is_visible())
-    check('kéo chữ', await g.evaluate(where) < y0 - .1)
-    await g.click('[data-a=apply]')
-    await g.click('.xp-act [data-a=filter]'); await g.wait_for_selector('.xp.m-filter', timeout=60000)
-    await g.click('.p-filter [data-k=sat]'); r = await g.locator('.p-filter .cx-track').bounding_box()
-    await g.mouse.move(r['x'] + r['width'] / 2, r['y'] + 8); await g.mouse.down(); await g.mouse.move(r['x'] + 3, r['y'] + 8, steps=15); await g.mouse.up(); await g.wait_for_timeout(300)
-    await g.click('[data-a=apply]'); await g.wait_for_function("!document.getElementById('busy') && !document.querySelector('.xp.edit')", timeout=60000)
-    v = await g.evaluate("import('/js/state.js').then(({ S }) => S.slots.map((s) => [s.photo.params.sat, s.photo.w > 500, !!s.photo.raw]))")
-    check('bộ lọc áp lên cả 4 ảnh', v == [[-1, True, True]] * 4, v)
-    name, data = await save(g); im = Image.open(io.BytesIO(data)); hue = im.convert('HSV').crop((100, 100, 500, 600)).resize((1, 1)).getpixel((0, 0))
-    check('lưu ảnh ghép 1200 × 1800', im.size == (1200, 1800), (name, im.size)); check('ảnh lưu đúng bộ lọc (đen trắng)', hue[1] < 12, hue)
+    check('trang Xuất chỉ còn nút lưu', await g.evaluate("[...document.querySelectorAll('.xp-act button')].filter((e) => e.offsetWidth).map((e) => e.dataset.a).join()") == 'save')
+    cho = "['canvas', '.cut', '.xp-it', '[data-a=save]'].map((q) => { const e = document.querySelector(q === 'canvas' ? '.xp-view > :is(canvas, video)' : q), b = e ? e.getBoundingClientRect() : { top: 0, bottom: 0 }, z = innerWidth / 390; return [b.top, b.bottom].map((v) => Math.round(v / z)); })"; a = await g.evaluate(cho)
+    check('ảnh ghép, dải chọn, nút lưu đúng chỗ như Figma 734:4723', a[0] == [100, 637] and a[2] == [708, 760] and a[3] == [776, 828], a)
+    if CHROME:
+        await g.click('.xp-it.k-clip'); await g.wait_for_function("!document.querySelector('.cut').classList.contains('wait')", timeout=60000); await g.wait_for_timeout(500); d = await g.evaluate(cho); check('clip: thanh cắt nằm trên dải chọn, dải chọn đứng yên', d[1] == [652, 692] and d[2:] == a[2:] and d[0][0] > 100 and d[0][1] < 640, d); await g.screenshot(path='/tmp/xp_clip.png'); await g.click('.xp-it.k-sheet'); await g.wait_for_timeout(300); await g.screenshot(path='/tmp/xp_sheet.png')
+    name, data = await save(g); im = Image.open(io.BytesIO(data))
+    check('lưu ảnh ghép 1200 × 1800', im.size == (1200, 1800), (name, im.size))
     await g.click('.xp-it.k-one'); name, data = await save(g); size = Image.open(io.BytesIO(data)).size
     check('lưu ảnh lẻ đủ nét', 'anh1' in name and min(size) > 1000, (name, size))
     if CHROME:
@@ -171,10 +153,6 @@ async def flow_files(b, tmp):  # khung tự tải lên, ảnh màu trơn để s
     await g.click('[data-a=export]'); await g.wait_for_timeout(700); _, data = await save(g); im = Image.open(io.BytesIO(data)).convert('RGB')
     near = lambda p, q: all(abs(x - y) < 14 for x, y in zip(im.getpixel(p), q))
     check('ảnh nằm đúng ô của khung tự tải', near((600, 400), (220, 60, 60)) and near((600, 1300), (60, 120, 220)) and near((50, 50), (200, 30, 60)), [im.getpixel(p) for p in ((600, 400), (600, 1300), (50, 50))])
-    for turn in (1, 2):
-        await g.click('.xp-act [data-a=filter]'); await g.wait_for_selector('.xp.m-filter', timeout=60000); await g.click('.p-filter [data-k=auto]'); await g.wait_for_timeout(400); await g.click('[data-a=apply]')
-        await g.wait_for_function("!document.getElementById('busy') && !document.querySelector('.xp.edit')", timeout=60000)
-        check(f'lọc ảnh không có bản gốc lần {turn}', await g.evaluate("import('/js/state.js').then(({ S }) => S.slots.slice(0, 2).every((s) => s.photo.w === 1600))"))
     await g.click('.xp-top [data-a=back]'); await g.wait_for_timeout(800); await g.click('.camx [data-a=back]'); await g.click('[data-v=leave]'); await g.wait_for_timeout(600)
     await g.reload(); await g.wait_for_timeout(1800); await g.click('[data-cat=mine]'); await g.wait_for_timeout(400)
     check('mở lại app vẫn còn khung', await g.locator('.hm-it').count() == 1)
@@ -211,29 +189,18 @@ async def flow_edge(b):  # từ chối quyền, dừng hẹn giờ, máy không 
             await g.wait_for_timeout(900); hien = "['.cx-export', '.cx-shutter', '.cx-tools', '.cx-big', '.cx-kho'].map((k) => document.querySelector(k).offsetWidth > 0)"; het = [True, True, True, True, False]
             so = "import('/js/state.js').then(({ S }) => S.shots.length)"
             check('MacBook đủ ảnh: bảng trái giữ nguyên, không mở kho, không logo', await g.evaluate(hien) == het and await g.locator('.cx-top .hm-logo').count() == 0, await g.evaluate(hien))
-            await g.click('[data-slot="1"]'); await g.wait_for_timeout(900); check('MacBook tắt hẹn giờ, bấm ô: đếm 5 giây, bảng trái giữ nguyên', await g.evaluate(hien) == het and await g.inner_text('.cx-count') in '54')
-            await g.click('[data-a=shoot]'); await g.wait_for_timeout(900); check('MacBook bấm nút chụp lúc đang đếm: dừng, giữ ảnh cũ', await g.evaluate(so) == 4 and await g.evaluate("document.querySelector('.camx').classList.contains('whole')"))
-            await g.click('[data-a=timer]'); await g.click('.cx-big [data-cell="1"]'); await g.wait_for_timeout(500); check('hẹn giờ 5 giây: bấm ô thì đếm từ 5', await g.inner_text('.cx-count') == '5')
-            await g.wait_for_timeout(6800); check('MacBook bấm ô: tự chụp xong về cả khung', await g.evaluate(so) == 5 and await g.evaluate(hien) == het and await g.evaluate("document.querySelector('.camx').classList.contains('whole')"), await g.evaluate(so))
+            xa = "document.querySelector('.camx').classList.contains('whole')"; await g.click('[data-slot="1"]'); await g.wait_for_timeout(1200); check('MacBook tắt hẹn giờ, chạm ô: mở camera ở ô đó, chưa chụp, bảng trái giữ nguyên', await g.evaluate(hien) == het and not await g.evaluate(xa) and await g.evaluate(so) == 4)
+            await g.click('[data-a=shoot]'); await g.wait_for_timeout(1700); check('MacBook tắt hẹn giờ, bấm chụp: chụp ngay rồi về cả khung', await g.evaluate(so) == 5 and await g.evaluate(xa))
+            await g.click('[data-a=timer]'); await g.click('.cx-big [data-cell="1"]'); await g.wait_for_timeout(700); await g.click('[data-a=shoot]'); await g.wait_for_timeout(500); check('hẹn giờ 5 giây: bấm chụp thì đếm từ 5', await g.inner_text('.cx-count') == '5')
+            await g.click('[data-a=shoot]'); await g.wait_for_timeout(900); check('MacBook bấm nút chụp lúc đang đếm: dừng, giữ ảnh cũ', await g.evaluate(so) == 5 and await g.evaluate(xa))
         await g.click(nut); await g.wait_for_timeout(600)
         if w > 1000:
-            await g.click('.xp-act [data-a=frame]'); await g.click('.p-frame [data-id=ny-8-4]')
-            check('MacBook: có nút Áp dụng, không có nút ✓', await g.locator('[data-a=apply]').is_visible() and not await g.locator('[data-a=ok]').is_visible())
-            await g.click('[data-a=apply]'); await g.wait_for_timeout(500); check('Áp dụng: đổi khung xong', (await g.evaluate(STATE))['tpl'] == 'ny-8-4' and await g.locator('.xp.edit').count() == 0)
-            lit = "import('/js/state.js').then(({ S }) => S.shots.map((s) => [(s.photo.params || {}).sat || 0, (s.texts || []).length]))"; tam = "document.querySelector('.xp-it.on').dataset.k"
-            await g.click('.xp-it[data-k="2"]'); await g.click('.xp-act [data-a=filter]'); await g.wait_for_selector('.xp.m-filter', timeout=60000); await g.click('.p-filter [data-k=sat]'); o = await g.locator('.p-filter .cx-track').bounding_box(); await g.mouse.click(o['x'] + 3, o['y'] + 10); await g.wait_for_timeout(300)
-            await g.click('.xp-it[data-k="3"]'); await g.wait_for_function("!document.querySelector('.xp').inert && document.querySelector('.xp-it.on').dataset.k === '3'", timeout=60000); r = await g.evaluate(lit)
-            check('MacBook đang mở bộ lọc: chọn tấm khác, tấm trước giữ bộ lọc, bảng vẫn mở', r[0][0] == -1 and r[1][0] == 0 and await g.locator('.xp.m-filter').count() == 1, r)
-            await g.click('[data-a=apply]'); await g.wait_for_timeout(700); check('Áp dụng: bảng trượt xuống, ảnh không chạy lại', await g.locator('.xp.edit').count() == 0 and await g.evaluate('document.getAnimations().length') == 0)
-            await g.click('.xp-act [data-a=text]'); await g.keyboard.type('Một'); await g.click('.tx-in button'); await g.wait_for_timeout(600); await g.click('.xp-it[data-k="4"]'); await g.wait_for_timeout(300); await g.keyboard.type('Hai'); await g.click('.tx-in button'); await g.wait_for_timeout(500); r = await g.evaluate(lit)
-            check('MacBook đang sửa chữ: chọn tấm khác thì gõ chữ cho tấm đó', [x[1] for x in r][:3] == [0, 1, 1] and await g.evaluate(tam) == '4', r)
-            await g.click('[data-a=apply]'); await g.wait_for_timeout(600); await g.click('.xp-it[data-k="0"]')
+            check('MacBook: trang Xuất còn nút In và Lưu', await g.evaluate("[...document.querySelectorAll('.xp-act button')].filter((e) => e.offsetWidth).map((e) => e.dataset.a).join()") == 'print,save'); await g.screenshot(path='/tmp/xp_mac.png')
             await g.evaluate("window.__in = []; new MutationObserver((l) => l.forEach((m) => m.addedNodes.forEach((n) => { if (n.tagName === 'IFRAME') n.addEventListener('load', () => { n.contentWindow.print = () => { const i = n.contentDocument.images[0]; __in.push([i.naturalWidth, i.naturalHeight, n.contentDocument.querySelector('style').textContent.match(/size:([^;}]+)/)[1]]); }; }); }))).observe(document.body, { childList: true })")
             await g.click('[data-a=print]'); await g.wait_for_function('__in.length === 1', timeout=30000); r = await g.evaluate('__in[0]'); check('MacBook: nút In gửi đúng bản 1200 × 1800, khổ 4 × 6 inch', r == [1200, 1800, '4in 6in'], r)
         check(f'màn hình {w} × {h}: chụp và xuất', (await g.evaluate(STATE))['view'] == 'export' and not g.errs, g.errs)
         if w > 1000:
-            await g.click('.xp-act [data-a=text]'); await g.keyboard.type('Thử'); await g.click('.tx-in button'); await g.wait_for_timeout(500)
-            await g.click('.xp-top [data-home]'); await g.click('[data-v=leave]'); await g.wait_for_timeout(900); s = await g.evaluate(STATE); check('MacBook: đang sửa chữ mà bấm logo, Rời đi: về trang chủ, hết ảnh', s['view'] == 'home' and s['anh'] == 0 and not g.errs, (s, g.errs))
+            await g.click('.xp-top [data-home]'); await g.click('[data-v=leave]'); await g.wait_for_timeout(900); s = await g.evaluate(STATE); check('MacBook: bấm logo ở trang Xuất, Rời đi: về trang chủ, hết ảnh', s['view'] == 'home' and s['anh'] == 0 and not g.errs, (s, g.errs))
             await g.click('[data-act=use]:visible'); await g.wait_for_timeout(1500); await g.click('.cx-top [data-a=back]'); await g.wait_for_timeout(700); check('màn chụp chưa có ảnh: bấm quay lại về thẳng trang chủ', (await g.evaluate(STATE))['view'] == 'home')
         await c.close()
 
@@ -257,7 +224,6 @@ async def flow_share(b):  # nút chia sẻ trên điện thoại, trang người
     await g.click('[data-a=share]'); await g.wait_for_function('__gui.length === 1', timeout=90000); link = await g.evaluate('__gui[0]')
     check('bấm chia sẻ: đủ file rồi mới đưa link', re.fullmatch(r'https://coonglab\.web\.app/x/[a-z2-7]{16}', link) and len(kho) == (7 if CHROME else 6), (link, list(kho)))
     n = len(kho); await g.click('[data-a=share]'); await g.wait_for_function('__gui.length === 2'); check('bấm lần nữa: dùng lại link cũ', await g.evaluate('__gui[1]') == link and len(kho) == n)
-    await g.click('.xp-act [data-a=frame]'); await g.wait_for_timeout(500); check('đang mở bảng thì ẩn nút chia sẻ', not await g.locator('[data-a=share]').is_visible())
     h = await c.new_page(); await h.add_init_script("window.__gui = []; navigator.share = async (d) => { window.__gui.push(d.url); };"); duong = link.split('.app')[1]
     await h.goto(URL.rstrip('/') + duong); await h.wait_for_selector('.sh .xp-view img', timeout=20000)
     check('trang người nhận: đủ ảnh, có nút chia sẻ, không còn nút Mới', await h.locator('.xp-it').count() == n - 1 and await h.locator('[data-a=new]').count() == 0)
@@ -287,9 +253,16 @@ async def flow_cameras(b):  # MacBook có webcam và máy ảnh cắm ngoài: ic
     c, g = await page(b); await g.click('[data-act=use]:visible'); await g.wait_for_timeout(1500); check('điện thoại: giữ icon đổi trước / sau', await g.evaluate(icon) == 'camSwitch', await g.evaluate(icon)); await c.close()
 
 async def flow_thuoc(b):  # thước chạm của bộ lọc: quán tính, và vòng quanh icon
-    c, g = await page(b); await g.click('[data-act=use]:visible'); await g.wait_for_timeout(2500); await g.click('.cx-tools [data-k=reset]'); await g.click('.cx-tools [data-k=smooth]'); await g.wait_for_timeout(500)
-    vong = "[...document.querySelectorAll('.cx-tools .cx-ringv')].filter((e) => getComputedStyle(e).display !== 'none').length"; muc = "+document.querySelector('.cx-rule b').textContent"
-    check('bộ lọc ở 0 thì không có vòng', await g.evaluate(vong) == 0 and await g.evaluate(muc) == 0)
+    c, g = await page(b); await g.click('[data-act=use]:visible'); await g.wait_for_timeout(2500); await g.screenshot(path='/tmp/f_0.png')
+    vong = "[...document.querySelectorAll('.cx-tools .cx-ringv')].filter((e) => getComputedStyle(e).display !== 'none').map((e) => e.parentNode.dataset.k).join()"; muc = "+document.querySelector('.cx-rule b').textContent"
+    nut = await g.evaluate("[...document.querySelectorAll('.cx-tools .cx-adj')].map((e) => e.dataset.k).join()"); check('9 nút bộ lọc, không Auto, không hạt phim, Reset ở cuối', nut == 'smooth,white,lipstick,eye,exposure,contrast,sat,sharp,reset', nut)
+    muc3 = {}
+    for k in ('smooth', 'white', 'sharp', 'exposure', 'eye'): await g.click(f'.cx-tools [data-k={k}]'); await g.wait_for_timeout(450); muc3[k] = await g.evaluate(muc)
+    check('mặc định Mịn da 25, Sáng da 25, Sắc nét 100, còn lại 0 và không có vòng', muc3 == {'smooth': 25, 'white': 25, 'sharp': 100, 'exposure': 0, 'eye': 0} and await g.evaluate(vong) == 'smooth,white,sharp', (muc3, await g.evaluate(vong)))
+    await g.click('.cx-tools [data-k=exposure]'); await g.wait_for_timeout(450); r = await g.locator('.cx-rule').bounding_box(); x, y = r['x'] + r['width'] / 2, r['y'] + 14
+    await g.mouse.move(x, y); await g.mouse.down(); await g.mouse.move(x + 90, y, steps=6); await g.wait_for_timeout(200); await g.mouse.up(); await g.wait_for_timeout(700); check('Phơi sáng có chiều âm, vuốt ngược 90 thì về -50', await g.evaluate(muc) == -50 and 'exposure' in await g.evaluate(vong), await g.evaluate(muc)); await g.screenshot(path='/tmp/f_am.png')
+    await g.click('.cx-tools [data-k=reset]'); await g.wait_for_timeout(300); check('Reset đưa về mức mặc định', await g.evaluate(vong) == 'smooth,white,sharp' and await g.evaluate(muc) == 0, await g.evaluate(vong)); await g.screenshot(path='/tmp/f_rs.png')
+    await g.click('.cx-tools [data-k=eye]'); await g.wait_for_timeout(450)
     r = await g.locator('.cx-rule').bounding_box(); x, y = r['x'] + r['width'] / 2, r['y'] + 14; chu = "document.querySelector('.cx-rule b').textContent"
     await g.mouse.move(x, y); await g.mouse.down(); await g.mouse.move(x - 40, y, steps=4); await g.mouse.move(x - 90, y, steps=4); await g.wait_for_timeout(200); await g.mouse.up(); await g.wait_for_timeout(700); m1 = await g.evaluate(chu)
     await g.mouse.move(x, y); await g.mouse.down(); await g.mouse.move(x + 200, y, steps=6); await g.mouse.up(); await g.wait_for_timeout(900); check('thước chạm: vuốt 90 thì lên 25, vuốt ngược hết thì về 0', [m1, await g.evaluate(chu)] == ['25', '0'], m1)
@@ -297,7 +270,7 @@ async def flow_thuoc(b):  # thước chạm của bộ lọc: quán tính, và v
     hat = """(d) => { const el = document.querySelector('.cx-rule'), r = el.getBoundingClientRect(), x = r.left + r.width / 2, ev = (t, dx, at) => { const e = new PointerEvent(t, { bubbles: true, pointerId: 7, clientX: x + dx, clientY: r.top + 14 }); Object.defineProperty(e, 'timeStamp', { value: at }); el.dispatchEvent(e); };
       ev('pointerdown', 0, 0); for (let k = 1; k <= 5; k++) ev('pointermove', d * k / 5, k * 12); ev('pointerup', d, 62); }"""
     await g.evaluate(hat, -50); await g.wait_for_timeout(1800); m = await g.evaluate(muc)
-    check('thước chạm: hất nhanh thì trôi thêm theo quán tính, có vòng mức', 40 < m < 80 and await g.evaluate(vong) == 1, m)
+    check('thước chạm: hất nhanh thì trôi thêm theo quán tính, có vòng mức', 40 < m < 80 and 'eye' in await g.evaluate(vong), m)
     await g.evaluate(hat, 380); await g.wait_for_timeout(1500); check('thước chạm: hất ngược thì dừng ở 0', await g.evaluate(muc) == 0, g.errs); await c.close()
 
 
@@ -328,11 +301,26 @@ async def flow_v(b):  # MacBook: giơ chữ V là tự đếm và chụp. Bộ n
         for k in range(1, 3):
             await g.evaluate('__v(true)'); await g.wait_for_timeout(2500); await g.evaluate('__v(false)'); await g.wait_for_timeout(8000); d2 = await g.evaluate(kho)
             check(ten + ': giơ thêm thì chụp 1 ảnh vào ô %d, ảnh cũ còn trong kho' % ((k - 1) % n + 1), d2['so'] == n + k and [i for i in range(n) if d2['o'][i] != d['o'][i]] == [(k - 1) % n] and not await g.evaluate(dem), (d, d2)); d = d2
+        await g.evaluate("document.querySelector('[data-slot=\"3\"]').click()"); await g.wait_for_timeout(1500); check(ten + ': chạm ô 4 thì chưa chụp', not await g.evaluate(dem)); await g.evaluate('__v(true)'); await g.wait_for_timeout(2500); await g.evaluate('__v(false)'); await g.wait_for_timeout(8000); d2 = await g.evaluate(kho)
+        check(ten + ': chạm ô 4 rồi giơ chữ V thì chụp lại đúng ô 4', d2['so'] == n + 3 and d2['o'][3] != d['o'][3] and d2['o'][:3] == d['o'][:3], (d, d2))
         await g.evaluate("import('/js/state.js').then(({ S }) => { while (S.shots.length < 9) S.shots.push(S.shots[0]); })"); await g.evaluate('__v(true)'); await g.wait_for_timeout(2500); check(ten + ': kho đầy thì giơ chữ V không chụp nữa', not await g.evaluate(dem)); await g.evaluate('__v(false)')
         await g.click('[data-a=v]'); await g.reload(); await g.wait_for_timeout(1200)
         if await g.locator('.scrim [data-v=drop]').count(): await g.click('.scrim [data-v=drop]'); await g.wait_for_timeout(500)
         await g.click('[data-act=use]:visible'); await g.wait_for_timeout(1500); check(ten + ': mở lại app thì MacBook bật chữ V, điện thoại tắt', await g.locator('.cx-v').is_visible() == (w > 1000)); await c.close()
 
+
+async def flow_kho(b):  # kho ảnh: tên và số ảnh, Xong, Xoá, Xoá tất cả (Figma 901:2189, 893:5278)
+    for w, h in ((390, 844), (1440, 844), (390, 664), (844, 390)):
+        c, g = await page(b, w=w, h=h); ten = f'kho {w} × {h}'; await g.click('[data-act=use]:visible'); await g.wait_for_timeout(1800); await g.click('[data-a=shoot]'); await until(g, 4); await g.wait_for_timeout(1200)
+        await g.click('[data-a=kho]'); await g.wait_for_timeout(900); await g.screenshot(path=f'/tmp/k_{w}_{h}.png')
+        r = await g.evaluate("['.cx-kh', '.cx-kho button', '[data-a=khok]', '[data-a=del]'].map((q) => { const b = document.querySelector(q).getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom].map(Math.round); })")
+        check(ten + ': tên kho, có Xong và Xoá, không còn nút chụp', await g.inner_text('.cx-kh b') == 'Kho ảnh 4/9' and not await g.locator('.cx-shutter').is_visible() and all(x[3] <= h and x[2] <= w for x in r), r)
+        if (w, h) == (390, 844): check('kho đúng chỗ như Figma', r == [[16, 657, 374, 676], [16, 686, 82, 752], [16, 768, 189, 820], [201, 768, 374, 820]], r)
+        await g.click('[data-a=khok]'); await g.wait_for_timeout(700); check(ten + ': Xong thì đóng kho, ảnh còn nguyên', await g.locator('.cx-shutter').is_visible() and (await g.evaluate(STATE))['anh'] == 4)
+        await g.click('[data-a=kho]'); await g.wait_for_timeout(500); await g.click('[data-a=delall]'); await g.wait_for_timeout(500); await g.screenshot(path=f'/tmp/kp_{w}_{h}.png'); await g.click('[data-v=""]'); await g.wait_for_timeout(300); con = (await g.evaluate(STATE))['anh']
+        await g.click('[data-a=delall]'); await g.click('[data-v="1"]'); await g.wait_for_timeout(900); s = await g.evaluate("import('/js/state.js').then(({ S }) => S.shots.length)")
+        check(ten + ': Xoá tất cả có hỏi, xoá xong về chụp từ ô 1', con == 4 and s == 0 and await g.locator('.cx-shutter').is_visible() and not await g.evaluate("document.querySelector('.camx').matches('.khom, .whole')") and not await g.locator('[data-a=kho]').is_visible(), (con, s))
+        await g.click('[data-a=shoot]'); await until(g, 1); check(ten + ': chụp tiếp được', (await g.evaluate(STATE))['anh'] == 1 and not g.errs, g.errs); await c.close()
 
 async def flow_ngang(b):  # khung ảnh ngang 4:3
     for tpl, n, giay in (('basic-1n', 1, (1800, 1200)), ('basic-6n', 6, (1200, 1800))):
@@ -346,8 +334,7 @@ async def flow_ngang(b):  # khung ảnh ngang 4:3
         await g.click('[data-a=export]'); await g.wait_for_timeout(1500); check(f'{tpl}: chụp hẹn giờ mới có clip', await g.locator('.xp-it.k-clip').count() == (n == 1)); _, data = await save(g); im = Image.open(io.BytesIO(data)); check(f'{tpl}: xuất đúng cỡ giấy', im.size == giay, im.size)
         wh = await g.evaluate("import('/js/state.js').then(({ S }) => [S.shots[0].photo.w, S.shots[0].photo.h])"); check(f'{tpl}: ảnh lẻ ngang, đủ nét', abs(wh[0] / wh[1] - 4 / 3) < .02 and wh[0] >= 1000, wh)
         if CHROME and n == 1: await g.click('.xp-it.k-clip'); name, data = await save(g); check(f'{tpl}: lưu clip ngang', name.endswith('.mp4') and len(data) > 50000, (name, len(data)))
-        await g.click('.xp-it.k-sheet'); await g.click('.xp-act [data-a=frame]'); await g.wait_for_timeout(400); await g.evaluate("document.querySelector('.p-frame [data-n=\"1\"]').click()"); await g.evaluate("document.querySelector('.p-frame [data-id=basic-1]').click()"); await g.click('[data-a=apply]'); await g.wait_for_timeout(600)
-        _, data = await save(g); check(f'{tpl}: đổi sang khung dọc vẫn xuất được', Image.open(io.BytesIO(data)).size == (1200, 1800)); check('không có lỗi', not g.errs, g.errs); await c.close()
+        check('không có lỗi', not g.errs, g.errs); await c.close()
 
 async def main():
     html = open(JS + '../index.html').read()
@@ -357,7 +344,7 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path=CHROME, args=['--enable-unsafe-swiftshader'])
         with tempfile.TemporaryDirectory() as tmp:
-            for f in (flow_camera(b), flow_files(b, tmp), flow_share(b), flow_cameras(b), flow_v(b), flow_thuoc(b), flow_ngang(b), flow_edge(b)): await f
+            for f in (flow_camera(b), flow_files(b, tmp), flow_share(b), flow_cameras(b), flow_v(b), flow_thuoc(b), flow_kho(b), flow_ngang(b), flow_edge(b)): await f
         await b.close()
     print('\nTất cả đạt' if not bad else f'\nHỎNG {len(bad)}: ' + '; '.join(bad))
     sys.exit(bool(bad))

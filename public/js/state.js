@@ -4,25 +4,17 @@ import { newSlot } from './render.js';
 import { freePhoto } from './photo.js';
 
 /**
- * Một tấm ảnh. raw, params, auto chỉ có ở ảnh chụp đã làm đẹp, để trang Xuất chỉnh lại từ ảnh gốc.
+ * Một tấm ảnh, đã áp bộ lọc lúc chụp.
  * @typedef {Object} Photo
  * @property {number} id
  * @property {number} w, h                cỡ bản đủ nét
  * @property {Object} hd                  bản đủ nét để in, mở bằng withFull (photo.js)
  * @property {HTMLCanvasElement} preview  cạnh dài 1400, để xem
  * @property {HTMLCanvasElement} thumb    cạnh dài 200, cho các dải ảnh
- * @property {Promise<Blob>} [raw]        JPEG gốc của camera, chưa lọc
- * @property {Object<string, number>} [params] mức các bộ lọc đang áp
- * @property {boolean} [auto]             đang bật Auto
- * @property {Float32Array[]} [faces]     điểm mốc khuôn mặt, theo tỉ lệ 0..1
- */
-/**
- * Chữ trên ảnh. Vị trí và cỡ tính theo tỉ lệ khung.
- * @typedef {{text: string, font: string, color: string, x: number, y: number, size: number, rot: number, bg: 0|1|2, moved?: boolean}} Word
  */
 /**
  * Một ô của khung. x, y, scale: cách cắt ảnh trong ô.
- * @typedef {{photo: Photo|null, x: number, y: number, scale: number, texts?: Word[], clip?: Object}} Slot
+ * @typedef {{photo: Photo|null, x: number, y: number, scale: number, clip?: Object}} Slot
  */
 /**
  * @typedef {Object} Template
@@ -40,14 +32,13 @@ import { freePhoto } from './photo.js';
  */
 
 export const MAX_SHOTS = 9;
-/** @type {{view: string, tpl: string, tplCat: string, shots: Slot[], slots: Slot[], texts: Word[], qr: {id: string, m: number[][]}|null}} */
+/** @type {{view: string, tpl: string, tplCat: string, shots: Slot[], slots: Slot[], qr: {id: string, m: number[][]}|null}} */
 export const S = {
   view: 'home',
   tpl: DEFAULT_TPL,
   tplCat: '', // tab đang chọn ở trang chủ
   shots: [], // kho ảnh: mọi ảnh đã chụp theo thứ tự chụp, tối đa MAX_SHOTS
   slots: [], // ô của khung: trỏ tới một ảnh trong kho, hoặc ô trống. Một ảnh dùng được ở nhiều ô
-  texts: [], // chữ trên ảnh ghép; chữ riêng của một ảnh nằm trong slot.texts
   qr: null, // { id, m } mã QR của link xem ảnh, xem share.js; null thì ảnh không có mã
 };
 
@@ -103,6 +94,6 @@ export const getCamSlot = () => camSlot;
 // Bỏ cả bộ ảnh đang làm (ảnh, chữ, clip) để bắt đầu lại
 export function dropSet() {
   S.shots.forEach((s) => freePhoto(s.photo));
-  S.shots = []; S.slots = []; S.texts = []; S.qr = null;
+  S.shots = []; S.slots = []; S.qr = null;
   ensureSlots(); camTarget(0);
 }
