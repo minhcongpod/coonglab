@@ -5,7 +5,7 @@ import { definePage, go, toHome } from './nav.js';
 import { adoptCamera, alive, cameras, currentCamera, external, facing, mirrored, opening, parkStream, pickCamera, setLens, setMirror, setTorch, startStream, stopCamera, torchLost, torchable, wideMin } from './camera-stream.js';
 import { cameraBoard } from './camera-board.js';
 import { beautyParams, live } from './live.js';
-import { SLIDER, bindSlider, cardRow } from './adjust.js';
+import { RULER, bindRuler, cardRow } from './adjust.js';
 import { clipRecorder } from './recorder.js';
 import { dropDraft, saveDraft } from './draft.js';
 import { framePicker } from './frame-row.js';
@@ -26,7 +26,7 @@ const ZOOM_MAX = 3; // phóng nữa thì ảnh in ra bị vỡ
 const TIMERS = [[5, 'timer5'], [0, 'timerOff']]; // giây, icon; bấm thì đi theo thứ tự này
 const AGAIN = 5; // đủ ảnh mà bấm vào một ô thì tự chụp lại: luôn đếm từng này giây, kể cả đang tắt hẹn giờ
 // Các icon của một nút nằm chồng sẵn lên nhau, đổi trạng thái là hiện ngay và nảy nhẹ. Không dựng lại icon nên không bị chớp
-const swapIcons = (names, at) => `<span class="cx-swap">${names.map((n, i) => mico(n, 28).replace('class="mico"', `class="mico${i === at ? ' now' : ''}"`)).join('')}</span>`;
+const swapIcons = (names, at) => `<span class="cx-swap">${names.map((n, i) => mico(n, isWide() ? 28 : 24).replace('class="mico"', `class="mico${i === at ? ' now' : ''}"`)).join('')}</span>`;
 const showIcon = (btn, at) => btn.querySelectorAll('.mico').forEach((el, i) => el.classList.toggle('now', i === at));
 const REST_MS = 20000; // không ai chạm: giảm nhịp vẽ
 const DONE_MS = 800; // vừa đủ ảnh: bỏ qua cú bấm liền tay, không thì tấm cuối bị thay
@@ -36,9 +36,8 @@ const COARSE = matchMedia('(pointer:coarse)').matches;
 let flash = false;
 let timer = 5; // 0 | 5 giây
 let curKey = 'smooth'; // bộ lọc đang chọn
-// giơ chữ V để chụp: MacBook bật sẵn; điện thoại tắt sẵn vì lần đầu phải tải thêm 8 MB. Khách đổi thì máy nhớ
+// giơ chữ V để chụp: mỗi lần mở app, MacBook luôn bật sẵn, điện thoại luôn tắt sẵn (lần đầu bật phải tải thêm 8 MB). POD, 26/12/2026
 let vPick = null;
-try { vPick = localStorage.getItem('chuv'); } catch (e) { /* trình duyệt chặn lưu */ }
 const vOn = () => (vPick === null ? isWide() : vPick === '1');
 
 let cleanup = null; // dọn màn chụp đang mở
@@ -59,9 +58,9 @@ const page = () => `
     <div class="cx-top">
       <button class="cbtn clear" data-a="back" aria-label="Về trang chủ">${BACK}</button>
       <div class="cx-acts">
+        <button class="cx-cb ${isWide() ? 'on' : ''}" data-a="switch" aria-label="Đổi camera trước/sau">${swapIcons(['camSwitch', 'webcam', 'camExt'], isWide() ? 1 : 0)}</button>
         <button class="cx-cb" data-a="flash" aria-label="Flash">${swapIcons(['boltSlash', 'bolt'], +flash)}</button>
         <button class="cx-cb" data-a="v">${swapIcons(['chuvOff', 'chuv'], +vOn())}</button>
-        <button class="cx-cb ${isWide() ? 'on' : ''}" data-a="switch" aria-label="Đổi camera trước/sau">${swapIcons(['camSwitch', 'webcam', 'camExt'], isWide() ? 1 : 0)}</button>
         <button class="cx-cb" data-a="timer">${swapIcons(TIMERS.map((x) => x[1]), TIMERS.findIndex((x) => x[0] === timer))}</button>
       </div>
       <button class="cx-export" data-a="export">Xuất</button>
@@ -83,7 +82,7 @@ const page = () => `
     </div>
     <div class="cx-big"><img alt=""><div></div><p class="cx-again">${REDO}</p></div>
     <div class="cx-tools">
-      ${SLIDER}
+      ${RULER}
       <div class="cx-adjrow"></div>
     </div>
     <div class="cx-pickf"></div>
@@ -189,9 +188,9 @@ function render() {
   };
 
   // ----- bộ lọc: thẻ và thanh trượt -----
-  const tools = app.querySelector('.cx-tools'), sliderEl = tools.querySelector('.cx-slider');
+  const tools = app.querySelector('.cx-tools'), ruleEl = tools.querySelector('.cx-rule');
   const range = () => beautyParams().find((p) => p.key === curKey);
-  const slider = bindSlider(sliderEl, () => (live.ready ? range() : undefined), (v) => { live.set(curKey, v); applyAdjust(); });
+  const ruler = bindRuler(ruleEl, () => (live.ready ? range() : undefined), (v) => { live.set(curKey, v); applyAdjust(); });
   let cards = null;
   // Bộ làm đẹp tải xong mới biết có những thẻ nào
   const buildCards = () => {
@@ -204,14 +203,13 @@ function render() {
       }
       curKey = k;
       drawAdjust();
-      cards.reveal(k);
-    });
+    }, true);
   };
   const drawAdjust = () => {
-    cards.mark(curKey, (k) => (k === 'auto' ? live.auto : !!live.get(k)));
+    cards.mark(curKey, (k) => (k === 'auto' ? live.auto : !!live.get(k)), (k) => (k === 'auto' || k === 'reset' ? 0 : live.get(k)));
     const on = live.ready && !!range();
-    sliderEl.classList.toggle('off', !on);
-    if (on) slider.paint(live.get(curKey));
+    ruleEl.classList.toggle('off', !on);
+    if (on) ruler.paint(live.get(curKey));
   };
   const syncBeauty = () => { vf.classList.toggle('bty-on', live.active()); if (whole) live.pause(); else live.sync(); };
   const applyAdjust = () => { syncBeauty(); drawAdjust(); };
@@ -287,7 +285,7 @@ function render() {
     drawExport();
     if (picking()) frames.open(); else drawAdjust();
     board.refit(); // bảng đã đủ chiều cao mới tính lại chỗ cho khung
-    if (picking()) { popIn(panel.querySelectorAll('.cx-ftabs'), 0); lineIn(panel.querySelectorAll('.xp-fr'), 'x', 0); } else { popIn(tools.querySelectorAll('.cx-slider'), 0); lineIn(tools.querySelectorAll('.cx-adj'), 'x', 0); }
+    if (picking()) { popIn(panel.querySelectorAll('.cx-ftabs'), 0); lineIn(panel.querySelectorAll('.xp-fr'), 'x', 0); } else { popIn(tools.querySelectorAll('.cx-rule'), 0); lineIn(tools.querySelectorAll('.cx-adj'), 'x', 0); }
   };
 
   // ----- camera -----
@@ -438,12 +436,12 @@ function render() {
     if (!timer) { await capture(); return; }
     await runAll(timer);
   };
-  // chụp tự động: cứ sec giây chụp 1 ảnh cho đến khi kín các ô
+  // chụp tự động: cứ sec giây chụp 1 ảnh cho đến khi kín các ô. Đang bật chữ V thì mỗi lần giơ tay hoặc bấm chụp chỉ đếm và chụp 1 ảnh (POD, 26/12/2026)
   async function runAll(sec) {
     const me = startRun();
     while (me === turn) {
       await countDown(sec);
-      if (me !== turn || !open() || !await capture()) break;
+      if (me !== turn || !open() || !await capture() || vOn()) break;
     }
     if (me === turn) stopRun();
   }
@@ -557,10 +555,10 @@ function render() {
       ready() { say('Giơ chữ V để chụp'); },
       hold(k) { vHint.classList.toggle('giu', k > 0); vHint.style.setProperty('--p', k); if (k) { touched = performance.now(); live.rest(false); } },
       fire() { vHint.classList.add('nghi'); runAll(timer || AGAIN); },
-      fail() { const asked = vPick === '1'; vPick = '0'; drawV(); if (asked) toast('Chưa mở được nhận chữ V, kiểm tra mạng rồi bật lại nhé'); }, // không ghi nhớ: lần mở sau vẫn thử lại
+      fail() { const asked = vPick === '1'; vPick = '0'; drawV(); if (asked) toast('Chưa mở được nhận chữ V, kiểm tra mạng rồi bật lại nhé'); },
     });
   };
-  q('v').onclick = () => { vPick = vOn() ? '0' : '1'; try { localStorage.setItem('chuv', vPick); } catch (e) { /* trình duyệt chặn lưu */ } drawV(); };
+  q('v').onclick = () => { vPick = vOn() ? '0' : '1'; drawV(); };
 
   // ----- rời màn chụp -----
   q('export').onclick = async () => {

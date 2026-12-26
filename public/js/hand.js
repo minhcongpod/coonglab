@@ -3,9 +3,9 @@
 import { handFinder } from './face.js';
 
 const GAP = 160;    // ms giữa hai lần nhìn
-const HOLD = 700;   // giữ chữ V chừng này mới tính, để tay vung qua hoặc hình nhoè không bị nhận nhầm
-const TIMES = 3;    // và phải thấy ít nhất 3 lần, cho máy chậm mỗi lần nhìn đã mất gần nửa giây
-const MISS = 350;   // đang giữ mà mất dấu ngắn hơn chừng này thì vẫn tính tiếp
+const HOLD = 2000;  // giữ chữ V đủ 2 giây mới tính (POD, 26/12/2026), tay vung qua hoặc tạo dáng thoáng qua thì không
+const TIMES = 3;    // và phải thấy ít nhất 3 lần, cho máy chậm
+const MISS = 500;   // đang giữ mà mất dấu ngắn hơn chừng này thì vẫn tính tiếp
 const REST = 800;   // vừa chụp hoặc vừa dừng: phải hạ tay chừng này rồi giơ lại mới tính
 const SIDE = 480;   // px, cạnh dài hình đem đi nhìn
 // Người đứng xa thì tay quá nhỏ: xen kẽ nhìn cả hình với từng vùng phóng to [trái, trên, cỡ] theo tỉ lệ. Thấy ở vùng nào thì nhìn tiếp vùng đó
@@ -66,7 +66,7 @@ export function watchV(video, o) {
         if (!since) since = now;
         hits++;
         const k = Math.min(1, (now - since) / HOLD, hits / TIMES);
-        o.hold(Math.max(0.15, k)); // thấy tay là thanh nhắc nhích lên ngay
+        o.hold(Math.max(0.08, k)); // thấy tay là thanh nhắc nhích lên ngay
         if (k === 1) { clear(); armed = false; o.fire(); }
       } else if (since && now - seen > Math.max(MISS, (now - t0) * 1.5)) clear();
       await new Promise((r) => setTimeout(r, Math.max(30, GAP - (now - t0))));

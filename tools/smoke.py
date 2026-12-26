@@ -102,7 +102,10 @@ async def flow_camera(b):  # chụp tự động, chụp lại, chữ, bộ lọ
     await g.click('[data-a=shoot]'); await g.wait_for_timeout(700)
     check('đang đếm chụp lại mà bấm nút chụp: dừng, về cả khung', await g.evaluate(whole) and (await g.evaluate(STATE))['anh'] == 4 and not await g.locator('.cx-count').is_visible())
     await g.click('[data-slot="0"]'); await g.wait_for_timeout(700); await g.click('[data-k=eye]')
-    check('bộ lọc Mắt chỉ chỉnh to lên', await g.evaluate("document.querySelector('.cx-thumb').style.left === '0%' && window.CoongBeauty.PARAMS.find((p) => p.key === 'eye').min === 0"))
+    check('bộ lọc Mắt chỉ chỉnh to lên', await g.evaluate("document.querySelector('.cx-rule b').textContent === '0' && window.CoongBeauty.PARAMS.find((p) => p.key === 'eye').min === 0"))
+    r = await g.locator('.cx-rule').bounding_box(); x, y = r['x'] + r['width'] / 2, r['y'] + 14; muc = "document.querySelector('.cx-rule b').textContent"
+    await g.mouse.move(x, y); await g.mouse.down(); await g.mouse.move(x - 40, y, steps=4); await g.mouse.move(x - 90, y, steps=4); await g.mouse.up(); await g.wait_for_timeout(300); m1 = await g.evaluate(muc)
+    await g.mouse.move(x, y); await g.mouse.down(); await g.mouse.move(x + 200, y, steps=6); await g.mouse.up(); await g.wait_for_timeout(300); check('thước chạm: vuốt 90 thì lên 25, vuốt ngược hết thì về 0', [m1, await g.evaluate(muc)] == ['25', '0'], m1)
     await g.click('[data-a=shoot]'); await g.wait_for_timeout(700)
     first = "import('/js/state.js').then(({ S }) => S.slots[0].photo.id)"
     old = await g.evaluate(first)
@@ -298,13 +301,14 @@ async def flow_v(b):  # MacBook: giơ chữ V là tự đếm và chụp. Bộ n
             check('điện thoại: chữ V tắt sẵn, không tải gì', not await g.locator('.cx-v').is_visible() and not await g.evaluate("__w.length"))
             await g.click('[data-a=v]'); await g.wait_for_timeout(800)
         check(ten + ': có dòng nhắc giơ chữ V', await g.locator('.cx-v').is_visible() and not await g.evaluate(dem))
-        await g.evaluate('__v(true)'); await g.wait_for_timeout(350); await g.evaluate('__v(false)'); await g.wait_for_timeout(900); check(ten + ': chữ V thoáng qua thì không chụp', not await g.evaluate(dem))
-        await shoot_by_hand(g); await g.evaluate('__v(true)'); await g.wait_for_timeout(1700); check(ten + ': giữ chữ V thì tự đếm, kể cả tắt hẹn giờ', await g.evaluate(dem))
-        await g.click('[data-a=shoot]'); await g.wait_for_timeout(2500); check(ten + ': bấm dừng mà tay còn giơ thì không đếm lại', not await g.evaluate(dem))
-        await g.evaluate('__v(false)'); await g.wait_for_timeout(1500); await g.evaluate('__v(true)'); await until(g, 2); check(ten + ': hạ tay giơ lại thì chụp tiếp hết các ô', (await g.evaluate(STATE))['anh'] >= 2, g.errs)
+        await g.evaluate('__v(true)'); await g.wait_for_timeout(1300); await g.evaluate('__v(false)'); await g.wait_for_timeout(1500); check(ten + ': chữ V thoáng qua thì không chụp', not await g.evaluate(dem))
+        await shoot_by_hand(g); await g.evaluate('__v(true)'); await g.wait_for_timeout(3200); check(ten + ': giữ chữ V 2 giây thì tự đếm, kể cả tắt hẹn giờ', await g.evaluate(dem))
+        await g.click('[data-a=shoot]'); await g.wait_for_timeout(3800); check(ten + ': bấm dừng mà tay còn giơ thì không đếm lại', not await g.evaluate(dem))
+        await g.evaluate('__v(false)'); await g.wait_for_timeout(1500); await g.evaluate('__v(true)'); await until(g, 1); await g.wait_for_timeout(4500); check(ten + ': hạ tay giơ lại thì chụp, mỗi lần chỉ 1 ảnh', (await g.evaluate(STATE))['anh'] == 1 and not await g.evaluate(dem), g.errs)
+        await g.click('[data-a=timer]'); await g.click('[data-a=shoot]'); await g.wait_for_timeout(700); d = await g.evaluate(dem); await until(g, 2); await g.wait_for_timeout(1500); check(ten + ': bật chữ V, bấm chụp thì đếm rồi chụp 1 ảnh', d and (await g.evaluate(STATE))['anh'] == 2 and not await g.evaluate(dem))
         await g.click('[data-a=v]'); await g.reload(); await g.wait_for_timeout(1200)
         if await g.locator('.scrim [data-v=drop]').count(): await g.click('.scrim [data-v=drop]'); await g.wait_for_timeout(500)
-        await g.click('[data-act=use]:visible'); await g.wait_for_timeout(1500); check(ten + ': tắt chữ V thì lần sau vẫn tắt', not await g.locator('.cx-v').is_visible()); await c.close()
+        await g.click('[data-act=use]:visible'); await g.wait_for_timeout(1500); check(ten + ': mở lại app thì MacBook bật chữ V, điện thoại tắt', await g.locator('.cx-v').is_visible() == (w > 1000)); await c.close()
 
 
 async def flow_ngang(b):  # khung ảnh ngang 4:3
