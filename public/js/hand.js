@@ -3,7 +3,7 @@
 import { handFinder } from './face.js';
 
 const GAP = 160;    // ms giữa hai lần nhìn
-const HOLD = 2000;  // giữ chữ V đủ 2 giây mới tính (POD, 26/12/2026), tay vung qua hoặc tạo dáng thoáng qua thì không
+const HOLD = 1000;  // giữ chữ V đủ 1 giây mới tính (POD, 26/12/2026), tay vung qua hoặc tạo dáng thoáng qua thì không
 const TIMES = 3;    // và phải thấy ít nhất 3 lần, cho máy chậm
 const MISS = 500;   // đang giữ mà mất dấu ngắn hơn chừng này thì vẫn tính tiếp
 const REST = 800;   // vừa chụp hoặc vừa dừng: phải hạ tay chừng này rồi giơ lại mới tính

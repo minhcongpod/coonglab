@@ -150,6 +150,7 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 .cx-art{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .cx-ring{position:absolute;border:3.7px solid var(--yellow);pointer-events:none}
 .camx.whole .cx-vf,.camx.whole .cx-ring{display:none}
+.camx.chuv.whole .cx-vf{display:block;opacity:.01;pointer-events:none} /* đang chờ chữ V: camera vẫn phải chạy ngầm, ẩn hẳn thì iPhone ngừng đưa hình */
 .cx-tools.none{visibility:hidden} /* vẫn giữ chỗ */
 /* nhắc giơ chữ V: đang giữ thì đầy dần màu vàng. MacBook to hơn để đứng xa vẫn đọc được */
 .cx-v{display:none;align-items:center;gap:8px;position:absolute;z-index:2;left:50%;bottom:12px;height:40px;padding:0 18px 0 12px;border-radius:100px;overflow:hidden;background:rgba(0,0,0,.78);color:#fff;font:700 14px/18px var(--font);white-space:nowrap;transform:translateX(-50%);pointer-events:none;transition:opacity .25s,scale .25s cubic-bezier(.22,1,.36,1)}
@@ -160,6 +161,9 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 .cx-v.nghi{opacity:0}
 .wide .cx-v{bottom:40px;height:52px;padding:0 24px 0 18px;gap:10px;font-size:18px;line-height:24px}
 .cx-again{display:none;margin:0;font:500 16px/20px var(--font);color:#8e8e93;text-align:center;pointer-events:none}
+.camx.chuv .cx-again{visibility:hidden!important;height:44px} /* đang bật chữ V: không nhắc chụp lại, chỗ đó để cho dòng nhắc chữ V */
+.camx.mot:not(.chuv) .cx-main .cx-again{display:none!important}
+.camx.mot .cx-again{visibility:hidden!important} /* khung 1 ảnh: không nhắc */
 .camx.du:not(.khom,.pickf) .cx-main .cx-again{display:block;position:absolute;left:0;right:0;animation:nhac .3s .5s both} /* chờ khung thu nhỏ xong mới hiện */
 .cx-main.zoomed .cx-again{visibility:hidden}
 @keyframes nhac{from{opacity:0}}
@@ -182,10 +186,10 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 .cx-tape div:first-child{left:0;right:50%}
 .cx-tape div:last-child{left:50%;right:0;color:#fff}
 .cx-tape svg{position:absolute;top:0;fill:currentColor;transform:translateX(var(--x,0));transition:transform .28s cubic-bezier(.22,1,.36,1)}
-.cx-tape div:first-child svg{left:calc(100% - 1px)}
-.cx-tape div:last-child svg{left:-1px}
-.cx-rule.drag svg{transition:none}
-.cx-rule>i{position:absolute;left:50%;top:0;width:4px;height:28px;margin-left:-2px;border-radius:2px;background:var(--yellow)}
+.cx-tape div:first-child svg{left:calc(100% - .75px)}
+.cx-tape div:last-child svg{left:-.75px}
+.cx-rule.drag svg,.cx-rule.spin svg{transition:none}
+.cx-rule>i{position:absolute;left:50%;top:0;width:2px;height:28px;margin-left:-1px;border-radius:1px;background:var(--yellow)}
 .cx-rule:focus-visible>i{box-shadow:0 0 0 2px #fff}
 .cx-rule p{position:absolute;left:0;right:0;top:33px;margin:0;display:flex;justify-content:center;height:21px;pointer-events:none}
 .cx-rule b{font:700 16px/21px var(--font);color:var(--yellow);font-variant-numeric:tabular-nums}
@@ -285,8 +289,8 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 .cx-tools .cx-adj b{display:none}
 .cx-tools .cx-adj .adj-ic{width:22px;height:22px}
 .cx-ringv{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);fill:none;stroke:rgba(255,255,255,.14);stroke-width:1.8;pointer-events:none}
-.cx-ringv circle+circle{stroke:var(--yellow);stroke-dasharray:var(--v,0) 2;opacity:0}
-.cx-adj.set .cx-ringv circle+circle{opacity:1}
+.cx-ringv circle+circle{stroke:var(--yellow);stroke-dasharray:var(--v,0) 2}
+.cx-adj:not(.set) .cx-ringv{display:none} /* đang ở 0: không có vòng (Figma 880:2916) */
 
 /* Trang Xuất (Figma 662:1520): xem to + dải chọn */
 /* Vùng dưới cao bằng nhau (--bar, 200 kể cả đệm đáy) lúc xem, đổi khung, thêm chữ, bộ lọc, nên ảnh phía trên luôn cùng cỡ, cùng chỗ (Figma 796:4893) */
@@ -532,7 +536,8 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 .wide .cx-big{position:relative;display:flex;grid-row:2;min-height:0;padding:0 24px 24px;flex-direction:column;gap:12px;align-items:center;justify-content:center}
 .wide .cx-big img{max-width:100%;max-height:min(100% - 30px,440px)}
 .wide .cx-main .cx-again{display:none!important}
-.wide .cx-big .cx-again{display:block;font-size:14px;line-height:18px;visibility:hidden} /* luôn giữ chỗ để hình khung không nhảy */
+.wide .chuv.du:not(.khom,.pickf) .cx-main .cx-again{display:block!important;height:84px}
+.wide .cx-big .cx-again{display:block;height:auto!important;font-size:14px;line-height:18px;visibility:hidden} /* luôn giữ chỗ để hình khung không nhảy */
 .wide .du .cx-big .cx-again{visibility:visible}
 .wide .cx-big img:not([src]){visibility:hidden}
 .wide .cx-big div{position:absolute}

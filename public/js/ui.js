@@ -6,7 +6,7 @@ export const LOGO = `<svg viewBox="0 8.58 153.6 27.42" width="140" height="25" f
 
 // Icon từ Figma (img/cam), tô theo màu chữ (currentColor) nên trạng thái bật chỉ cần đổi màu
 // đổi hình icon thì tăng số v để máy khách bỏ bản cũ đã lưu
-export const mico = (name, s = 24) => `<span class="mico" style="width:${s}px;height:${s}px;-webkit-mask-image:url(/img/cam/${name}.svg?v=2);mask-image:url(/img/cam/${name}.svg?v=2)"></span>`;
+export const mico = (name, s = 24) => `<span class="mico" style="width:${s}px;height:${s}px;-webkit-mask-image:url(/img/cam/${name}.svg?v=4);mask-image:url(/img/cam/${name}.svg?v=4)"></span>`;
 export const LOGO_BTN = `<button class="hm-logo" data-home aria-label="Coong Lab, về trang chủ">${LOGO}</button>`;
 export const BACK = '<svg class="ic"><use href="#i-back"/></svg>';
 // Icon đổi theo trạng thái chỉ được tải khi hiện ra lần đầu nên bấm vào bị trễ: tải sẵn hết ngay khi mở app, giữ trong một lớp ẩn
