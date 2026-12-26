@@ -113,7 +113,7 @@ async def flow_camera(b):  # chụp tự động, chụp lại, chữ, bộ lọ
     k = await g.evaluate(kho); check('ảnh cũ vẫn trong kho', len(k['kho']) == 5 and old in k['kho'], k)
     await g.wait_for_timeout(1200); check('chồng ảnh có số đếm', await g.locator('.cx-left em').inner_text() == '5')
     cao = "document.querySelector('.cx-main').clientHeight"; h0 = await g.evaluate(cao); await g.click('[data-a=frame]'); await g.wait_for_timeout(200); h1 = await g.evaluate(cao)
-    await g.click('[data-a=kho]'); await g.wait_for_timeout(700); check('bảng khung và kho cao bằng nhau, đủ ảnh thì khung to hơn', h0 > h1 == await g.evaluate(cao), (h0, h1)); await g.click('[data-slot="1"]'); await g.click('.cx-kho button:nth-child(1)'); k = await g.evaluate(kho)
+    await g.click('[data-a=kho]'); await g.wait_for_timeout(700); check('đủ ảnh thì khung to hơn lúc mở bảng khung, mở kho thì khung đứng yên', h0 > h1 and h0 == await g.evaluate(cao), (h0, h1)); await g.click('[data-slot="1"]'); await g.click('.cx-kho button:nth-child(1)'); k = await g.evaluate(kho)
     check('kho: đặt ảnh cũ vào ô 2', k['o'][1] == old, k)
     await g.evaluate("import('/js/state.js').then(({ S }) => { window.__old = S.shots[0].photo; })"); await g.click('[data-a=del]'); await g.click('[data-v="1"]'); await g.wait_for_timeout(400); k = await g.evaluate(kho)
     check('kho: xoá ảnh, ô 2 lấy lại ảnh trước', len(k['kho']) == 4 and all(k['o']) and len(set(k['o'])) == 4, k)
@@ -309,13 +309,22 @@ async def flow_v(b):  # MacBook: giơ chữ V là tự đếm và chụp. Bộ n
         await g.click('[data-act=use]:visible'); await g.wait_for_timeout(1500); check(ten + ': mở lại app thì MacBook bật chữ V, điện thoại tắt', await g.locator('.cx-v').is_visible() == (w > 1000)); await c.close()
 
 
+async def flow_mo(b):  # hàng bộ lọc: hai mép mờ dần, đầu nào hết thì hiện rõ
+    for w, h in ((390, 844), (1440, 844)):
+        c, g = await page(b, w=w, h=h); await g.click('[data-act=use]:visible'); await g.wait_for_timeout(2600); mep = "(() => { const e = document.querySelector('.cx-tools .cx-adjrow'); return ['--fl', '--fr'].map((k) => e.style.getPropertyValue(k)).join(); })()"
+        a = await g.evaluate(mep); await g.screenshot(path=f'/tmp/m0_{w}.png'); await g.evaluate("document.querySelector('.cx-tools .cx-adjrow').scrollLeft = 80"); await g.wait_for_timeout(300); d = await g.evaluate(mep); await g.screenshot(path=f'/tmp/m1_{w}.png')
+        await g.evaluate("document.querySelector('.cx-tools .cx-adjrow').scrollLeft = 999"); await g.wait_for_timeout(300); e = await g.evaluate(mep); await g.screenshot(path=f'/tmp/m2_{w}.png'); check(f'hàng bộ lọc {w}: hai mép mờ theo chỗ cuộn', [a, d, e] == ['0px,56px', '56px,56px', '56px,0px'] and not g.errs, (a, d, e, g.errs)); await c.close()
+
 async def flow_kho(b):  # kho ảnh: tên và số ảnh, Xong, Xoá, Xoá tất cả (Figma 901:2189, 893:5278)
     for w, h in ((390, 844), (1440, 844), (390, 664), (844, 390)):
         c, g = await page(b, w=w, h=h); ten = f'kho {w} × {h}'; await g.click('[data-act=use]:visible'); await g.wait_for_timeout(1800); await g.click('[data-a=shoot]'); await until(g, 4); await g.wait_for_timeout(1200)
+        khung = "(() => { const b = document.querySelector('.cx-board').getBoundingClientRect(); return [b.left, b.top, b.width, b.height].map((v) => Math.round(v)); })()"; k0 = await g.evaluate(khung); await g.screenshot(path=f'/tmp/k0_{w}_{h}.png')
         await g.click('[data-a=kho]'); await g.wait_for_timeout(900); await g.screenshot(path=f'/tmp/k_{w}_{h}.png')
+        k1 = await g.evaluate(khung); await g.click('.cx-kho button:nth-child(2)'); await g.wait_for_timeout(700); k2 = await g.evaluate(khung); check(ten + ': mở kho, bấm ảnh trong kho thì khung đứng yên', k0 == k1 == k2, (k0, k1, k2))
+        if h > w: d = await g.evaluate("document.querySelector('.cx-kh').getBoundingClientRect().top - document.querySelector('.cx-board').getBoundingClientRect().bottom"); check(ten + ': khung sát tên kho', 10 <= d <= 30, d)
         r = await g.evaluate("['.cx-kh', '.cx-kho button', '[data-a=khok]', '[data-a=del]'].map((q) => { const b = document.querySelector(q).getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom].map(Math.round); })")
         check(ten + ': tên kho, có Xong và Xoá, không còn nút chụp', await g.inner_text('.cx-kh b') == 'Kho ảnh 4/9' and not await g.locator('.cx-shutter').is_visible() and all(x[3] <= h and x[2] <= w for x in r), r)
-        if (w, h) == (390, 844): check('kho đúng chỗ như Figma', r == [[16, 657, 374, 676], [16, 686, 82, 752], [16, 768, 189, 820], [201, 768, 374, 820]], r)
+        if (w, h) == (390, 844): check('kho đúng chỗ, ảnh nhỏ 56', r == [[16, 667, 374, 686], [16, 696, 72, 752], [16, 768, 189, 820], [201, 768, 374, 820]], r)
         await g.click('[data-a=khok]'); await g.wait_for_timeout(700); check(ten + ': Xong thì đóng kho, ảnh còn nguyên', await g.locator('.cx-shutter').is_visible() and (await g.evaluate(STATE))['anh'] == 4)
         await g.click('[data-a=kho]'); await g.wait_for_timeout(500); await g.click('[data-a=delall]'); await g.wait_for_timeout(500); await g.screenshot(path=f'/tmp/kp_{w}_{h}.png'); await g.click('[data-v=""]'); await g.wait_for_timeout(300); con = (await g.evaluate(STATE))['anh']
         await g.click('[data-a=delall]'); await g.click('[data-v="1"]'); await g.wait_for_timeout(900); s = await g.evaluate("import('/js/state.js').then(({ S }) => S.shots.length)")
@@ -344,7 +353,7 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path=CHROME, args=['--enable-unsafe-swiftshader'])
         with tempfile.TemporaryDirectory() as tmp:
-            for f in (flow_camera(b), flow_files(b, tmp), flow_share(b), flow_cameras(b), flow_v(b), flow_thuoc(b), flow_kho(b), flow_ngang(b), flow_edge(b)): await f
+            for f in (flow_camera(b), flow_files(b, tmp), flow_share(b), flow_cameras(b), flow_v(b), flow_thuoc(b), flow_mo(b), flow_kho(b), flow_ngang(b), flow_edge(b)): await f
         await b.close()
     print('\nTất cả đạt' if not bad else f'\nHỎNG {len(bad)}: ' + '; '.join(bad))
     sys.exit(bool(bad))

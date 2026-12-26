@@ -17,9 +17,9 @@ const photoAt = (i) => (S.slots[i] && S.slots[i].photo) || null;
 
 /**
  * @param {HTMLElement} main vùng nhìn, giữa thanh trên và bảng dưới
- * @param {{pick: (i: number) => void, toggle: () => void}} o pick: chạm vào một ô · toggle: chạm vào phần khung ngoài các ô
+ * @param {{pick: (i: number) => void, toggle: () => void, floor: () => number}} o pick: chạm vào một ô · toggle: chạm vào phần khung ngoài các ô · floor: mép trên của kho ảnh, tính từ đầu vùng nhìn
  */
-export function cameraBoard(main, { pick, toggle }) {
+export function cameraBoard(main, { pick, toggle, floor }) {
   const board = main.querySelector('.cx-board'), vf = board.querySelector('.cx-vf'), ringEl = board.querySelector('.cx-ring');
   const shade = main.querySelector('.cx-shade'), hint = main.querySelector('.cx-again');
   const art = board.querySelector('.cx-art'), circle = main.parentNode.querySelector('.cx-shutter circle');
@@ -61,9 +61,10 @@ export function cameraBoard(main, { pick, toggle }) {
     let k, x, y;
     if (all) {
       const say = hint.offsetHeight && hint.offsetHeight + HINT; // có dòng nhắc thì chừa chỗ dưới khung
-      k = Math.min((W - PAD * 2 - 2) / t.w, (H - PAD * 2 - say) / t.h);
+      const room = Math.min(H - PAD * 2 - say, floor() - PAD); // kho mở ra không đè lên khung, nên mở hay đóng kho khung vẫn cùng cỡ, cùng chỗ (POD, 26/12/2026)
+      k = Math.min((W - PAD * 2 - 2) / t.w, room / t.h);
       x = (W - t.w * k) / 2;
-      y = t.w > t.h ? (H - say - t.h * k) / 2 : PAD;
+      y = t.w > t.h ? PAD + (room - t.h * k) / 2 : PAD;
       hint.style.top = `${y + t.h * k + HINT}px`;
     } else {
       k = zoomOf(r);

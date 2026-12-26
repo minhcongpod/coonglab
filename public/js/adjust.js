@@ -26,10 +26,20 @@ const card = (p, ring) => `<button class="cx-adj" data-k="${p.key}" aria-label="
  * @param {(key: string) => void} pick
  * @param {boolean} [ring] có vòng mức quanh icon
  */
+const FADE = 56, seen = new WeakSet(); // px, bề rộng mép mờ
 export function cardRow(row, items, pick, ring) {
   row.innerHTML = items.map((p) => card(p, ring)).join('');
   const cards = [...row.children];
   cards.forEach((b) => { b.onclick = () => pick(b.dataset.k); });
+  // hai mép mờ dần như thước chạm; cuộn tới đầu nào thì đầu đó hiện rõ, để nút đầu và Reset không bị mờ
+  const fade = () => {
+    const l = row.scrollLeft, r = row.scrollWidth - row.clientWidth - l;
+    row.style.setProperty('--fl', `${Math.max(0, Math.min(FADE, l))}px`);
+    row.style.setProperty('--fr', `${Math.max(0, Math.min(FADE, r))}px`);
+  };
+  row.onscroll = fade;
+  if (!seen.has(row)) { const o = new ResizeObserver(() => row.onscroll()); o.observe(row); seen.add(row); }
+  fade();
   return {
     // on: thẻ đang chọn · set: đã chỉnh khác 0 (chữ vàng, kể cả khi chọn thẻ khác)
     // level: mức -1..1 của từng thẻ, cho vòng quanh icon; số âm thì vòng chạy ngược chiều kim đồng hồ
@@ -43,7 +53,7 @@ export function cardRow(row, items, pick, ring) {
     // thẻ bị khuất một phần thì cuộn vào trong tầm nhìn
     reveal(key) {
       const b = cards.find((x) => x.dataset.k === key);
-      const from = b.offsetLeft - row.offsetLeft - 16, to = from + b.offsetWidth + 32;
+      const from = b.offsetLeft - row.offsetLeft - FADE, to = from + b.offsetWidth + FADE * 2; // không để nút nằm dưới mép mờ
       const left = from < row.scrollLeft ? from : to > row.scrollLeft + row.clientWidth ? to - row.clientWidth : null;
       if (left != null) row.scrollTo({ left, behavior: 'smooth' });
     },

@@ -140,8 +140,10 @@ function render() {
   };
   // kho đã đủ ảnh thì mở kho và nhắc xoá bớt
   const kho9 = () => { if (!shotsFull()) return false; openKho(); toast(`Kho đã đủ ${MAX_SHOTS} ảnh, xoá bớt để chụp tiếp`); return true; };
+  const khow = app.querySelector('.cx-khow');
   const board = cameraBoard(main, {
     pick,
+    floor: () => (getComputedStyle(khow).position === 'absolute' ? khow.offsetTop - main.offsetTop : Infinity), // xoay ngang, MacBook: kho nằm cột khác, không chạm khung
     // chạm vào phần khung ngoài các ô: thu ra xem cả bộ, chạm lần nữa thì quay về ô đang chụp. Đủ ảnh thì chỉ thu ra
     toggle() { if (running || shooting || inKho() || !hasPhotos()) return; if (!emptyCount()) { if (!whole) seeAll(); return; } whole = !whole; drawBoard(); },
   });
