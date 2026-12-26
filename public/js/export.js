@@ -1,5 +1,5 @@
 // Trang Xuất (Figma 662:1520, 682:1481): xem to một thứ, dải chọn gồm ảnh ghép, clip hậu trường, từng ảnh lẻ;
-// bên dưới là đổi khung, chữ, bộ lọc và lưu.
+// bên dưới là đổi khung, chữ, bộ lọc (chọn clip thì thành thanh cắt clip) và lưu.
 import { S, camTarget, emptyCount, fillFrame, firstEmpty, hasPhotos, tplNow } from './state.js';
 import { definePage, go } from './nav.js';
 import { allTexts, drawText, ensureFonts, exportBlob, renderComposite } from './render.js';
@@ -10,7 +10,8 @@ import { framePicker } from './frame-row.js';
 import { photoThumb, withFull } from './photo.js';
 import { outroParts, sheetMini } from './previews.js';
 import { canEncode, collectClips, playPreview } from './clip.js';
-import { clipFor, clipStale } from './clip-job.js';
+import { clipFor, clipOut, clipStale } from './clip-job.js';
+import { TRIM, trimBar } from './trim-bar.js';
 import { saveDraft } from './draft.js';
 import { photoBlob, saveFile } from './save.js';
 import { clearPrint, printFile } from './print.js';
@@ -80,7 +81,7 @@ function render() {
   let mode = ''; // '' (xem) | 'frame' (đổi khung) | 'text' (chữ) | 'filter' (bộ lọc)
   let sel = -1, undo = null; // chữ đang chọn; trạng thái trước khi mở bảng
   let filter = null; // phiên chỉnh bộ lọc
-  let stopPreview = null;
+  let player = null; // bộ phát của clip đang xem
 
   const thumbOf = (it) => (it.kind === 'sheet' ? sheetMini() : it.kind === 'clip' ? photoThumb(shots[clipSlot].photo) : slotThumb(shots[it.i]));
   app.innerHTML = `
@@ -90,7 +91,7 @@ function render() {
       <div class="xp-view"><canvas></canvas></div>
       ${stripHtml(items, (it) => it.kind === 'one', (it, k) => `<button class="xp-it k-${it.kind}" data-k="${k}" aria-label="${it.label}"><img src="${thumbOf(it)}" alt="">${it.kind === 'clip' ? `<i>${mico('play', 12)}</i>` : ''}</button>`)}
     </div>
-    <div class="xp-act"><button class="rbtn" data-a="frame" aria-label="Đổi khung">${mico('khung')}</button><button class="rbtn" data-a="text" aria-label="Thêm chữ">${mico('text')}</button><button class="rbtn" data-a="filter" aria-label="Bộ lọc">${mico('filter')}</button><button class="rbtn" data-a="link" aria-label="Chép link" hidden>${mico('link')}</button><div class="xp-go"><button class="btn lg xp-print" data-a="print">${mico('print')}In</button><button class="btn lg y" data-a="save">${mico('inboxDown')}<span></span></button></div></div>
+    <div class="xp-act">${hasClip ? TRIM : ''}<button class="rbtn" data-a="frame" aria-label="Đổi khung">${mico('khung')}</button><button class="rbtn" data-a="text" aria-label="Thêm chữ">${mico('text')}</button><button class="rbtn" data-a="filter" aria-label="Bộ lọc">${mico('filter')}</button><button class="rbtn" data-a="link" aria-label="Chép link" hidden>${mico('link')}</button><div class="xp-go"><button class="btn lg xp-print" data-a="print">${mico('print')}In</button><button class="btn lg y" data-a="save">${mico('inboxDown')}<span></span></button></div></div>
     <div class="xp-panel p-frame"></div>
     <div class="xp-panel p-filter"></div>
     <div class="xp-panel p-text">${TEXT_PANEL}</div>
@@ -177,8 +178,8 @@ function render() {
   };
   const refit = () => { if (fitted !== `${main.clientWidth}x${main.clientHeight}`) fit(); };
   const clearView = () => {
-    if (stopPreview) stopPreview();
-    stopPreview = null;
+    if (player) player.stop();
+    player = null;
     view.querySelectorAll('canvas').forEach(freeCanvas);
   };
   const select = (it) => {
@@ -194,7 +195,7 @@ function render() {
     });
     q('save').lastElementChild.textContent = it.kind === 'clip' ? 'Lưu clip' : 'Lưu ảnh';
     q('frame').disabled = it.kind !== 'sheet'; // ảnh lẻ không có khung
-    q('text').disabled = q('filter').disabled = q('print').disabled = it.kind === 'clip';
+    q('print').disabled = it.kind === 'clip';
     if (it.kind !== 'clip') {
       words = wordLayer(view.querySelector('.tx-layer'), {
         texts, tpl: area, sel: () => sel, editing: () => mode === 'text',
@@ -207,9 +208,11 @@ function render() {
       });
       view.querySelector('canvas').onclick = openSlotAt;
     }
+    scr.classList.toggle('k-clip', it.kind === 'clip'); // clip: thanh cắt thay ba nút khung, chữ, bộ lọc
     fit();
-    if (it.kind === 'clip') stopPreview = playPreview(view, clipNow(), outroParts);
+    if (it.kind === 'clip') { trim.wait(); player = playPreview(view, clipNow(), outroParts, trim); }
   };
+  const trim = hasClip && trimBar(app.querySelector('.cut'), { job: clipNow, player: () => player, changed: () => track('export_trim') });
   // chạm vào một ô của ảnh ghép để xem ảnh lẻ đó
   function openSlotAt(e) {
     if (mode || cur.kind !== 'sheet') return;
@@ -291,7 +294,7 @@ function render() {
   };
 
   // ----- link xem ảnh 24 giờ: MacBook tạo ngay kèm mã QR trên ảnh ghép, điện thoại chờ khách bấm nút chia sẻ -----
-  const shareKey = () => JSON.stringify([S.tpl, S.texts, S.slots.map((s) => shots.indexOf(s)), shots.map((s) => [s.photo.id, s.photo.params, s.photo.auto, s.texts])]);
+  const shareKey = () => JSON.stringify([S.tpl, S.texts, S.slots.map((s) => shots.indexOf(s)), shots.map((s) => [s.photo.id, s.photo.params, s.photo.auto, s.texts]), hasClip && clipNow().range]);
   const qrOf = (id) => ({ id, m: qrMatrix(qrText(id)) });
   function upload(key, qr) {
     // giữ nguyên bộ ảnh lúc này: khách sửa tiếp trong khi file đang được tạo thì link vẫn đúng với mã
@@ -300,7 +303,7 @@ function render() {
     return publish(key, (id) => items.map((it) => ({
       k: it.kind,
       key: it.kind === 'one' ? JSON.stringify([st.shots[it.i].photo.id, st.shots[it.i].photo.params, st.shots[it.i].photo.auto, st.shots[it.i].texts]) : '',
-      blob: async () => (it.kind === 'sheet' ? exportBlob({ ...st, qr: qr ? qrOf(id) : null }) : it.kind === 'one' ? photoBlob(st.shots[it.i]) : (await clipNow().promise).blob),
+      blob: async () => (it.kind === 'sheet' ? exportBlob({ ...st, qr: qr ? qrOf(id) : null }) : it.kind === 'one' ? photoBlob(st.shots[it.i]) : (await clipOut(clipNow())).blob),
     })));
   }
   let sharing = Promise.resolve();
@@ -448,7 +451,7 @@ function render() {
     showBusy('Đang tạo clip…');
     const timer = setInterval(() => sayBusy(`Đang tạo clip… ${Math.round(job.p * 100)}%`), 200);
     try {
-      const m = await job.promise;
+      const m = await clipOut(job);
       return new File([m.blob], `CoongLab-hautruong-${stamp()}.${m.ext}`, { type: m.type });
     } finally { clearInterval(timer); hideBusy(); }
   };

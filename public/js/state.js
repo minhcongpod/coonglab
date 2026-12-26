@@ -39,7 +39,7 @@ import { freePhoto } from './photo.js';
  * @property {() => 0|1|2} [art]               0 chưa tải, 1 có bản nhỏ, 2 có bản đủ cỡ
  */
 
-export const MAX_SHOTS = 12;
+export const MAX_SHOTS = 9;
 /** @type {{view: string, tpl: string, tplCat: string, shots: Slot[], slots: Slot[], texts: Word[], qr: {id: string, m: number[][]}|null}} */
 export const S = {
   view: 'home',

@@ -10,7 +10,7 @@ export const mico = (name, s = 24) => `<span class="mico" style="width:${s}px;he
 export const LOGO_BTN = `<button class="hm-logo" data-home aria-label="Coong Lab, về trang chủ">${LOGO}</button>`;
 export const BACK = '<svg class="ic"><use href="#i-back"/></svg>';
 // Icon đổi theo trạng thái chỉ được tải khi hiện ra lần đầu nên bấm vào bị trễ: tải sẵn hết ngay khi mở app, giữ trong một lớp ẩn
-const WARM = ['timer5', 'timerOff', 'bolt', 'boltSlash', 'camSwitch', 'webcam', 'camExt', 'check', 'khung', 'text', 'filter', 'inboxDown', 'print', 'link', 'xoa', 'bgNone', 'bgSolid', 'bgSoft', 'scale', 'times'];
+const WARM = ['timer5', 'timerOff', 'bolt', 'boltSlash', 'camSwitch', 'webcam', 'camExt', 'check', 'khung', 'text', 'filter', 'inboxDown', 'print', 'link', 'xoa', 'bgNone', 'bgSolid', 'bgSoft', 'scale', 'times', 'play', 'pause'];
 export const warmIcons = () => document.body.insertAdjacentHTML('beforeend', `<div aria-hidden="true" style="position:fixed;left:0;top:0;width:0;height:0;overflow:hidden;pointer-events:none">${WARM.map((k) => mico(k)).join('')}</div>`);
 
 // Dải chọn ở trang Xuất và trang quét QR (Figma 758:908): ảnh ghép và clip đứng yên bên trái, vách ngăn, ảnh lẻ vuốt ngang bên phải.
