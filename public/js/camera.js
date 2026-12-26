@@ -94,7 +94,7 @@ const page = () => `
     <div class="cx-row2">
       <div class="cx-side"><button class="cx-left none" data-a="kho" aria-label="Kho ảnh"><span></span></button></div>
       <button class="cx-shutter" data-a="shoot" aria-label="Chụp"><svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="38" pathLength="1"/></svg><i></i></button>
-      <div class="cx-side end"><button class="cx-frm" data-a="frame" aria-label="Đổi khung"><img alt=""><u>${mico('khung', 32)}</u><b>${mico('check')}</b></button></div>
+      <div class="cx-side end"><button class="cx-frm" data-a="frame" aria-label="Đổi khung"><img alt=""></button></div>
     </div>
     <div class="flashfx"></div>
   </div>`;
@@ -165,8 +165,8 @@ function render() {
     saveDraft();
   });
   const drawKho = () => { tray.draw(sel); khoName.textContent = `Kho ảnh ${S.shots.length}/${MAX_SHOTS}`; q('del').disabled = !sel; drawBoard(); };
-  // nút Xuất mờ tới khi đủ ảnh, bấm vào thì nói còn thiếu mấy ô
-  const drawExport = () => { const n = emptyCount() > 0; q('export').classList.toggle('mo', n); q('export').setAttribute('aria-disabled', n); };
+  // nút Xuất mờ tới khi đủ ảnh, bấm vào thì nói còn thiếu mấy ô. Đang mở kho hoặc chọn khung thì mờ và khoá hẳn (POD, 26/12/2026)
+  const drawExport = () => { const b = q('export'), lock = inKho() || picking(), n = lock || emptyCount() > 0; b.classList.toggle('mo', n); b.setAttribute('aria-disabled', n); b.disabled = lock; };
   const drawFull = () => { drawExport(); shutter.classList.toggle('full', shotsFull()); shutter.setAttribute('aria-label', shotsFull() ? 'Kho đã đủ ảnh, mở kho để xoá bớt' : 'Chụp'); };
   function openKho() {
     if (running || shooting || inKho() || !S.shots.length) return;
@@ -248,6 +248,8 @@ function render() {
   // ----- chọn lại khung ngay trên màn chụp (Figma 668:6663, 682:1751) -----
   const panel = app.querySelector('.cx-pickf'), picking = () => camx.classList.contains('pickf');
   const frames = framePicker(panel, useFrame);
+  panel.insertAdjacentHTML('beforeend', '<button class="btn y cx-apply" data-a="framok">Áp dụng</button>'); // chọn khung nào là đổi ngay, nút này đóng bảng
+  q('framok').onclick = () => q('frame').onclick();
   q('kho').onclick = openKho;
   q('khok').onclick = () => closeKho();
   // xoá cả kho rồi chụp lại từ ô 1 (Figma 901:2189, 901:2771)
@@ -300,8 +302,8 @@ function render() {
     if (hasPhotos()) saveDraft();
   }
   q('frame').onclick = () => {
+    if (!picking() && (running || shooting)) return; // mở bảng là mất nút chụp, đang đếm thì không dừng được nữa
     camx.classList.toggle('pickf');
-    q('frame').setAttribute('aria-label', picking() ? 'Xong' : 'Đổi khung');
     drawExport();
     if (picking()) frames.open(); else drawAdjust();
     board.refit(); // bảng đã đủ chiều cao mới tính lại chỗ cho khung
@@ -443,7 +445,7 @@ function render() {
     if (e.key === 'Tab') tabbing = true;
     if ((e.key !== ' ' && e.key !== 'Enter') || tabbing || app.querySelector('.scrim, .busy')) return;
     e.preventDefault();
-    if (!e.repeat) shutter.click();
+    if (!e.repeat) (inKho() ? q('khok') : picking() ? q('framok') : shutter).click(); // kho và bảng khung: như bấm nút vàng
   }, { signal: off.signal });
   shutter.onclick = async () => {
     if (running) { stopRun(); if (redo()) seeAll(); return; }

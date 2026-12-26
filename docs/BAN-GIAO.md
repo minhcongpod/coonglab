@@ -133,8 +133,8 @@ Quy ước:
 - `camTarget(-1)` = mở màn chụp ở chế độ xem cả khung.
 - Bộ lọc Mắt chỉ có chiều to lên (0 đến 1).
 - Khung ảnh tràn ra dưới thanh trên và bảng dưới, phủ đen 80% (`.cx-shade`). Chụp xong ô ảnh tối 20% một nhịp (`.cx-blink`), rồi khung trượt 0,8 giây sang ô kế tiếp.
-- Hình khung nhỏ bên phải nút chụp (24/12/2026): ảnh vừa chụp hiện ngay trong ô, ô đang chụp vàng, ô trống đen; bấm để mở phần đổi khung, lúc đó chỗ này thành nút ✓ vàng 44px để chốt khung.
-- Mở và đóng bảng chọn khung (24/12/2026): bộ lọc, bảng khung, kho ảnh đều cao `--ph` = 122px (màn thấp 106px) nên khung phía trên đứng yên (Figma `751:2134`); riêng lúc đủ ảnh thì ẩn hẳn phần này để xem khung to nhất (25/12/2026), nền bảng trượt theo (`slideEdge`); nền bảng đen 80% thêm một lớp đen dần xuống đáy; hình khung nhỏ thu lại thành nút ✓, thẻ khung hiện lần lượt từ trái qua phải như thẻ bộ lọc (`lineIn`). Hàng cuộn ngang nào cũng chừa 8px trên dưới để viền và cú nảy không bị xén.
+- Hình khung nhỏ bên phải nút chụp (24/12/2026): ảnh vừa chụp hiện ngay trong ô, ô đang chụp vàng, ô trống đen; bấm để mở phần đổi khung.
+- Mở và đóng bảng chọn khung (24/12/2026): bộ lọc cao `--ph` = 122px (màn thấp 106px); riêng lúc đủ ảnh thì ẩn hẳn phần này để xem khung to nhất (25/12/2026), nền bảng trượt theo (`slideEdge`); nền bảng đen 80% thêm một lớp đen dần xuống đáy; hình khung nhỏ thu lại thành nút ✓, thẻ khung hiện lần lượt từ trái qua phải như thẻ bộ lọc (`lineIn`). Hàng cuộn ngang nào cũng chừa 8px trên dưới để viền và cú nảy không bị xén.
 - Các dòng dưới đây về cột trái, sơ đồ và dải ô là bản cũ.
 
 
@@ -143,7 +143,7 @@ Quy ước:
   - Khung 1 ảnh cũng có cột trái như các khung khác (22/12/2026, người dùng đổi lại).
   - Hàng nút dưới (Figma 682:1751): bên trái là kho ảnh (mục 4e), giữa nút chụp 80px, bên phải là hình khung đang dùng (cạnh dài 60px, bo góc 2, viền trắng 10% 1px, ô ảnh màu đen), chạm để mở bảng chọn khung, chạm lại để đóng.
   - Thanh trượt bộ lọc (`SLIDER`, `bindSlider` trong `adjust.js`, dùng chung màn chụp và trang Xuất) có 5 khấc 0, 25, 50, 75, 100%; kéo tới cách khấc 3,5% thì hút vào.
-  - Sơ đồ khung ở bảng trái (MacBook): bấm ô nào là chụp lại ô đó (25/12/2026). Chọn lại khung bằng hình khung bên phải nút chụp (Figma 668:6663): tab theo số ảnh, hàng khung, nút tải khung lên, nút ✓. Ảnh đã chụp giữ nguyên theo thứ tự ô; khung ít ô hơn thì ảnh dư ẩn đi, chọn lại khung nhiều ô thì hiện lại.
+  - Sơ đồ khung ở bảng trái (MacBook): bấm ô nào là chụp lại ô đó (25/12/2026). Chọn lại khung bằng hình khung bên phải nút chụp (Figma 668:6663): tab theo số ảnh, hàng khung, nút tải khung lên, nút Áp dụng. Ảnh đã chụp giữ nguyên theo thứ tự ô; khung ít ô hơn thì ảnh dư ẩn đi, chọn lại khung nhiều ô thì hiện lại.
   - Thẻ bộ lọc có 3 trạng thái (Figma 567:3372): chưa chỉnh = trắng; đang chọn = chữ vàng, nền vàng mờ, không viền (23/12/2026); đã chỉnh khác 0 = chữ vàng kể cả khi chọn thẻ khác.
   - Chụp không tự lưu ảnh vào máy, chỉ lưu ở màn Xuất.
   - Khung ngắm bo góc 16px, đúng tỉ lệ ô đang chụp, chiếm phần còn lại bên phải.
@@ -180,7 +180,8 @@ gcloud storage buckets update $B --cors-file=cors.json --lifecycle-file=life.jso
 
 - `S.shots` là mọi ảnh đã chụp, tối đa `MAX_SHOTS` = 9. `S.slots[i]` trỏ tới một ảnh trong kho hoặc là ô trống; một ảnh dùng được ở nhiều ô. Chụp lại một ô thì ảnh cũ vẫn ở trong kho. Chỉ `dropShot` và `dropSet` mới trả bộ nhớ ảnh.
 - `tray.js`: chồng ảnh cạnh nút chụp (0 ảnh: trống, 1 ảnh: một tấm, từ 2 ảnh: xoè ra kèm số đếm, hai tấm sau mờ còn 60% và 30%), hàng ảnh vuốt ngang, ảnh bay vào kho (`flyTo` trong `fx.js`, 0,6 giây).
-- Mở kho (lớp `khom`; POD chốt 22:11 ngày 26/12/2026, Figma `901:2189` điện thoại, `893:5278` MacBook): trên có "Kho ảnh 4/9" và Xoá tất cả, giữa là hàng ảnh vuốt ngang (MacBook: lưới 3 cột), dưới là nút Xong và Xoá thay chỗ nút chụp. Chạm ô trên khung rồi chạm ảnh để đặt; số vàng là ô đang dùng ảnh. Trên điện thoại kho đè lên chỗ nút chụp, ảnh nhỏ 56 × 56; khung lúc đủ ảnh chỉ cao tới mép trên của kho (`floor` trong `camera-board.js`) nên mở, đóng kho hay chọn ảnh thì khung đứng yên (POD, 22:44). Xoá thì xoá ảnh đang chọn, có hỏi lại; ảnh vừa đặt mà xoá luôn thì ô lấy lại ảnh trước đó. Xoá tất cả (popup `901:2771`) xoá hết ảnh, clip và bản lưu tạm rồi về chụp từ ô 1.
+- Mở kho (lớp `khom`; POD chốt 22:11 ngày 26/12/2026, Figma `901:2189` điện thoại, `893:5278` MacBook): trên có "Kho ảnh 4/9" và Xoá tất cả, giữa là hàng ảnh vuốt ngang (MacBook: lưới 3 cột), dưới là nút Xong và Xoá thay chỗ nút chụp. Chạm ô trên khung rồi chạm ảnh để đặt; số vàng là ô đang dùng ảnh. Trên điện thoại kho đè lên chỗ nút chụp, ảnh nhỏ 66 × 66, nút cao 44; khung lúc đủ ảnh chỉ cao tới mép trên của kho (`floor` trong `camera-board.js`) nên mở, đóng kho hay chọn ảnh thì khung đứng yên (POD, 22:44). Xoá thì xoá ảnh đang chọn, có hỏi lại; ảnh vừa đặt mà xoá luôn thì ô lấy lại ảnh trước đó. Xoá tất cả (popup `901:2771`) xoá hết ảnh, clip và bản lưu tạm rồi về chụp từ ô 1.
+- Chọn khung ở màn chụp (lớp `pickf`; POD, 23:06 ngày 26/12/2026, Figma `904:8515`, `904:6545`): bảng khung thay cả bộ lọc và hàng nút chụp, dưới cùng là nút Áp dụng (điện thoại cao 44, MacBook 52). Chọn khung nào là đổi ngay, Áp dụng để đóng bảng. Đang đếm hoặc đang chụp thì không mở được. Lúc mở kho hoặc chọn khung, nút Xuất mờ và khoá hẳn (`drawExport`); phím cách, Enter thì như bấm nút vàng.
 - Đổi khung (màn chụp và trang Xuất): `fillFrame` tự lấy ảnh chưa dùng trong kho, theo thứ tự chụp, điền vào các ô trống. Kho không đủ thì điền hết số có, còn thiếu mới phải chụp.
 - Đủ 9 ảnh (POD giảm từ 12, 26/12/2026): nút chụp mờ, bấm vào thì mở kho.
 - Trang Xuất: dải chọn có mọi ảnh trong kho; clip nối hậu trường của các ảnh chụp hẹn giờ trong kho. Ảnh ghép và clip đứng yên bên trái, rồi vách ngăn, chỉ ảnh lẻ vuốt ngang và mờ thành đen khi trượt tới vách (`stripHtml`, `stripFade` trong `ui.js`; Figma `758:908`). Trang quét QR dùng chung dải này.
