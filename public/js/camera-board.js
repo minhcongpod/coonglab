@@ -10,6 +10,7 @@ import { isWide } from './fit.js';
 const WIDE = 0.83;   // ô đang chụp chiếm 83% bề ngang
 const TOP = 32;      // khoảng trống phía trên ô đang chụp
 const PAD = 8;       // lề quanh khung khi thu ra xem cả khung
+const HINT = 16;     // dòng nhắc chụp lại nằm dưới khung chừng này
 const CELL = 640;    // px, cạnh dài của ảnh hiện trong ô
 const SHARP = 1600;  // khi khách phóng to xem cả khung
 const photoAt = (i) => (S.slots[i] && S.slots[i].photo) || null;
@@ -20,7 +21,7 @@ const photoAt = (i) => (S.slots[i] && S.slots[i].photo) || null;
  */
 export function cameraBoard(main, { pick, toggle }) {
   const board = main.querySelector('.cx-board'), vf = board.querySelector('.cx-vf'), ringEl = board.querySelector('.cx-ring');
-  const shade = main.querySelector('.cx-shade');
+  const shade = main.querySelector('.cx-shade'), hint = main.querySelector('.cx-again');
   const art = board.querySelector('.cx-art'), circle = main.parentNode.querySelector('.cx-shutter circle');
   let t = null, base = 1; // base: px trên khung in -> px của board, đổi khi đổi khung hoặc đổi cỡ màn hình
   let cells = [];         // { el, photo, cv }
@@ -59,9 +60,11 @@ export function cameraBoard(main, { pick, toggle }) {
     high = H;
     let k, x, y;
     if (all) {
-      k = Math.min((W - PAD * 2 - 2) / t.w, (H - PAD * 2) / t.h);
+      const say = hint.offsetHeight && hint.offsetHeight + HINT; // có dòng nhắc thì chừa chỗ dưới khung
+      k = Math.min((W - PAD * 2 - 2) / t.w, (H - PAD * 2 - say) / t.h);
       x = (W - t.w * k) / 2;
-      y = t.w > t.h ? (H - t.h * k) / 2 : PAD;
+      y = t.w > t.h ? (H - say - t.h * k) / 2 : PAD;
+      hint.style.top = `${y + t.h * k + HINT}px`;
     } else {
       k = zoomOf(r);
       const w = t.w * k;

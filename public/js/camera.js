@@ -10,6 +10,7 @@ import { clipRecorder } from './recorder.js';
 import { dropDraft, saveDraft } from './draft.js';
 import { framePicker } from './frame-row.js';
 import { grab, grabFrame } from './view.js';
+import { watchV } from './hand.js';
 import { makePhoto } from './photo.js';
 import { mini } from './previews.js';
 import { askLeave, leaveSet } from './leave.js';
@@ -35,6 +36,10 @@ const COARSE = matchMedia('(pointer:coarse)').matches;
 let flash = false;
 let timer = 5; // 0 | 5 giây
 let curKey = 'smooth'; // bộ lọc đang chọn
+// giơ chữ V để chụp: MacBook bật sẵn; điện thoại tắt sẵn vì lần đầu phải tải thêm 8 MB. Khách đổi thì máy nhớ
+let vPick = null;
+try { vPick = localStorage.getItem('chuv'); } catch (e) { /* trình duyệt chặn lưu */ }
+const vOn = () => (vPick === null ? isWide() : vPick === '1');
 
 let cleanup = null; // dọn màn chụp đang mở
 let goHome = null;
@@ -48,12 +53,14 @@ function leave(next) {
   if (next === 'export') stopCamera(); else parkStream();
 }
 
+const REDO = 'Bấm vào ảnh để chụp lại'; // chỉ hiện khi đã đủ ảnh (Figma 734:4070, 862:1237)
 const page = () => `
   <div class="screen camx">
     <div class="cx-top">
       <button class="cbtn clear" data-a="back" aria-label="Về trang chủ">${BACK}</button>
       <div class="cx-acts">
         <button class="cx-cb" data-a="flash" aria-label="Flash">${swapIcons(['boltSlash', 'bolt'], +flash)}</button>
+        <button class="cx-cb" data-a="v">${swapIcons(['chuvOff', 'chuv'], +vOn())}</button>
         <button class="cx-cb ${isWide() ? 'on' : ''}" data-a="switch" aria-label="Đổi camera trước/sau">${swapIcons(['camSwitch', 'webcam', 'camExt'], isWide() ? 1 : 0)}</button>
         <button class="cx-cb" data-a="timer">${swapIcons(TIMERS.map((x) => x[1]), TIMERS.findIndex((x) => x[0] === timer))}</button>
       </div>
@@ -71,8 +78,10 @@ const page = () => `
         <i class="cx-ring"></i>
       </div>
       <i class="cx-shade"></i>
+      <p class="cx-again">${REDO}</p>
+      <div class="cx-v">${mico('chuv', 28)}<span></span></div>
     </div>
-    <div class="cx-big"><img alt=""><div></div></div>
+    <div class="cx-big"><img alt=""><div></div><p class="cx-again">${REDO}</p></div>
     <div class="cx-tools">
       ${SLIDER}
       <div class="cx-adjrow"></div>
@@ -170,6 +179,7 @@ function render() {
     clearTimeout(later);
     later = 0;
     const was = camx.classList.contains('whole');
+    camx.classList.toggle('du', whole && !emptyCount()); // hiện dòng Bấm vào ảnh để chụp lại
     camx.classList.toggle('whole', whole); // ẩn bộ lọc, nhường chỗ cho cả khung
     board.draw(t, idx, whole);
     drawExport();
@@ -426,13 +436,17 @@ function render() {
     if (backToCell()) return;
     if (!video.srcObject || !video.videoWidth) return;
     if (!timer) { await capture(); return; }
+    await runAll(timer);
+  };
+  // chụp tự động: cứ sec giây chụp 1 ảnh cho đến khi kín các ô
+  async function runAll(sec) {
     const me = startRun();
     while (me === turn) {
-      await countDown(timer);
+      await countDown(sec);
       if (me !== turn || !open() || !await capture()) break;
     }
     if (me === turn) stopRun();
-  };
+  }
   // Đủ ảnh rồi, bấm vào một ô: tự đếm ngược và chụp lại ô đó, không cần bấm nút chụp. Dừng giữa chừng thì giữ ảnh cũ
   async function again(i) {
     if (running || shooting || performance.now() - doneAt < DONE_MS) return;
@@ -520,6 +534,34 @@ function render() {
     },
   });
 
+  // ----- giơ chữ V là bắt đầu đếm, kể cả đang tắt hẹn giờ vì khách đứng xa máy (hand.js) -----
+  const vHint = app.querySelector('.cx-v');
+  const waitV = () => open() && !document.hidden && !running && !shooting && !later && !whole && !inKho() && !picking() && alive() && emptyCount() > 0 && !shotsFull() && !app.querySelector('.scrim, .busy');
+  let stopV = () => {};
+  const drawV = () => {
+    const b = q('v'), on = vOn();
+    showIcon(b, +on);
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', on);
+    b.setAttribute('aria-label', 'Giơ chữ V để chụp');
+    stopV();
+    vHint.className = 'cx-v';
+    vHint.style.setProperty('--p', 0);
+    if (!on) { stopV = () => {}; return; }
+    const say = (x) => { vHint.lastElementChild.textContent = x; };
+    say('Đang mở nhận chữ V');
+    vHint.classList.add('co');
+    stopV = watchV(video, {
+      view: viewSize,
+      on() { const ok = waitV(); vHint.classList.toggle('nghi', !ok); return ok; },
+      ready() { say('Giơ chữ V để chụp'); },
+      hold(k) { vHint.classList.toggle('giu', k > 0); vHint.style.setProperty('--p', k); if (k) { touched = performance.now(); live.rest(false); } },
+      fire() { vHint.classList.add('nghi'); runAll(timer || AGAIN); },
+      fail() { const asked = vPick === '1'; vPick = '0'; drawV(); if (asked) toast('Chưa mở được nhận chữ V, kiểm tra mạng rồi bật lại nhé'); }, // không ghi nhớ: lần mở sau vẫn thử lại
+    });
+  };
+  q('v').onclick = () => { vPick = vOn() ? '0' : '1'; try { localStorage.setItem('chuv', vPick); } catch (e) { /* trình duyệt chặn lưu */ } drawV(); };
+
   // ----- rời màn chụp -----
   q('export').onclick = async () => {
     if (shooting) await shooting; // tấm đang chụp dở cũng tính
@@ -550,9 +592,10 @@ function render() {
     off.abort();
     watch.disconnect();
     recorder.stop();
+    stopV();
     video.srcObject = null;
   };
-  buildCards(); drawAdjust(); drawTimer(); tray.stack(); drawFull(); drawBoard(); mirror();
+  buildCards(); drawAdjust(); drawTimer(); drawV(); tray.stack(); drawFull(); drawBoard(); mirror();
   watch.observe(main); watch.observe(bigImg.parentNode);
   connect();
   const first = t.slots[0];

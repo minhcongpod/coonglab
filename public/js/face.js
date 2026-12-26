@@ -1,6 +1,7 @@
 // Tìm khuôn mặt cho Son và Mắt. Chạy ở luồng riêng (face-worker.js); máy cũ không chạy được thì tìm ngay trên luồng chính như trước.
 const VER = '0.10.14', CDN = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${VER}`;
 const WASM = `${CDN}/wasm`, MODEL = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
+const HAND = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task'; // 7,8 MB, chỉ tải khi bật nhận chữ V (hand.js)
 const SIDE = 640; // px, cạnh dài hình gửi đi tìm: đủ cho nhóm 4 người đứng xa
 const OPEN_MS = 30000, FIND_MS = 3000; // quá lâu là coi như hỏng
 
@@ -15,7 +16,7 @@ async function shrink(src) {
   return off ? small.transferToImageBitmap() : createImageBitmap(small);
 }
 
-async function inWorker() {
+async function inWorker(model = MODEL, hand = false) {
   if (typeof Worker === 'undefined' || typeof createImageBitmap === 'undefined') throw new Error('no-worker');
   const w = new Worker('/js/face-worker.js'), wait = new Map();
   let n = 0;
@@ -34,7 +35,7 @@ async function inWorker() {
     w.postMessage({ id, ...msg }, give);
   });
   const close = () => { w.terminate(); failAll(); };
-  try { await ask({ open: { lib: `${CDN}/vision_bundle.cjs`, wasm: WASM, model: MODEL } }, OPEN_MS); } catch (e) { close(); throw e; }
+  try { await ask({ open: { lib: `${CDN}/vision_bundle.cjs`, wasm: WASM, model, hand } }, OPEN_MS); } catch (e) { close(); throw e; }
   return {
     own: true, close,
     async find(src, times = 1) { const bitmap = await shrink(src); return ask({ bitmap, times }, FIND_MS, [bitmap]); },
@@ -66,6 +67,8 @@ export function faceFinder() {
   }
   return job;
 }
+// Tìm bàn tay, mỗi lần gọi là một bộ riêng; máy không có luồng riêng thì thôi, không làm trên luồng chính để khỏi khựng
+export const handFinder = () => inWorker(HAND, true);
 // Hỏng liên tiếp: bỏ bộ đang dùng, lần sau dựng lại trên luồng chính
 export function dropFinder() {
   if (job) job.then((f) => f.close(), () => {});

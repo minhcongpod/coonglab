@@ -87,7 +87,7 @@ async def cat_clip(g, ten, luu=True):  # đang xem clip: kéo hai tay nắm, lư
 async def flow_camera(b):  # chụp tự động, chụp lại, chữ, bộ lọc, lưu, bộ mới
     c, g = await page(b)
     check('tải khung lên đang cất đi', await g.locator('[data-act=frames], [data-up], [data-cat=mine]').count() == 0)
-    for tab, n in (('newyear', 13), ('retro', 7), ('postcard', 4), ('dog', 3), ('1', 17), ('2', 11), ('4', 12), ('6', 7)):
+    for tab, n in (('newyear', 13), ('retro', 5), ('postcard', 4), ('dog', 3), ('1', 15), ('2', 11), ('4', 12), ('6', 7)):
         await g.click(f'[data-cat="{tab}"]'); await g.wait_for_timeout(300); check(f'tab {tab}: {n} khung', await g.locator('.hm-it').count() == n)
     await c.close(); c, g = await page(b) # mở lại từ đầu: đã xem tab 6 ảnh thì danh sách ô còn dài 6
     await g.click('[data-cat=newyear]')
@@ -285,6 +285,28 @@ async def flow_cameras(b):  # MacBook có webcam và máy ảnh cắm ngoài: ic
     check('không có lỗi', not g.errs, g.errs); await c.close()
     c, g = await page(b); await g.click('[data-act=use]:visible'); await g.wait_for_timeout(1500); check('điện thoại: giữ icon đổi trước / sau', await g.evaluate(icon) == 'camSwitch', await g.evaluate(icon)); await c.close()
 
+async def flow_v(b):  # MacBook: giơ chữ V là tự đếm và chụp. Bộ nhận tay thật tải từ mạng nên ở đây thay bằng bản giả: window.__v bật thì thấy chữ V
+    pts = [.5, .9] + [.45, .8, .42, .75, .44, .7, .48, .7] + [.45, .6, .43, .5, .42, .4, .41, .3] + [.52, .6, .55, .5, .57, .4, .59, .3] + [.57, .62, .58, .56, .57, .66, .56, .7] + [.61, .66, .62, .62, .61, .69, .6, .72]
+    gia = "let v = false; onmessage = ({ data: d }) => { if ('v' in d) { v = d.v; return; } if (d.bitmap) d.bitmap.close(); postMessage({ id: d.id, faces: v ? [new Float32Array(%s)] : [] }); };" % pts
+    js = "const W0 = Worker; window.__w = []; window.Worker = class extends W0 { constructor(...a) { super(...a); __w.push(this); } }; window.__v = (v) => __w.forEach((w) => w.postMessage({ v }));"
+    dem = "!document.querySelector('.cx-count').hidden"
+    for w, h in ((1440, 844), (390, 844)):
+        c, g = await page(b, js, w=w, h=h); await c.route('**/js/face-worker.js', lambda r: r.fulfill(body=gia, content_type='text/javascript')); await g.reload(); await g.wait_for_timeout(1200)
+        await g.click('[data-act=use]:visible'); await g.wait_for_timeout(2500)
+        ten = 'MacBook' if w > 1000 else 'điện thoại'
+        if w < 1000:
+            check('điện thoại: chữ V tắt sẵn, không tải gì', not await g.locator('.cx-v').is_visible() and not await g.evaluate("__w.length"))
+            await g.click('[data-a=v]'); await g.wait_for_timeout(800)
+        check(ten + ': có dòng nhắc giơ chữ V', await g.locator('.cx-v').is_visible() and not await g.evaluate(dem))
+        await g.evaluate('__v(true)'); await g.wait_for_timeout(350); await g.evaluate('__v(false)'); await g.wait_for_timeout(900); check(ten + ': chữ V thoáng qua thì không chụp', not await g.evaluate(dem))
+        await shoot_by_hand(g); await g.evaluate('__v(true)'); await g.wait_for_timeout(1700); check(ten + ': giữ chữ V thì tự đếm, kể cả tắt hẹn giờ', await g.evaluate(dem))
+        await g.click('[data-a=shoot]'); await g.wait_for_timeout(2500); check(ten + ': bấm dừng mà tay còn giơ thì không đếm lại', not await g.evaluate(dem))
+        await g.evaluate('__v(false)'); await g.wait_for_timeout(1500); await g.evaluate('__v(true)'); await until(g, 2); check(ten + ': hạ tay giơ lại thì chụp tiếp hết các ô', (await g.evaluate(STATE))['anh'] >= 2, g.errs)
+        await g.click('[data-a=v]'); await g.reload(); await g.wait_for_timeout(1200)
+        if await g.locator('.scrim [data-v=drop]').count(): await g.click('.scrim [data-v=drop]'); await g.wait_for_timeout(500)
+        await g.click('[data-act=use]:visible'); await g.wait_for_timeout(1500); check(ten + ': tắt chữ V thì lần sau vẫn tắt', not await g.locator('.cx-v').is_visible()); await c.close()
+
+
 async def flow_ngang(b):  # khung ảnh ngang 4:3
     for tpl, n, giay in (('basic-1n', 1, (1800, 1200)), ('basic-6n', 6, (1200, 1800))):
         c, g = await page(b); await g.click(f'[data-cat="{n}"]'); await g.wait_for_timeout(500); await g.evaluate(f"document.querySelector('[data-tpl={tpl}]').click()")
@@ -308,7 +330,7 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path=CHROME, args=['--enable-unsafe-swiftshader'])
         with tempfile.TemporaryDirectory() as tmp:
-            for f in (flow_camera(b), flow_files(b, tmp), flow_share(b), flow_cameras(b), flow_ngang(b), flow_edge(b)): await f
+            for f in (flow_camera(b), flow_files(b, tmp), flow_share(b), flow_cameras(b), flow_v(b), flow_ngang(b), flow_edge(b)): await f
         await b.close()
     print('\nTất cả đạt' if not bad else f'\nHỎNG {len(bad)}: ' + '; '.join(bad))
     sys.exit(bool(bad))
