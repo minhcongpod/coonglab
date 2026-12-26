@@ -6,7 +6,6 @@ import { adoptCamera, alive, cameras, currentCamera, external, facing, mirrored,
 import { cameraBoard } from './camera-board.js';
 import { beautyParams, live } from './live.js';
 import { SLIDER, bindSlider, cardRow } from './adjust.js';
-import { keepSecs } from './clip-plan.js';
 import { clipRecorder } from './recorder.js';
 import { dropDraft, saveDraft } from './draft.js';
 import { framePicker } from './frame-row.js';
@@ -23,19 +22,18 @@ import { freeCanvas, sleep, toBlob } from './util.js';
 
 const CAM_KEYS = ['smooth', 'white', 'lipstick', 'eye']; // màn chụp chỉ hiện các bộ lọc này cùng Auto và Reset (Figma 655:1235); trang Xuất có đủ
 const ZOOM_MAX = 3; // phóng nữa thì ảnh in ra bị vỡ
-const TIMERS = [[3, 'timer3'], [5, 'timer5'], [0, 'timerOff']]; // giây, icon; bấm thì đi theo thứ tự này
-const AGAIN = 5; // đủ ảnh mà bấm vào một ô thì tự chụp lại: đếm theo hẹn giờ đang chọn, đang tắt hẹn giờ thì đếm từng này giây
+const TIMERS = [[5, 'timer5'], [0, 'timerOff']]; // giây, icon; bấm thì đi theo thứ tự này
+const AGAIN = 5; // đủ ảnh mà bấm vào một ô thì tự chụp lại: luôn đếm từng này giây, kể cả đang tắt hẹn giờ
 // Các icon của một nút nằm chồng sẵn lên nhau, đổi trạng thái là hiện ngay và nảy nhẹ. Không dựng lại icon nên không bị chớp
 const swapIcons = (names, at) => `<span class="cx-swap">${names.map((n, i) => mico(n, 28).replace('class="mico"', `class="mico${i === at ? ' now' : ''}"`)).join('')}</span>`;
 const showIcon = (btn, at) => btn.querySelectorAll('.mico').forEach((el, i) => el.classList.toggle('now', i === at));
 const REST_MS = 20000; // không ai chạm: giảm nhịp vẽ
-const IDLE_MS = 60000; // chụp tay mà lâu không ai chạm: ngừng ghi clip
 const DONE_MS = 800; // vừa đủ ảnh: bỏ qua cú bấm liền tay, không thì tấm cuối bị thay
 const COARSE = matchMedia('(pointer:coarse)').matches;
 
 // lựa chọn giữ lại giữa các lần mở màn chụp
 let flash = false;
-let timer = 3; // 0 | 3 | 5 giây
+let timer = 5; // 0 | 5 giây
 let curKey = 'smooth'; // bộ lọc đang chọn
 
 let cleanup = null; // dọn màn chụp đang mở
@@ -394,7 +392,7 @@ function render() {
 
   // ----- chụp -----
   // Tắt hẹn giờ = chụp thủ công (bấm là chụp 1 ảnh).
-  // 3s / 5s = chụp tự động: bấm 1 lần, cứ 3s (5s) chụp 1 ảnh cho đến khi kín các ô; bấm lần nữa để dừng.
+  // 5s = chụp tự động: bấm 1 lần, cứ 5s chụp 1 ảnh cho đến khi kín các ô; bấm lần nữa để dừng.
   let running = false, turn = 0; // turn: mỗi lượt đếm một số, bấm dừng là lượt đó hết hiệu lực ngay
   const stopRun = () => { running = false; turn++; shutter.classList.remove('run'); countEl.hidden = true; };
   const startRun = () => { running = true; shutter.classList.add('run'); return ++turn; };
@@ -441,7 +439,7 @@ function render() {
     if (shotsFull()) { openKho(); toast(`Kho đã đủ ${MAX_SHOTS} ảnh, xoá bớt để chụp tiếp`); return; }
     const me = startRun();
     aim(i); drawBoard();
-    await countDown(timer || AGAIN);
+    await countDown(AGAIN);
     if (me !== turn || !open()) return;
     if (video.srcObject && video.videoWidth) await capture();
     if (me === turn) stopRun();
@@ -474,7 +472,7 @@ function render() {
       return false;
     }
     // giữ lại đúng khung hình lúc bấm: ảnh gốc, ảnh đã lọc và khuôn mặt đều lấy từ đây
-    const at = idx, shotAt = performance.now(), size = viewSize(), side = flip(), frame = grabFrame(video);
+    const at = idx, timed = running, shotAt = performance.now(), size = viewSize(), side = flip(), frame = grabFrame(video);
     setTorch(false);
     flashFx.classList.remove('on');
     // khung ngắm tối lại một nhịp = đã chụp
@@ -484,7 +482,7 @@ function render() {
     freeCanvas(frame);
     drawFull();
     if (open()) tray.fly(slot, vf, camx);
-    try { recorder.take(slot, shotAt); } catch (e) { console.warn('[chụp] clip', e); }
+    if (timed) try { recorder.take(slot, shotAt); } catch (e) { console.warn('[chụp] clip', e); }
     saveDraft();
     if (!open()) return false;
     const next = firstEmpty(at + 1);
@@ -508,19 +506,17 @@ function render() {
     return photo;
   }
 
-  // ----- clip hậu trường. Chạm vào màn hình là hết nghỉ -----
+  // ----- clip hậu trường: chỉ ghi lúc đang đếm 5 giây, chụp tay thì không có clip (POD, 26/12/2026). Chạm vào màn hình là hết nghỉ -----
   let touched = performance.now();
   camx.addEventListener('pointerdown', () => { touched = performance.now(); live.rest(false); }, true);
   const recorder = clipRecorder({
     video, flip, view: viewSize,
     source: () => (live.active() && live.canvas.width > 300 ? live.canvas : video),
-    keep: () => keepSecs(t.slots.length),
     idle() {
       if (whole) return true;
       const busy = running || shooting, quiet = performance.now() - touched;
       live.rest(!busy && quiet > REST_MS);
-      // có hẹn giờ: đếm 3 hoặc 5 giây đã đủ cho một cảnh, bấm chụp mới ghi. Chụp tay, hoặc khung 1 ảnh (cảnh dài gần 5 giây): phải ghi sẵn
-      return timer && t.slots.length > 1 ? !busy : !busy && quiet > IDLE_MS;
+      return !running;
     },
   });
 

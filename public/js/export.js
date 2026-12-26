@@ -8,7 +8,7 @@ import { TEXT_PANEL, textPanel } from './export-text.js';
 import { filterPanel, filterSession } from './filter.js';
 import { framePicker } from './frame-row.js';
 import { photoThumb, withFull } from './photo.js';
-import { sheetCanvas, sheetMini } from './previews.js';
+import { outroParts, sheetMini } from './previews.js';
 import { canEncode, collectClips, playPreview } from './clip.js';
 import { clipFor, clipStale } from './clip-job.js';
 import { saveDraft } from './draft.js';
@@ -71,13 +71,8 @@ function render() {
   let t = tplNow();
   const shots = S.shots.slice(); // cả những ảnh không nằm trong khung
   const used = () => [...new Set(S.slots.filter((s) => s && s.photo))]; // ảnh đang ở trong khung
-  // Clip: hậu trường của mọi ảnh trong kho theo thứ tự chụp. Tấm mới nhất đang nằm trong khung xếp cuối, vì từ tấm đó máy quay lùi ra thành bản in
-  const clipList = () => {
-    const now = S.slots.slice(0, tplNow().slots.length), list = S.shots.filter((s) => collectClips([s]).length);
-    const last = list.filter((s) => now.includes(s)).pop();
-    return collectClips(last ? [...list.filter((s) => s !== last), last] : list);
-  };
-  let clips = clipList();
+  // Clip: hậu trường của mọi ảnh chụp hẹn giờ trong kho, theo thứ tự chụp. Không có tấm nào thì không có clip
+  const clips = collectClips(shots), clipNow = () => clipFor(clips, shots.length);
   const clipSlot = Math.max(0, shots.findIndex((s) => s.clip && s.clip === clips[0]));
   const clipRatio = clips[0] && clips[0].w ? clips[0].w / clips[0].h : t.slots[0].w / t.slots[0].h;
   const items = listItems(shots, clips), hasClip = items.some((it) => it.kind === 'clip');
@@ -213,7 +208,7 @@ function render() {
       view.querySelector('canvas').onclick = openSlotAt;
     }
     fit();
-    if (it.kind === 'clip') stopPreview = playPreview(view, clipFor(clips), sheetCanvas);
+    if (it.kind === 'clip') stopPreview = playPreview(view, clipNow(), outroParts);
   };
   // chạm vào một ô của ảnh ghép để xem ảnh lẻ đó
   function openSlotAt(e) {
@@ -280,9 +275,8 @@ function render() {
     }
     if (keep) {
       saveDraft();
-      if (changed) { const c = clipList(); if (c.length) clips = c; } // khung mới có thể kết ở tấm khác
       clipStale();
-      if (hasClip) setTimeout(() => { if (view.isConnected && !mode) clipFor(clips); }, 300);
+      if (hasClip) setTimeout(() => { if (view.isConnected && !mode) clipNow(); }, 300);
     } else {
       S.tpl = undo.tpl; S.slots = undo.slots; S.texts = undo.texts;
       shots.forEach((x, i) => { x.texts = undo.own[i]; });
@@ -306,7 +300,7 @@ function render() {
     return publish(key, (id) => items.map((it) => ({
       k: it.kind,
       key: it.kind === 'one' ? JSON.stringify([st.shots[it.i].photo.id, st.shots[it.i].photo.params, st.shots[it.i].photo.auto, st.shots[it.i].texts]) : '',
-      blob: async () => (it.kind === 'sheet' ? exportBlob({ ...st, qr: qr ? qrOf(id) : null }) : it.kind === 'one' ? photoBlob(st.shots[it.i]) : (await clipFor(clips).promise).blob),
+      blob: async () => (it.kind === 'sheet' ? exportBlob({ ...st, qr: qr ? qrOf(id) : null }) : it.kind === 'one' ? photoBlob(st.shots[it.i]) : (await clipNow().promise).blob),
     })));
   }
   let sharing = Promise.resolve();
@@ -450,7 +444,7 @@ function render() {
 
   // ----- lưu thứ đang chọn -----
   const clipFile = async () => {
-    const job = clipFor(clips);
+    const job = clipNow();
     showBusy('Đang tạo clip…');
     const timer = setInterval(() => sayBusy(`Đang tạo clip… ${Math.round(job.p * 100)}%`), 200);
     try {
@@ -517,7 +511,7 @@ function render() {
   share();
   const all = allTexts({ texts: S.texts, slots: shots });
   if (all.length) ensureFonts(all).then(() => { if (view.isConnected && cur.kind !== 'clip') { drawBase(); words.draw(); } });
-  if (hasClip) setTimeout(() => { if (view.isConnected) clipFor(clips); }, 600);
+  if (hasClip) setTimeout(() => { if (view.isConnected) clipNow(); }, 600);
 }
 
 definePage('export', { render, leave, stays: () => app.querySelector('.xp.edit'), home: () => goHome() });

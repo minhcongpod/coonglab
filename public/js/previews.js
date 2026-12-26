@@ -1,11 +1,11 @@
 // Ảnh ghép thu nhỏ: tường khung ở trang chủ, dải khung, ô ảnh ghép ở trang Xuất, bản in ở cuối clip.
 import { S, tplNow } from './state.js';
 import { TEMPLATES, resolveTemplate } from './templates.js';
-import { allTexts, ensureFonts, renderComposite } from './render.js';
+import { allTexts, ensureFonts, renderComposite, renderSlot } from './render.js';
 import { freeCanvas, newCanvas, toBlob } from './util.js';
 
 // ----- khung lồng bộ ảnh đang làm; ô chưa có ảnh thì đen -----
-const NEAR = 800; // px, bề ngang ô phóng to ở cuối clip (clip rộng 720)
+const PIC = 760; // px, cạnh dài của từng ảnh ở đoạn kết clip (clip rộng 720)
 const MAX = 120; // đủ cho mọi khung ở vài cỡ, mỗi ảnh chỉ ~5KB
 const made = new Map(); // mọi thứ ảnh hưởng tới hình -> data URL
 const words = (list) => (list && list.length ? JSON.stringify(list) : '');
@@ -28,20 +28,21 @@ export function mini(id, px, { texts = [], empty = '#000', mark = -1, bare = fal
 }
 export const sheetMini = () => mini(S.tpl, 120, { texts: S.texts, empty: '#000' });
 
-// Bản in cho phần cuối của clip: { cv, spot, near }
-// cv: cả bản in đúng cỡ in · spot: ô chứa tấm có đoạn clip này (cùng đơn vị với cv) · near: riêng ô đó vẽ to cho nét khi phóng kín khung hình
-export async function sheetCanvas(clip) {
-  const t = tplNow(), st = { ...S, qr: null };
+// Cho đoạn kết của clip: { cv, pics }
+// cv: cả bản in đúng cỡ in · pics: từng ảnh trong khung { x, y, w, h: chỗ của ô trên bản in, cv: riêng ảnh đó }, ô trống thì bỏ qua
+export async function outroParts() {
+  const t = tplNow(), cv = newCanvas(t.w, t.h);
   if (t.load) await t.load().catch(() => {});
   await ensureFonts(allTexts(S));
-  const has = (test) => t.slots.reduce((at, _, i) => (S.slots[i] && S.slots[i].photo && test(S.slots[i]) ? i : at), -1);
-  let i = has((s) => s.clip === clip);
-  if (i < 0) i = Math.max(0, has(() => true));
-  const spot = t.slots[i], k = NEAR / spot.w;
-  const cv = newCanvas(t.w, t.h), near = newCanvas(NEAR, Math.round(spot.h * k));
-  renderComposite(cv.getContext('2d'), st);
-  renderComposite(near.getContext('2d'), st, { scale: k, x: spot.x, y: spot.y });
-  return { cv, spot, near };
+  renderComposite(cv.getContext('2d'), { ...S, qr: null });
+  const pics = t.slots.flatMap((r, i) => {
+    const s = S.slots[i];
+    if (!s || !s.photo) return [];
+    const k = PIC / Math.max(r.w, r.h), c = newCanvas(Math.round(r.w * k), Math.round(r.h * k));
+    renderSlot(c.getContext('2d'), r, s, k);
+    return [{ x: r.x, y: r.y, w: r.w, h: r.h, cv: c }];
+  });
+  return { cv, pics };
 }
 
 // ----- tường khung ở trang chủ: ô ảnh để đen như nền -----

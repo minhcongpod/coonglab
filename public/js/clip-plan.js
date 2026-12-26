@@ -1,43 +1,26 @@
-// Nhịp của clip hậu trường: ngắn nhất 8 giây, càng nhiều ảnh trong kho càng dài. Chỉ tính số, không đụng tới hình.
-// Mỗi cảnh = đoạn quay ngay trước lúc bấm chụp. Hai cảnh liền nhau hoà vào nhau trong FADE giây, cả hai vẫn chuyển động nên không khựng.
+// Nhịp của clip hậu trường (POD, 26/12/2026). Chỉ tính số, không đụng tới hình.
+// Mỗi cảnh = những giây ngay trước lúc bấm chụp, chiếu đúng tốc độ thật. Hai cảnh liền nhau hoà vào nhau trong FADE giây.
 const FADE = 0.3;
-const PACE = {
-  1: { shots: [4.6], end: 3.9 },                  // 8,5 giây
-  2: { shots: [2.6, 2.4], end: 3.6 },             // 8,3
-  3: { shots: [1.9, 1.8, 1.7], end: 3.5 },        // 8,3
-  4: { shots: [1.8, 1.7, 1.6, 1.5], end: 3.4 },   // 9,1
-};
-// Từ 5 ảnh trở lên: lặp lại nhịp của 4 ảnh, clip dài ra theo số ảnh (12 ảnh khoảng 20 giây)
-const paceOf = (n) => PACE[n] || { shots: Array.from({ length: n }, (_, i) => PACE[4].shots[i % 4]), end: PACE[4].end };
-const MIN = 8;      // clip không bao giờ ngắn hơn
-const STRETCH = 1.3; // cảnh dài nhất khi phải bù giờ cho cảnh khác
-const SLOW = 0.7;   // vẫn thiếu hình thì chiếu chậm, không chậm hơn mức này
-const HOLD = 0.35, MOVE = 1.9; // bản in: đứng ở tấm cuối tới giây HOLD, lùi ra tới giây MOVE, rồi đứng yên cho khách xem
+export const KEEP = 5; // giây: máy ghi luôn giữ mức dài nhất, vì lúc chụp chưa biết cuối cùng kho có mấy ảnh
+// Mỗi cảnh lấy mấy giây, theo số ảnh đang có trong kho (kể cả ảnh không có clip)
+export const shotSecs = (kho) => (kho <= 2 ? 5 : kho <= 4 ? 4 : kho <= 7 ? 3 : 2);
+// Đoạn kết: các ảnh trong khung rơi chồng lên nhau (1 tới 2 giây), bay về đúng ô thành bản in, rồi giữ bản in
+const FLY = 0.6, HOLD = 2;
+const stackSecs = (n) => Math.min(2, 1 + 0.2 * (Math.max(1, n) - 1));
 const sum = (a) => a.reduce((x, y) => x + y, 0);
 
-// Cần giữ mấy giây trước mỗi lần chụp với khung n ảnh
-export const keepSecs = (n) => Math.min(5, Math.max(2, paceOf(n).shots[0] * STRETCH));
-
 /**
- * @param {number[]} have  số giây quay được trước mỗi lần chụp, theo thứ tự cảnh
- * @param {number} fps     làm tròn theo khung hình để cắt đúng
- * @returns {{shots: {src: number, play: number}[], fade: number, end: number, hold: number, move: number, total: number}}
- *   giây. src: lấy mấy giây cuối của đoạn quay · play: chiếu trong mấy giây · fade: hai cảnh chồng lên nhau mấy giây
+ * @param {number[]} have số giây quay được trước mỗi lần chụp, theo thứ tự cảnh. Ngắn hơn mốc thì lấy hết phần có
+ * @param {number} kho    số ảnh trong kho
+ * @param {number} n      số ảnh trong khung, cho đoạn kết
+ * @param {number} fps    làm tròn theo khung hình để cắt đúng
+ * @returns {{shots: number[], fade: number, stack: number, fly: number, end: number, total: number}}
+ *   giây. shots: mỗi cảnh lấy mấy giây cuối · fade: hai cảnh chồng lên nhau · end: cả đoạn kết
  */
-export function clipPlan(have, fps = 30) {
-  const n = have.length, p = paceOf(n);
-  const src = p.shots.map((s, i) => Math.min(s, have[i])), want = sum(p.shots);
-  // Khách bấm liền tay thì cảnh đó không đủ giây: lấy thêm ở các cảnh còn dư hình, rồi chiếu chậm lại, cuối cùng để bản in đứng lâu hơn
-  let miss = want - sum(src);
-  for (let i = 0; i < n && miss > 1e-6; i++) {
-    const add = Math.min(miss, Math.max(0, Math.min(p.shots[i] * STRETCH, have[i]) - src[i]));
-    src[i] += add; miss -= add;
-  }
-  const rate = Math.min(1, Math.max(SLOW, sum(src) / want));
-  const frame = (s) => Math.floor(s * fps + 1e-6) / fps;
-  const shots = src.map((s) => ({ src: frame(s), play: frame(s / rate) }));
-  const fade = n > 1 ? frame(Math.min(FADE, Math.min(...shots.map((s) => s.play)) / 2)) : 0;
-  const foot = sum(shots.map((s) => s.play)) - fade * (n - 1);
-  const end = Math.ceil(Math.max(p.end, MIN - foot) * fps - 1e-6) / fps;
-  return { shots, fade, end, hold: HOLD, move: MOVE, total: foot + end };
+export function clipPlan(have, kho, n = 1, fps = 30) {
+  const max = shotSecs(kho), frame = (s) => Math.max(1, Math.floor(s * fps + 1e-6)) / fps;
+  const shots = have.map((s) => frame(Math.min(max, s)));
+  const fade = shots.length > 1 ? Math.floor(Math.min(FADE, Math.min(...shots) / 2) * fps + 1e-6) / fps : 0;
+  const stack = stackSecs(n), end = Math.round((stack + FLY + HOLD) * fps) / fps;
+  return { shots, fade, stack, fly: FLY, end, total: sum(shots) - fade * (shots.length - 1) + end };
 }

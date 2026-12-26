@@ -1,16 +1,16 @@
-// Clip hậu trường: nối tiếp những giây ngay trước mỗi lần chụp của mọi ảnh trong kho, cuối cùng dừng ở tấm vừa chụp rồi lùi ra thành bản in.
-// Nhịp (mỗi cảnh, bản in dài bao lâu) do clip-plan.js tính. Mỗi cảnh tiến gần nhẹ (PUSH), cảnh trước hoà vào cảnh sau trong 0,3 giây.
+// Clip hậu trường: nối tiếp những giây ngay trước mỗi lần chụp hẹn giờ 5 giây của các ảnh trong kho, cuối cùng các ảnh chồng lên nhau rồi thành bản in.
+// Nhịp (mỗi cảnh, đoạn kết dài bao lâu) do clip-plan.js tính. Mỗi cảnh tiến gần nhẹ (PUSH), cảnh trước hoà vào cảnh sau trong 0,3 giây.
 // Cách chính (H264Ring): nén H.264 bằng chip ngay khi chụp. Ở trang Xuất, makeClip giải nén, cắt phần cuối mỗi đoạn, nén lại
 // thành một file. Lỗi ở bước này thì ghép thẳng các đoạn.
 //   S.slots[i].clip = { w, h, desc, color, chunks }
 // Dự phòng cho máy không có WebCodecs: giữ ảnh JPEG rồi quay lại canvas bằng MediaRecorder.
 //   S.slots[i].clip = { frames: [Blob JPEG], fps }
 import { muxMp4 } from './mp4.js';
-import { clipPlan } from './clip-plan.js';
+import { KEEP, clipPlan, shotSecs } from './clip-plan.js';
 import { freeCanvas, newCanvas, sleep } from './util.js';
 
-export const CLIP_MS = 2000; // giữ mấy giây trước lúc chụp. Cách chính giữ lâu hơn khi khung ít ảnh (keepSecs trong clip-plan.js)
-export const CLIP_FPS = 20; // chỉ cho cách dự phòng
+export const CLIP_MS = KEEP * 1000; // giữ mấy giây trước lúc chụp
+export const CLIP_FPS = 15; // chỉ cho cách dự phòng
 const BITRATE = 6_000_000;
 const KEY_MS = 500; // khoảng cách khung khoá: clip chỉ bắt đầu được từ khung khoá
 
@@ -113,7 +113,7 @@ async function outSize(clips) {
 }
 
 async function drawFrame(ctx, blob, w, h, zoom = 1) {
-  if (typeof blob === 'function') { ctx.drawImage(blob(), 0, 0, w, h); return; } // bản in, xem endCard
+  if (typeof blob === 'function') { ctx.drawImage(blob(), 0, 0, w, h); return; } // đoạn kết, xem outro
   const bm = await createImageBitmap(blob);
   // phủ kín khung (cover)
   const s = Math.max(w / bm.width, h / bm.height) * zoom;
@@ -126,8 +126,7 @@ async function drawFrame(ctx, blob, w, h, zoom = 1) {
 const FPS = 30;
 const PUSH = 0.06; // mỗi cảnh tiến gần thêm 6%
 const secs = (c) => (c.chunks ? c.chunks.reduce((a, x) => a + x.dur, 0) / 1e6 : c.frames.length / (c.fps || CLIP_FPS));
-const tail = (clips) => clips[clips.length - 1]; // đoạn cuối: bản in lùi ra từ tấm này
-const planOf = (clips) => clipPlan(clips.map(secs), clips[0].chunks ? FPS : CLIP_FPS);
+const planOf = (clips, kho, n) => clipPlan(clips.map(secs), kho, n, clips[0].chunks ? FPS : CLIP_FPS);
 
 // Giờ của từng khung hình (µs). Giờ ghi lúc quay lệch vài ms theo nhịp màn hình, chiếu lại thành khung lặp, khung mất:
 // tìm nhịp đều của camera rồi xếp từng khung vào đúng nhịp đó. Chỗ máy bỏ khung thì vẫn chừa trống.
@@ -241,12 +240,12 @@ async function composeFoot(clips, plan, onProgress) {
   if (typeof VideoDecoder === 'undefined') throw new Error('no-decoder');
   const { w, h } = clips[0], cv = newCanvas(w, h), cx = cv.getContext('2d', { alpha: false });
   const out = await writer(w, h);
-  const lens = plan.shots.map((s) => Math.round(s.play * FPS)), F = Math.round(plan.fade * FPS);
+  const lens = plan.shots.map((s) => Math.round(s * FPS)), F = Math.round(plan.fade * FPS);
   const all = lens.reduce((a, n) => a + n, 0) - F * (clips.length - 1);
-  const open = (k) => { const start = Math.max(0, secs(clips[k]) - plan.shots[k].src); return { k, start, r: reader(clips[k], start) }; };
+  const open = (k) => { const start = Math.max(0, secs(clips[k]) - plan.shots[k]); return { k, start, r: reader(clips[k], start) }; };
   // vẽ khung thứ j của một cảnh, đè lên hình đang có với độ đậm a
   const paint = async ({ k, start, r }, j, a) => {
-    const { src, play } = plan.shots[k], t = start + Math.min(src, (j / FPS) * (src / play)); // hết đoạn thì đứng ở khung cuối
+    const t = start + j / FPS;
     const f = await r.next(t);
     if (!f) throw new Error('decode');
     const z = 1 + (PUSH * j) / lens[k], box = [(w - w * z) / 2, (h - h * z) / 2, w * z, h * z];
@@ -278,87 +277,102 @@ async function composeFoot(clips, plan, onProgress) {
     }
     prev.r.close(); prev = null;
     const seg = await out.end();
-    seg.last = cv; // hình cuối: bản in hoà ra từ hình này
+    seg.last = cv; // hình cuối: làm nền cho đoạn kết
     return seg;
   } catch (e) { [cur, prev].forEach((x) => x && x.r.close()); out.abort(); freeCanvas(cv); throw e; }
 }
 
-// Bản in: mở đầu đúng tấm vừa chụp (khớp khung hình cuối của hậu trường), rồi máy quay lùi ra tới khi thấy cả bản in trên nền đen, đứng thẳng.
-// { cv, spot, near }: xem sheetCanvas. at(giây) vẽ khung hình tại giây đó rồi trả về canvas
-function endCard({ cv, spot, near }, w, h, { hold, move }) {
-  const c = newCanvas(w, h), x = c.getContext('2d', { alpha: false });
+// Đoạn kết: các ảnh trong khung rơi xuống chồng lên nhau, rồi cùng bay về đúng ô của mình thành bản in, giữ bản in tới hết clip.
+// { cv, pics }: xem outroParts (previews.js). back: hình cuối của hậu trường, tối dần làm nền. at(giây) vẽ khung hình tại giây đó rồi trả về canvas
+const TILT = [-7, 5, -3, 8, -5, 4], SHIFT = [[0, 0], [0.05, 0.03], [-0.05, 0.04], [0.04, -0.04], [-0.03, -0.03], [0.02, 0.05]];
+const DROP = 0.3; // một ảnh rơi xuống trong mấy giây
+function outro({ cv, pics }, w, h, { stack, fly }, back) {
+  const c = newCanvas(w, h), x = c.getContext('2d', { alpha: false }), n = pics.length;
   x.imageSmoothingQuality = 'high';
-  const z0 = Math.max(w / spot.w, h / spot.h) * (1 + PUSH), z1 = Math.min(w / cv.width, h / cv.height) * 0.94;
-  const x0 = w / 2 - (spot.x + spot.w / 2) * z0, y0 = h / 2 - (spot.y + spot.h / 2) * z0;
-  const x1 = (w - cv.width * z1) / 2, y1 = (h - cv.height * z1) / 2;
-  let last = -1;
+  const z = Math.min(w / cv.width, h / cv.height) * 0.94, X = (w - cv.width * z) / 2, Y = (h - cv.height * z) / 2;
+  const step = n > 1 ? (stack - DROP - 0.2) / (n - 1) : 0; // tấm cuối nằm yên 0,2 giây rồi cả chồng mới bay
+  const lim = (v) => Math.max(0, Math.min(1, v)), mid = (a, b, e) => a + (b - a) * e;
+  let done = false;
   return {
     at(sec) {
-      const p = Math.max(0, Math.min(1, (sec - hold) / (move - hold)));
-      const e = (1 - Math.cos(Math.PI * p ** 0.75)) / 2; // vào nhanh, dừng êm
-      if (e === last) return c;
-      last = e;
-      const z = z0 * (z1 / z0) ** e, u = (z0 - z) / (z0 - z1); // lùi đều theo tỉ lệ, quanh một điểm cố định
-      const X = x0 + (x1 - x0) * u, Y = y0 + (y1 - y0) * u;
+      if (done) return c;
+      const e = (1 - Math.cos(Math.PI * lim((sec - stack) / fly))) / 2;
+      x.globalAlpha = 1;
       x.fillStyle = '#000';
       x.fillRect(0, 0, w, h);
-      x.drawImage(cv, X, Y, cv.width * z, cv.height * z);
-      if (z > 1) x.drawImage(near, X + spot.x * z, Y + spot.y * z, spot.w * z, spot.h * z); // đang phóng to: ô này lấy bản nét
+      if (back && e < 1) { x.globalAlpha = mid(1, 0.3, lim(sec / 0.35)) * (1 - e); x.drawImage(back, 0, 0, w, h); }
+      if (e < 1) pics.forEach((p, i) => {
+        const d = lim((sec - i * step) / DROP), k = 1 - (1 - d) ** 3; // rơi nhanh, dừng êm
+        if (!d && i) return;
+        const s0 = Math.min((w * 0.66) / p.w, (h * 0.52) / p.h), s = mid(s0 * mid(1.35, 1, k), z, e), [dx, dy] = SHIFT[i % 6];
+        const pw = p.w * s, ph = p.h * s, b = Math.min(w, h) * 0.022 * (1 - e);
+        x.save();
+        x.globalAlpha = Math.min(1, d * 2.5);
+        x.translate(mid(w * (0.5 + dx), X + (p.x + p.w / 2) * z, e), mid(h * (0.5 + dy), Y + (p.y + p.h / 2) * z, e));
+        x.rotate((TILT[i % 6] * Math.PI / 180) * (1 - e));
+        x.shadowColor = `rgba(0,0,0,${0.45 * (1 - e)})`;
+        x.shadowBlur = w * 0.04;
+        x.fillStyle = '#fff';
+        x.fillRect(-pw / 2 - b, -ph / 2 - b, pw + b * 2, ph + b * 2);
+        x.shadowColor = 'transparent';
+        x.drawImage(p.cv, -pw / 2, -ph / 2, pw, ph);
+        x.restore();
+      });
+      if (e > 0) { x.globalAlpha = e; x.drawImage(cv, X, Y, cv.width * z, cv.height * z); } // khung hiện dần quanh các ảnh
+      done = e === 1;
       return c;
     },
-    free() { [c, cv, near].forEach(freeCanvas); },
+    free() { [c, cv, ...pics.map((p) => p.cv)].forEach(freeCanvas); },
   };
 }
-// Phần cuối của clip. sheet dùng xong là trả bộ nhớ
-async function composeEnd({ w, h, last }, plan, sheet) {
-  const card = endCard(sheet, w, h, plan), out = await writer(w, h), F = 8, cv = newCanvas(w, h), cx = cv.getContext('2d', { alpha: false });
+async function composeEnd({ w, h, last }, plan, parts) {
+  const card = outro(parts, w, h, plan, last), out = await writer(w, h);
   try {
-    for (let j = 0; j < Math.round(plan.end * FPS); j++) {
-      const now = card.at(j / FPS);
-      if (!last || j >= F) { await out.add(now); continue; }
-      cx.globalAlpha = 1; cx.drawImage(last, 0, 0); // ảnh in nét và khác màu hơn hình quay một chút: hoà qua cho khỏi nháy
-      cx.globalAlpha = (j + 1) / (F + 1); cx.drawImage(now, 0, 0);
-      await out.add(cv);
-    }
+    for (let j = 0; j < Math.round(plan.end * FPS); j++) await out.add(card.at(j / FPS));
     return await out.end();
-  } catch (e) { out.abort(); throw e; } finally { card.free(); freeCanvas(cv); }
+  } catch (e) { out.abort(); throw e; } finally { card.free(); }
+}
+// Chỉ giữ khoảng sec giây cuối, bắt đầu từ khung khoá
+function cut(c, sec) {
+  let left = secs(c), k = 0;
+  c.chunks.forEach((x, i) => { if (x.key && left >= sec - 0.02) k = i; left -= x.dur / 1e6; });
+  return { ...c, chunks: c.chunks.slice(k) };
 }
 
-// Tạo clip. job: { clips, p: tiến độ 0..1, foot: phần hậu trường đã dựng, dùng lại khi chỉ đổi khung / chữ / bộ lọc }
-// sheet(clip): bản in hiện tại và chỗ của tấm có đoạn clip đó (sheetCanvas)
-export async function makeClip(job, sheet) {
+// Tạo clip. job: { clips, kho: số ảnh trong kho, p: tiến độ 0..1, foot: phần hậu trường đã dựng, dùng lại khi chỉ đổi khung / chữ / bộ lọc }
+// parts(): bản in và từng ảnh trong khung lúc này (outroParts)
+export async function makeClip(job, parts) {
   const clips = await clipsReady(job.clips);
   if (!clips.length) throw new Error('empty');
-  if (!clips[0].chunks) return recordClip(clips, await sheet(tail(clips)), (p) => { job.p = p; });
+  if (!clips[0].chunks) return recordClip(clips, job.kho, await parts(), (p) => { job.p = p; });
   const mp4 = (list) => ({ blob: muxMp4(list), ext: 'mp4', type: 'video/mp4' });
-  const plan = planOf(clips);
   try {
-    if (!job.foot) job.foot = composeFoot(clips, plan, (p) => { job.p = p * 0.9; });
-    const foot = await job.foot;
-    const end = await composeEnd(foot, plan, await sheet(tail(clips)));
+    if (!job.foot) job.foot = composeFoot(clips, planOf(clips, job.kho), (p) => { job.p = p * 0.9; });
+    const foot = await job.foot, now = await parts();
+    const end = await composeEnd(foot, planOf(clips, job.kho, now.pics.length), now);
     job.p = 1;
     return mp4([foot, end]);
   } catch (e) {
     console.warn('[clip]', e);
     job.foot = null;
-    return mp4(clips); // ghép thẳng các đoạn đã ghi
+    return mp4(clips.map((c) => cut(c, shotSecs(job.kho)))); // ghép thẳng các đoạn đã ghi
   }
 }
 
 // Dự phòng: danh sách hình theo thời gian, cùng nhịp với cách chính
-function timeline(clips, plan, sheet, w, h) {
-  const card = endCard(sheet, w, h, plan);
+function timeline(clips, kho, parts, w, h) {
+  const plan = planOf(clips, kho, parts.pics.length), card = () => outro(parts, w, h, plan);
+  let end = card();
   const out = clips.flatMap((c, k) => {
-    const dur = 1000 / (c.fps || CLIP_FPS), { src, play } = plan.shots[k];
-    const use = c.frames.slice(-Math.max(1, Math.round((src * 1000) / dur)));
-    return use.map((img, j) => ({ img, dur: (play * 1000) / use.length, zoom: 1 + (PUSH * j) / use.length }));
+    const dur = 1000 / (c.fps || CLIP_FPS), use = c.frames.slice(-Math.max(1, Math.round((plan.shots[k] * 1000) / dur)));
+    return use.map((img, j) => ({ img, dur, zoom: 1 + (PUSH * j) / use.length }));
   });
-  for (let i = 0; i < Math.round(plan.end * 20); i++) out.push({ img: () => card.at(i / 20), dur: 50 });
+  for (let i = 0; i < Math.round(plan.end * 20); i++) out.push({ img: () => { if (!i) end = card(); return end.at(i / 20); }, dur: 50 }); // xem trước chạy lặp lại: mỗi vòng vẽ lại từ đầu
   return out;
 }
 
 // Xem trước lặp lại trong khung view; trả về hàm dừng. job.promise: clip hoàn chỉnh; chưa xong thì phát tạm đoạn đầu, kèm phần trăm
-export function playPreview(view, job, sheet) {
+export function playPreview(view, job, parts) {
   const canvas = view.querySelector('canvas');
   let stop = false, now = canvas, final = false;
   const urls = [];
@@ -392,7 +406,7 @@ export function playPreview(view, job, sheet) {
       if (!final && !stop) { say(); view.append(note); show(muxMp4(clips.slice(0, 1))); }
       return;
     }
-    const { w, h } = await outSize(clips), tl = timeline(clips, planOf(clips), await sheet(tail(clips)), w, h);
+    const { w, h } = await outSize(clips), tl = timeline(clips, job.kho, await parts(), w, h);
     canvas.width = w;
     canvas.height = h;
     const ctx = canvas.getContext('2d');
@@ -420,13 +434,13 @@ function pickMime() {
 export const canEncode = (clips) => clips.some((c) => c.chunks) || !!pickMime() && !!HTMLCanvasElement.prototype.captureStream;
 
 // Dự phòng cho máy không có WebCodecs: quay lại canvas theo thời gian thực
-async function recordClip(clips, sheet, onProgress) {
+async function recordClip(clips, kho, parts, onProgress) {
   const mime = pickMime();
   if (!mime) throw new Error('no-recorder');
   const { w, h } = await outSize(clips);
   const cv = newCanvas(w, h);
   const ctx = cv.getContext('2d');
-  const tl = timeline(clips, planOf(clips), sheet, w, h);
+  const tl = timeline(clips, kho, parts, w, h);
   await drawFrame(ctx, tl[0].img, w, h);
   const stream = cv.captureStream(30);
   const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 4_000_000 });

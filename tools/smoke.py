@@ -67,8 +67,9 @@ async def shoot_by_hand(g):
 async def flow_camera(b):  # chụp tự động, chụp lại, chữ, bộ lọc, lưu, bộ mới
     c, g = await page(b)
     check('tải khung lên đang cất đi', await g.locator('[data-act=frames], [data-up], [data-cat=mine]').count() == 0)
-    for tab, n in (('newyear', 13), ('retro', 7), ('postcard', 4), ('dog', 3)):
-        await g.click(f'[data-cat={tab}]'); await g.wait_for_timeout(300); check(f'tab {tab}: {n} khung', await g.locator('.hm-it').count() == n)
+    for tab, n in (('newyear', 13), ('retro', 7), ('postcard', 4), ('dog', 3), ('1', 17), ('2', 11), ('4', 12), ('6', 7)):
+        await g.click(f'[data-cat="{tab}"]'); await g.wait_for_timeout(300); check(f'tab {tab}: {n} khung', await g.locator('.hm-it').count() == n)
+    await c.close(); c, g = await page(b) # mở lại từ đầu: đã xem tab 6 ảnh thì danh sách ô còn dài 6
     await g.click('[data-cat=newyear]')
     await g.click('[data-tpl=ny-1-4]'); await g.click('[data-act=use]:visible'); await g.wait_for_timeout(1800)
     await g.click('[data-a=shoot]'); await until(g, 4); s = await g.evaluate(STATE)
@@ -131,7 +132,7 @@ async def flow_camera(b):  # chụp tự động, chụp lại, chữ, bộ lọ
     check('lưu ảnh lẻ đủ nét', 'anh1' in name and min(size) > 1000, (name, size))
     if CHROME:
         await g.click('.xp-it.k-clip'); name, data = await save(g); check('lưu clip', name.endswith('.mp4') and len(data) > 100000, (name, len(data)))
-        i = data.index(b'mvhd') + 4; o = 20 if data[i] else 12; dai = int.from_bytes(data[i + o + 4:i + o + (12 if data[i] else 8)], 'big') / int.from_bytes(data[i + o:i + o + 4], 'big'); so = await g.evaluate("import('/js/state.js').then(({ S }) => S.shots.length)"); check('clip có hậu trường của mọi ảnh trong kho', so == 12 and dai > 16, (so, dai))
+        i = data.index(b'mvhd') + 4; o = 20 if data[i] else 12; dai = int.from_bytes(data[i + o + 4:i + o + (12 if data[i] else 8)], 'big') / int.from_bytes(data[i + o:i + o + 4], 'big'); so = await g.evaluate("import('/js/state.js').then(({ S }) => S.shots.length)"); check('clip có hậu trường của mọi ảnh trong kho', so == 12 and 23.5 < dai < 25.2, (so, dai))
     check('trang Xuất không còn nút Mới, nút chia sẻ đang cất, điện thoại không có nút In', await g.locator('.xp-top [data-a=new], [data-a=share]').count() == 0 and not await g.locator('[data-a=print]').is_visible())
     await g.click('.xp-top [data-home]'); await g.click('[data-v=""]'); check('bấm logo ở trang Xuất: có hỏi, Ở lại thì ảnh còn nguyên', (await g.evaluate(STATE))['view'] == 'export' and (await g.evaluate(STATE))['anh'] == 4)
     await g.click('.xp-top [data-a=back]'); await g.wait_for_timeout(1200); await g.click('.camx [data-a=back]'); await g.click('[data-v=leave]'); await g.wait_for_timeout(900); await g.click('.hm-top [data-home]:visible'); s = await g.evaluate(STATE)
@@ -169,10 +170,9 @@ async def flow_edge(b):  # từ chối quyền, dừng hẹn giờ, máy không 
     check('bấm lần nữa thì dừng hẹn giờ', (await g.evaluate(STATE))['anh'] == 0 and await g.evaluate("document.querySelector('.cx-count').hidden"))
     await c.close()
     c, g = await page(b, js='delete window.VideoEncoder;')
-    await g.click('[data-tpl=ny-1-2]'); await g.click('[data-act=use]:visible'); await g.wait_for_timeout(2500); await shoot_by_hand(g); await g.wait_for_timeout(2200) # tắt hẹn giờ mới bắt đầu ghi sẵn clip
-    for _ in range(2): await g.click('[data-a=shoot]'); await g.wait_for_timeout(2200)
-    r = await g.evaluate("import('/js/clip-plan.js').then(({ clipPlan }) => [1, 2, 4, 6, 12].map((n) => [clipPlan(Array(n).fill(5)), clipPlan(Array(n).fill(0.6))]))")
-    check('nhịp clip: ít ảnh 8 tới 10 giây, 12 ảnh trên 18 giây, cảnh nào cũng từ 1 giây', all(8 <= d['total'] + .001 <= 10.02 for two in r[:3] for d in two) and r[4][0]['total'] > 18 and all(x['play'] >= .99 for x in r[4][0]['shots']), r)
+    await g.click('[data-tpl=ny-1-2]'); await g.click('[data-act=use]:visible'); await g.wait_for_timeout(2500); await g.click('[data-a=shoot]'); await until(g, 2)
+    r = await g.evaluate("import('/js/clip-plan.js').then(({ clipPlan }) => Array.from({ length: 12 }, (_, i) => [clipPlan(Array(i + 1).fill(5.2), i + 1, 4).shots[0], clipPlan([0.8, 5], i + 1, 1)]))")
+    check('mỗi cảnh 5, 4, 3, 2 giây theo số ảnh trong kho, thiếu hình thì lấy phần có', [round(x[0]) for x in r] == [5, 5, 4, 4, 3, 3, 3, 2, 2, 2, 2, 2] and all(abs(x[1]['shots'][0] - .8) < .001 and x[1]['stack'] == 1 for x in r), r)
     s = await g.evaluate(STATE); check('không có WebCodecs: vẫn chụp và có clip', s['anh'] == 2 and s['clip'] == 2, s)
     await g.click('[data-a=export]'); await g.wait_for_timeout(800); await g.click('.xp-it.k-clip'); await g.wait_for_timeout(1500)
     check('xem trước clip dự phòng', await g.evaluate("(() => { const c = document.querySelector('.xp-view canvas'), d = c.getContext('2d').getImageData(c.width / 2, c.height / 2, 1, 1).data; return d[0] + d[1] + d[2] > 0; })()"))
@@ -190,8 +190,8 @@ async def flow_edge(b):  # từ chối quyền, dừng hẹn giờ, máy không 
             check('MacBook đủ ảnh: bảng trái giữ nguyên, không mở kho, không logo', await g.evaluate(hien) == het and await g.locator('.cx-top .hm-logo').count() == 0, await g.evaluate(hien))
             await g.click('[data-slot="1"]'); await g.wait_for_timeout(900); check('MacBook tắt hẹn giờ, bấm ô: đếm 5 giây, bảng trái giữ nguyên', await g.evaluate(hien) == het and await g.inner_text('.cx-count') in '54')
             await g.click('[data-a=shoot]'); await g.wait_for_timeout(900); check('MacBook bấm nút chụp lúc đang đếm: dừng, giữ ảnh cũ', await g.evaluate(so) == 4 and await g.evaluate("document.querySelector('.camx').classList.contains('whole')"))
-            await g.click('[data-a=timer]'); await g.click('.cx-big [data-cell="1"]'); await g.wait_for_timeout(500); check('hẹn giờ 3 giây: bấm ô thì đếm từ 3', await g.inner_text('.cx-count') == '3')
-            await g.wait_for_timeout(4800); check('MacBook bấm ô: tự chụp xong về cả khung', await g.evaluate(so) == 5 and await g.evaluate(hien) == het and await g.evaluate("document.querySelector('.camx').classList.contains('whole')"), await g.evaluate(so))
+            await g.click('[data-a=timer]'); await g.click('.cx-big [data-cell="1"]'); await g.wait_for_timeout(500); check('hẹn giờ 5 giây: bấm ô thì đếm từ 5', await g.inner_text('.cx-count') == '5')
+            await g.wait_for_timeout(6800); check('MacBook bấm ô: tự chụp xong về cả khung', await g.evaluate(so) == 5 and await g.evaluate(hien) == het and await g.evaluate("document.querySelector('.camx').classList.contains('whole')"), await g.evaluate(so))
         await g.click(nut); await g.wait_for_timeout(600)
         if w > 1000:
             await g.click('.xp-act [data-a=frame]'); await g.click('.p-frame [data-id=ny-8-4]')
@@ -269,10 +269,12 @@ async def flow_ngang(b):  # khung ảnh ngang 4:3
         check(f'{tpl}: tên khung', await g.inner_text('.hm-bar b') == 'Khung trắng ngang')
         await g.click('[data-act=use]:visible'); await g.wait_for_timeout(1800); await shoot_by_hand(g)
         r = await g.evaluate("(() => { const a = document.querySelector('.cx-vf').getBoundingClientRect(), b = document.querySelector('.cx-main').getBoundingClientRect(); return [a.width / a.height, (a.y + a.height / 2) - (b.y + b.height / 2)]; })()"); check(f'{tpl}: ô ngắm 4:3, nằm giữa', abs(r[0] - 4 / 3) < .02 and abs(r[1]) < 3, r)
-        for _ in range(n): await g.click('[data-a=shoot]'); await g.wait_for_timeout(1700)
-        await g.click('[data-a=export]'); await g.wait_for_timeout(1500); _, data = await save(g); im = Image.open(io.BytesIO(data)); check(f'{tpl}: xuất đúng cỡ giấy', im.size == giay, im.size)
+        if n == 1: await g.click('[data-a=timer]'); await g.click('[data-a=shoot]'); await until(g, 1); await g.wait_for_timeout(700)
+        else:
+            for _ in range(n): await g.click('[data-a=shoot]'); await g.wait_for_timeout(1700)
+        await g.click('[data-a=export]'); await g.wait_for_timeout(1500); check(f'{tpl}: chụp hẹn giờ mới có clip', await g.locator('.xp-it.k-clip').count() == (n == 1)); _, data = await save(g); im = Image.open(io.BytesIO(data)); check(f'{tpl}: xuất đúng cỡ giấy', im.size == giay, im.size)
         wh = await g.evaluate("import('/js/state.js').then(({ S }) => [S.shots[0].photo.w, S.shots[0].photo.h])"); check(f'{tpl}: ảnh lẻ ngang, đủ nét', abs(wh[0] / wh[1] - 4 / 3) < .02 and wh[0] >= 1000, wh)
-        if CHROME: await g.click('.xp-it.k-clip'); name, data = await save(g); check(f'{tpl}: lưu clip ngang', name.endswith('.mp4') and len(data) > 50000, (name, len(data)))
+        if CHROME and n == 1: await g.click('.xp-it.k-clip'); name, data = await save(g); check(f'{tpl}: lưu clip ngang', name.endswith('.mp4') and len(data) > 50000, (name, len(data)))
         await g.click('.xp-it.k-sheet'); await g.click('.xp-act [data-a=frame]'); await g.wait_for_timeout(400); await g.evaluate("document.querySelector('.p-frame [data-n=\"1\"]').click()"); await g.evaluate("document.querySelector('.p-frame [data-id=basic-1]').click()"); await g.click('[data-a=apply]'); await g.wait_for_timeout(600)
         _, data = await save(g); check(f'{tpl}: đổi sang khung dọc vẫn xuất được', Image.open(io.BytesIO(data)).size == (1200, 1800)); check('không có lỗi', not g.errs, g.errs); await c.close()
 

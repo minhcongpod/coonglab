@@ -122,6 +122,13 @@ export function renderComposite(ctx, st, { scale = 1, x = 0, y = 0, quality = 'p
   ctx.setTransform(1, 0, 0, 1, 0, 0);
 }
 
+// Riêng một ô r (ảnh và chữ của ảnh đó, không có khung), phóng scale lần
+export function renderSlot(ctx, r, s, scale) {
+  ctx.setTransform(scale, 0, 0, scale, -r.x * scale, -r.y * scale);
+  drawImageInSlot(ctx, r, s, s.photo.preview);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+}
+
 // Mọi chữ có trong bộ ảnh: chữ trên ảnh ghép và chữ riêng từng ảnh
 export const allTexts = (st) => [...st.texts, ...st.slots.flatMap((s) => (s && s.texts) || [])];
 // Tải font đúng những chữ đang dùng (Google chia font theo bộ ký tự)
