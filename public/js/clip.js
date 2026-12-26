@@ -127,7 +127,7 @@ async function drawFrame(ctx, { img: blob, zoom = 1, flash = 0 }, w, h) {
 
 // ===== Dựng clip =====
 const FPS = 30;
-const PUSH = 0.06; // mỗi cảnh tiến gần thêm 6%
+const PUSH = 0.12; // mỗi cảnh tiến gần thêm 12% (POD thấy 6% còn ít, 26/12/2026)
 const secs = (c) => (c.chunks ? c.chunks.reduce((a, x) => a + x.dur, 0) / 1e6 : c.frames.length / (c.fps || CLIP_FPS));
 const planOf = (clips, kho) => clipPlan(clips.map(secs), kho, clips[0].chunks ? FPS : CLIP_FPS);
 

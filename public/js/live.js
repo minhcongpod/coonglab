@@ -2,7 +2,7 @@
 // Auto = Mịn da 30% + Sáng da 20%. Không có Son, Mắt: hai cái đó phải tải bộ nhận diện khuôn mặt 13 MB, khách bấm mới tải. Mỗi lần mở camera đều bật Auto.
 import { isWide } from './fit.js';
 
-export const AUTO = { smooth: 0.3, white: 0.2 };
+export const AUTO = { smooth: 0.25, white: 0.25 }; // đúng khấc đầu của thanh trượt (POD, 26/12/2026)
 
 let lib = null;
 export function loadBeautyLib() {
