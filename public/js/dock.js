@@ -8,7 +8,9 @@ const EDGE = 24, OUT = 16;             // px, bề rộng vùng nhạy ở cạn
 const IN_MS = 90, OUT_MS = 320;
 const OFF = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const isLand = () => document.documentElement.classList.contains('land');
-let full = false; // khách đã thu gọn; nhớ tới khi tải lại trang
+let full = false; // MacBook: khách đã thu gọn; nhớ tới khi tải lại trang
+// điện thoại xoay ngang chật chỗ nên lúc nào cũng thu gọn, không có tab; muốn chỉnh bộ lọc thì xoay dọc (POD, 27/12/2026)
+const isFull = () => isLand() && (!isWide() || full);
 
 export const PANEL = '<i class="cx-panel"></i>';
 export const TAB_BTN = `<button class="cx-tab" data-a="gon">
@@ -23,8 +25,8 @@ export const TAB_BTN = `<button class="cx-tab" data-a="gon">
 export function dock(camx, { busy, closeBusy, onMove, signal }) {
   const panel = camx.querySelector('.cx-panel'), tab = camx.querySelector('.cx-tab'), main = camx.querySelector('.cx-main');
   const floating = camx.querySelectorAll('.cx-top, .cx-row2');
-  let peek = false, wait = 0;
-  const pinned = () => !full || busy();
+  let peek = false, wait = 0, first = true;
+  const pinned = () => !isFull() || busy();
 
   // Bảng trượt ra hoặc vào; các nút nổi thì hiện dần
   const slide = (show) => {
@@ -39,14 +41,15 @@ export function dock(camx, { busy, closeBusy, onMove, signal }) {
   };
   // Đặt lại lớp theo trạng thái. Trả về true nếu bảng vừa hiện hoặc vừa ẩn
   function sync() {
-    if (!full || busy()) peek = false;
+    if (pinned()) peek = false;
     const gon = !pinned() && !peek, was = camx.classList.contains('gon');
     camx.classList.toggle('gon', gon);
     camx.classList.toggle('peek', peek);
     camx.style.setProperty('--pw', `${panel.offsetLeft + panel.offsetWidth}px`);
-    tab.setAttribute('aria-label', full && !busy() ? 'Mở bảng điều khiển' : 'Thu gọn bảng điều khiển');
+    tab.setAttribute('aria-label', !pinned() ? 'Mở bảng điều khiển' : 'Thu gọn bảng điều khiển');
     tab.setAttribute('aria-expanded', !gon);
-    if (gon !== was) slide(!gon);
+    if (gon !== was && !first) slide(!gon);
+    first = false;
   }
   const later = (fn, ms) => { if (!wait) wait = setTimeout(() => { wait = 0; if (camx.isConnected) fn(); }, ms); };
   const stay = () => { clearTimeout(wait); wait = 0; };
@@ -60,7 +63,7 @@ export function dock(camx, { busy, closeBusy, onMove, signal }) {
   };
   // chuột chạm cạnh trái thì bảng tạm trượt ra, đi khỏi bảng thì vào lại
   addEventListener('pointermove', (e) => {
-    if (e.pointerType !== 'mouse' || !full || busy() || !isWide()) return;
+    if (e.pointerType !== 'mouse' || pinned() || !isWide()) return;
     const x = e.clientX / (parseFloat(document.documentElement.style.zoom) || 1);
     if (!peek) { if (x <= EDGE && !e.buttons) later(() => setPeek(true), IN_MS); else stay(); return; }
     if (x > panel.offsetWidth + OUT && !e.buttons && !document.querySelector('.scrim')) later(() => setPeek(false), OUT_MS); else stay();

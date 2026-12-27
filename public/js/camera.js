@@ -327,6 +327,16 @@ function render() {
     if (picking()) { popIn(panel.querySelectorAll('.cx-ftabs'), 0); lineIn(panel.querySelectorAll('.xp-fr'), 'x', 0); } else { popIn(tools.querySelectorAll('.cx-rule'), 0); lineIn(tools.querySelectorAll('.cx-adj'), 'x', 0); }
   };
 
+  // Đang mở kho hoặc chọn khung: chạm chỗ trống là đóng, như bấm Xong, Áp dụng. Ở kho thì chạm vào khung vẫn là chọn ô (POD, 27/12/2026)
+  camx.addEventListener('click', (e) => {
+    const kho = inKho(), t = e.target;
+    if (!kho && !picking()) return;
+    if (t.closest('button, input, .cx-khow, .cx-pickf, .cx-panel') || (kho && t.closest('.cx-board'))) return;
+    if (document.documentElement.classList.contains('land') && !t.closest('.cx-main')) return; // xoay ngang, MacBook: chỗ trống trong bảng bên trái không tính
+    e.stopPropagation();
+    if (kho) closeKho(); else q('frame').onclick();
+  }, true);
+
   // ----- camera -----
   // Vài khung đầu sau khi mở, iPhone hay trả hình nằm ngang rồi mới xoay dọc: hình bị phóng to một thoáng.
   // Nên che hình (.wait) tới khi cỡ hình đứng yên và đúng chiều màn hình, chờ tối đa 1 giây.

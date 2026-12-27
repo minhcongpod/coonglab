@@ -320,29 +320,36 @@ async def flow_kho(b):  # kho ảnh: tên và số ảnh, Xong, Xoá, Xoá tất
         c, g = await page(b, w=w, h=h); ten = f'kho {w} × {h}'; await g.click('[data-act=use]:visible'); await g.wait_for_timeout(1800); await g.click('[data-a=shoot]'); await until(g, 4); await g.wait_for_timeout(1200)
         khung = "(() => { const b = document.querySelector('.cx-board').getBoundingClientRect(); return [b.left, b.top, b.width, b.height].map((v) => Math.round(v)); })()"; k0 = await g.evaluate(khung); await g.screenshot(path=f'/tmp/k0_{w}_{h}.png')
         await g.click('[data-a=kho]'); await g.wait_for_timeout(900); await g.screenshot(path=f'/tmp/k_{w}_{h}.png')
-        k1 = await g.evaluate(khung); await g.click('.cx-kho button:nth-child(2)'); await g.wait_for_timeout(700); k2 = await g.evaluate(khung); check(ten + ': mở kho, bấm ảnh trong kho thì khung đứng yên', k0 == k1 == k2, (k0, k1, k2))
+        k1 = await g.evaluate(khung); await g.click('.cx-kho button:nth-child(2)'); await g.wait_for_timeout(700); k2 = await g.evaluate(khung); check(ten + ': mở kho, bấm ảnh trong kho thì khung đứng yên', (k0 == k1 or w == 844) and k1 == k2, (k0, k1, k2))
+        if (w, h) == (844, 390): u = await g.evaluate("[...document.querySelectorAll('.cx-kho button:not(.cx-het)')].map((e) => Math.round(e.getBoundingClientRect().top)).join()"); check('kho xoay ngang: xếp lưới như MacBook', len(set(u.split(','))) == 1 and await g.inner_text('[data-a=khok]') == 'Xong' and not await g.locator('.cx-het').is_visible(), u)
         khoa = "document.querySelector('[data-a=export]').disabled && document.querySelector('[data-a=export]').classList.contains('mo')"; check(ten + ': mở kho thì nút Xuất mờ và khoá', await g.evaluate(khoa))
         if h > w: d = await g.evaluate("document.querySelector('.cx-kho').getBoundingClientRect().top - document.querySelector('.cx-board').getBoundingClientRect().bottom"); check(ten + ': khung không chạm hàng ảnh', 10 <= d <= 60, d)
         r = await g.evaluate("['.cx-kho button', '[data-a=khok]', '[data-a=del]'].map((q) => { const b = document.querySelector(q).getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom].map(Math.round); })")
-        check(ten + ': số ảnh, có Xong và Xoá, không còn nút chụp', (await g.inner_text('.cx-kh b') == 'Kho ảnh 4/9' if w > 1000 else await g.inner_text('[data-a=khok]') == '4/9' and not await g.locator('.cx-kh').is_visible()) and not await g.locator('.cx-shutter').is_visible() and all(x[3] <= h and x[2] <= w for x in r), r)
+        check(ten + ': số ảnh, có Xong và Xoá, không còn nút chụp', (await g.inner_text('.cx-kh b') == 'Kho ảnh 4/9' if w > h else await g.inner_text('[data-a=khok]') == '4/9' and not await g.locator('.cx-kh').is_visible()) and not await g.locator('.cx-shutter').is_visible() and all(x[3] <= h and x[2] <= w for x in r), r)
         if (w, h) == (390, 844): check('kho đúng chỗ như Figma, nút cao 44', r == [[16, 702, 82, 768], [16, 784, 189, 828], [201, 784, 374, 828]], r)
         await g.click('[data-a=khok]'); await g.wait_for_timeout(700); check(ten + ': Xong thì đóng kho, ảnh còn nguyên', await g.locator('.cx-shutter').is_visible() and (await g.evaluate(STATE))['anh'] == 4)
-        check(ten + ': đóng kho thì nút Xuất sáng lại', not await g.evaluate(khoa)); await g.click('[data-a=frame]'); await g.wait_for_timeout(900); await g.screenshot(path=f'/tmp/f_{w}_{h}.png')
+        check(ten + ': đóng kho thì nút Xuất sáng lại', not await g.evaluate(khoa))
+        await g.click('[data-a=frame]'); await g.wait_for_timeout(900); await g.screenshot(path=f'/tmp/f_{w}_{h}.png')
         r = await g.evaluate("(() => { const b = document.querySelector('[data-a=framok]').getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom].map(Math.round); })()")
         check(ten + ': chọn khung chỉ còn nút Áp dụng, Xuất khoá', await g.evaluate(khoa) and not await g.locator('.cx-shutter').is_visible() and not await g.locator('[data-a=kho]').is_visible() and r[3] <= h and r[3] - r[1] == (52 if w > 1000 else 44 if h > w else r[3] - r[1]), r)
         ma = await g.evaluate("(() => { const b = document.querySelector('.cx-pickf .xp-fr:not(.on)'); b.click(); return b.dataset.id; })()"); await g.wait_for_timeout(500); await g.click('[data-a=framok]'); await g.wait_for_timeout(700)
         check(ten + ': Áp dụng thì đổi khung và đóng bảng', (await g.evaluate(STATE))['tpl'] == ma and await g.locator('.cx-shutter').is_visible() and await g.locator('.pickf').count() == 0)
-        het = '[data-a=delall]' if w > 1000 else '[data-a=delhet]'; await g.click('[data-a=kho]'); await g.wait_for_timeout(500); await g.click(het); await g.wait_for_timeout(500); await g.screenshot(path=f'/tmp/kp_{w}_{h}.png'); await g.click('[data-v=""]'); await g.wait_for_timeout(300); con = (await g.evaluate(STATE))['anh']
+        # chạm chỗ trống thì đóng kho, đóng bảng khung
+        cho = "(() => { const m = document.querySelector('.cx-main').getBoundingClientRect(), b = document.querySelector('.cx-board').getBoundingClientRect(); return [Math.min(b.right + 12, innerWidth - 4), Math.max(m.top, 0) + Math.min(m.height, innerHeight) / 2]; })()"
+        await g.click('[data-a=kho]'); await g.wait_for_timeout(900); await g.click('.cx-board', position={'x': 3, 'y': 3}); await g.wait_for_timeout(300); m1 = await g.locator('.khom').count(); await g.mouse.click(*await g.evaluate(cho)); await g.wait_for_timeout(700); m2 = await g.locator('.khom').count()
+        await g.click('[data-a=frame]'); await g.wait_for_timeout(900); m3 = await g.locator('.pickf').count(); await g.mouse.click(*await g.evaluate(cho)); await g.wait_for_timeout(700); m4 = await g.locator('.pickf').count()
+        check(ten + ': chạm chỗ trống thì đóng kho, đóng chọn khung', [m1, m2, m3, m4] == [1, 0, 1, 0] and await g.locator('.cx-shutter').is_visible(), [m1, m2, m3, m4])
+        het = '[data-a=delall]' if w > h else '[data-a=delhet]'; await g.click('[data-a=kho]'); await g.wait_for_timeout(500); await g.click(het); await g.wait_for_timeout(500); await g.screenshot(path=f'/tmp/kp_{w}_{h}.png'); await g.click('[data-v=""]'); await g.wait_for_timeout(300); con = (await g.evaluate(STATE))['anh']
         await g.click(het); await g.click('[data-v="1"]'); await g.wait_for_timeout(900); s = await g.evaluate("import('/js/state.js').then(({ S }) => S.shots.length)")
         check(ten + ': Xoá hết có hỏi, xoá xong về chụp từ ô 1', con == 4 and s == 0 and await g.locator('.cx-shutter').is_visible() and not await g.evaluate("document.querySelector('.camx').matches('.khom, .whole')") and not await g.locator('[data-a=kho]').is_visible(), (con, s))
         await g.click('[data-a=shoot]'); await until(g, 1); check(ten + ': chụp tiếp được', (await g.evaluate(STATE))['anh'] == 1 and not g.errs, g.errs); await c.close()
 
 async def flow_day(b):  # chụp tới tấm thứ 9 thì kho tự mở
-    for w, h in ((390, 844), (1440, 844)):
+    for w, h in ((390, 844), (1440, 844), (844, 390)):
         c, g = await page(b, w=w, h=h); await g.click('[data-act=use]:visible'); await g.wait_for_timeout(1800); await g.click('[data-a=shoot]'); await until(g, 4); await g.wait_for_timeout(1800); mo = "document.querySelector('.camx').classList.contains('khom')"; a = await g.evaluate(mo)
         await g.evaluate("import('/js/state.js').then(({ S }) => { const o = S.shots.slice(0, 4); while (S.shots.length < 8) S.shots.push({ ...o[S.shots.length - 4] }); })"); await g.click('[data-a=shoot]'); await g.wait_for_timeout(9000); await g.screenshot(path=f'/tmp/d9_{w}.png')
         n = await g.evaluate("import('/js/state.js').then(({ S }) => S.shots.length)"); check(f'{w}: chụp tới tấm thứ 9 thì kho tự mở', not a and n == 9 and await g.evaluate(mo) and not g.errs, (a, n, g.errs))
-        if w < 1000: check('kho đầy: thấy ô Xoá hết, nút ghi 9/9', await g.inner_text('[data-a=khok]') == '9/9' and await g.evaluate("(() => { const b = document.querySelector('.cx-het').getBoundingClientRect(); return b.width > 60 && Math.abs(b.right - 374) < 2; })()"))
+        if w < h: check('kho đầy: thấy ô Xoá hết, nút ghi 9/9', await g.inner_text('[data-a=khok]') == '9/9' and await g.evaluate("(() => { const b = document.querySelector('.cx-het').getBoundingClientRect(); return b.width > 60 && Math.abs(b.right - 374) < 2; })()"))
         await c.close()
 
 async def flow_gon(b):  # thu gọn bảng điều khiển ở MacBook và điện thoại xoay ngang (Figma 907:6535)
@@ -350,31 +357,36 @@ async def flow_gon(b):  # thu gọn bảng điều khiển ở MacBook và đi�
         c, g = await page(b, w=w, h=h); mac = w > 1000; ten = f'thu gọn {w} × {h}'; await g.click('[data-act=use]:visible'); await g.wait_for_timeout(2200)
         o = "(() => { const b = document.querySelector('.cx-vf').getBoundingClientRect(), p = document.querySelector('.cx-panel').getBoundingClientRect(); return { x: Math.round((b.left + b.right) / 2), top: Math.round(b.top), h: Math.round(b.height), pr: Math.round(p.right), pl: Math.round(p.left) }; })()"
         co = "(() => { const c = document.querySelector('.camx').classList; return [c.contains('gon'), c.contains('peek')].map(Number).join(''); })()"
-        a = await g.evaluate(o); check(ten + ': bảng bên trái, ô chụp ở giữa phần còn lại', a['pl'] <= 0 and (abs(a['x'] - (a['pr'] + w) / 2) <= 2 if mac else a['x'] > a['pr']) and a['h'] < h, a)
-        await g.click('[data-a=gon]'); await g.mouse.move(w / 2, h / 2); await g.wait_for_timeout(900); d = await g.evaluate(o)
+        a = await g.evaluate(o)
+        if mac: check(ten + ': bảng bên trái, ô chụp ở giữa phần còn lại', a['pl'] <= 0 and abs(a['x'] - (a['pr'] + w) / 2) <= 2 and a['h'] < h, a)
+        else: check(ten + ': điện thoại xoay ngang tự thu gọn, không có tab', await g.evaluate(co) == '10' and not await g.locator('.cx-tab').is_visible())
+        if mac: await g.click('[data-a=gon]'); await g.mouse.move(w / 2, h / 2)
+        await g.wait_for_timeout(900); d = await g.evaluate(o)
         check(ten + ': thu gọn thì ô chụp cao kín màn hình, nằm giữa', await g.evaluate(co) == '10' and abs(d['h'] - h) <= 2 and abs(d['top']) <= 1 and abs(d['x'] - w / 2) <= 2, d)
-        nut = "['[data-a=switch]', '[data-a=flash]', '[data-a=v]', '[data-a=timer]', '[data-a=export]', '[data-a=shoot]', '[data-a=frame]', '[data-a=gon]'].map((q) => { const e = document.querySelector(q), b = e.getBoundingClientRect(), t = document.elementFromPoint((b.left + b.right) / 2, (b.top + b.bottom) / 2); return b.width > 0 && b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight && (e.contains(t) || t === e); })"
+        nut = "['[data-a=switch]', '[data-a=flash]', '[data-a=v]', '[data-a=timer]', '[data-a=export]', '[data-a=shoot]'" + (", '[data-a=gon]'" if mac else '') + "].map((q) => { const e = document.querySelector(q), b = e.getBoundingClientRect(), t = document.elementFromPoint((b.left + b.right) / 2, (b.top + b.bottom) / 2); return b.width > 0 && b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight && (e.contains(t) || t === e); })"
         check(ten + ': mọi nút nổi đều bấm được', all(await g.evaluate(nut)), await g.evaluate(nut))
         if mac:
             await g.mouse.move(6, 200); await g.wait_for_timeout(700); e = await g.evaluate(o); check(ten + ': đưa chuột vào cạnh trái thì bảng hiện lại, hình đứng yên', await g.evaluate(co) == '01' and [e[k] for k in ('x', 'top', 'h')] == [d[k] for k in ('x', 'top', 'h')] and await g.locator('.cx-tools').is_visible(), (d, e))
             await g.mouse.move(200, 300); await g.wait_for_timeout(700); check(ten + ': chuột còn trong bảng thì bảng còn', await g.evaluate(co) == '01')
             await g.mouse.move(w * .7, 300); await g.wait_for_timeout(900); check(ten + ': rời chuột thì bảng vào lại', await g.evaluate(co) == '10')
             await g.mouse.move(6, h / 2); await g.wait_for_timeout(600); await g.mouse.click(8, h / 2); await g.wait_for_timeout(900); check(ten + ': bấm tab vàng thì ghim bảng lại', await g.evaluate(co) == '00' and await g.evaluate(o) == a, await g.evaluate(o)); await g.click('[data-a=gon]'); await g.mouse.move(w / 2, h / 2); await g.wait_for_timeout(700)
-        await g.click('[data-a=frame]'); await g.wait_for_timeout(700); m = await g.evaluate(co); await g.click('[data-a=framok]'); await g.wait_for_timeout(700); check(ten + ': chọn khung thì bảng tự ra, Áp dụng thì tự vào', m == '00' and await g.evaluate(co) == '10')
+        check(ten + ': thu gọn thì MacBook không có chọn khung, điện thoại có', await g.locator('[data-a=frame]').is_visible() != mac)
         await g.click('[data-a=shoot]'); await until(g, 4); await g.wait_for_timeout(1300); await g.screenshot(path=f'/tmp/gd_{w}.png')
-        lo = await g.evaluate("(() => { const f = document.querySelector('.cx-board').getBoundingClientRect(), s = document.querySelector('.cx-shutter').getBoundingClientRect(); return [f.top >= 0 && f.bottom <= innerHeight, s.left >= f.right || s.right <= f.left, getComputedStyle(document.querySelector('.cx-tools')).display]; })()")
-        check(ten + ': đủ ảnh thì thấy trọn khung, nút chụp không che', lo == [True, True, 'none'], lo)
+        lo = await g.evaluate("(() => { const f = document.querySelector('.cx-board').getBoundingClientRect(), s = document.querySelector('.cx-shutter').getBoundingClientRect(); return [f.top >= 0 && f.bottom <= innerHeight, s.left >= f.right || s.right <= f.left, getComputedStyle(document.querySelector('.cx-tools')).display, (() => { const a = document.querySelector('.cx-main .cx-again').getBoundingClientRect(); return a.width > 0 && a.top >= f.bottom && a.bottom <= innerHeight && Math.abs((a.left + a.right) / 2 - innerWidth / 2) < 2; })()]; })()")
+        check(ten + ': đủ ảnh thì thấy trọn khung, nút chụp không che, dòng nhắc ở giữa cạnh dưới', lo == [True, True, 'none', True], lo)
         await g.click('[data-a=kho]'); await g.wait_for_timeout(700); m = await g.evaluate(co); await g.click('[data-a=khok]'); await g.wait_for_timeout(700); check(ten + ': mở kho thì bảng tự ra, đóng thì vào', m == '00' and await g.evaluate(co) == '10')
         await g.click('[data-a=export]'); await g.wait_for_timeout(1200); x = await g.evaluate("['.xp-top', '.xp-act', '.xp-view > :is(canvas, video)', '.xp-strip'].map((q) => { const b = document.querySelector(q).getBoundingClientRect(); return [b.left, b.right, b.bottom].map(Math.round); })")
         check(ten + ': trang Xuất cũng có bảng bên trái', x[0][0] < 40 and x[1][1] <= x[2][0] and x[3][1] <= x[2][0] and x[1][2] <= h + 1, x)
-        await g.click('.xp-top [data-a=back]'); await g.wait_for_timeout(900); check(ten + ': quay lại vẫn đang thu gọn', await g.evaluate(co) == '10' and not g.errs, g.errs); await c.close()
+        await g.click('.xp-top [data-a=back]'); await g.wait_for_timeout(900); check(ten + ': quay lại vẫn đang thu gọn', await g.evaluate(co) == '10' and not g.errs, g.errs); 
+        if not mac: await g.set_viewport_size({'width': 390, 'height': 844}); await g.wait_for_timeout(900); check(ten + ': xoay dọc lại thì đủ nút như thường', await g.locator('[data-a=frame]').is_visible() and await g.evaluate(co) == '00' and not g.errs, g.errs)
+        await c.close()
 
 async def flow_logo(b):  # MacBook: logo cùng cỡ, cùng độ cao ở mọi trang; điện thoại xoay ngang: hàng nút trên cùng cao bằng nhau
     c, g = await page(b, w=1440, h=844); L = "[...document.querySelectorAll('.hm-logo svg')].map((e) => e.getBoundingClientRect()).filter((b) => b.width).map((b) => [b.left, b.top, b.width, b.height].map(Math.round))[0]"
     a = await g.evaluate(L); await g.click('[data-act=use]:visible'); await g.wait_for_timeout(1800); await g.click('[data-a=gon]'); await g.mouse.move(700, 300); await g.wait_for_timeout(800); d = await g.evaluate(L); await g.click('[data-a=shoot]'); await until(g, 4); await g.click('[data-a=export]'); await g.wait_for_timeout(1000); e = await g.evaluate(L)
     check('MacBook: logo mọi trang cùng cỡ, cùng độ cao', a[1:] == d[1:] == e[1:] and d == e, (a, d, e)); await c.close()
     c, g = await page(b, w=844, h=390); await g.click('[data-act=use]:visible'); await g.wait_for_timeout(1800); N = "['back', 'switch', 'flash', 'v', 'timer', 'export'].map((k) => { const b = document.querySelector(`.cx-top [data-a=${k}]`).getBoundingClientRect(); return [b.top, b.height].map(Math.round).join(); })"
-    a = await g.evaluate(N); await g.screenshot(path='/tmp/l1_844.png'); await g.click('[data-a=gon]'); await g.wait_for_timeout(700); d = await g.evaluate(N); await g.screenshot(path='/tmp/l2_844.png'); check('điện thoại xoay ngang: các nút trên cao bằng nút Xuất', len(set(a)) == 1 and len(set(d)) == 1 and a[0].endswith(',40'), (a, d)); await c.close()
+    a = d = await g.evaluate(N); check('điện thoại xoay ngang: các nút trên cao bằng nút Xuất', len(set(a)) == 1 and len(set(d)) == 1 and a[0].endswith(',40'), (a, d)); await c.close()
 
 async def flow_ngang(b):  # khung ảnh ngang 4:3
     for tpl, n, giay in (('basic-1n', 1, (1800, 1200)), ('basic-6n', 6, (1200, 1800))):

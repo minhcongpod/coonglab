@@ -65,7 +65,7 @@ export function cameraBoard(main, { pick, toggle, floor, view }) {
     high = H;
     let k, x, y;
     if (all) {
-      const say = !full && hint.offsetHeight && hint.offsetHeight + HINT; // có dòng nhắc thì chừa chỗ dưới khung
+      const say = hint.offsetHeight && hint.offsetHeight + HINT; // có dòng nhắc thì chừa chỗ dưới khung
       const tall = Math.min(H - PAD * 2 - say, floor() - PAD); // kho mở ra không đè lên khung, nên mở hay đóng kho khung vẫn cùng cỡ, cùng chỗ (POD, 26/12/2026)
       k = Math.min((full ? W - (isWide() ? SIDE : SIDE_S) * 2 : W - PAD * 2 - 2) / t.w, tall / t.h);
       x = l + (W - t.w * k) / 2;
