@@ -89,7 +89,7 @@ const page = () => `
     <div class="cx-khow">
       <div class="cx-kh"><b></b><button data-a="delall">Xoá tất cả</button></div>
       <div class="cx-kho"></div>
-      <div class="cx-kn"><button class="btn y" data-a="khok">${mico('check', 22)}Xong</button><button class="btn cx-del" data-a="del">${mico('xoa', 22)}Xoá</button></div>
+      <div class="cx-kn"><button class="btn y" data-a="khok" aria-label="Xong">${mico('check', 22)}<span class="kx">Xong</span><span class="kn"></span></button><button class="btn cx-del" data-a="del">${mico('xoa', 22)}Xoá</button></div>
     </div>
     <div class="cx-row2">
       <div class="cx-side"><button class="cx-left none" data-a="kho" aria-label="Kho ảnh"><span></span></button></div>
@@ -164,7 +164,7 @@ function render() {
     drawKho();
     saveDraft();
   });
-  const drawKho = () => { tray.draw(sel); khoName.textContent = `Kho ảnh ${S.shots.length}/${MAX_SHOTS}`; q('del').disabled = !sel; drawBoard(); };
+  const drawKho = () => { tray.draw(sel); q('delhet').onclick = clearAll; khoName.textContent = `Kho ảnh ${S.shots.length}/${MAX_SHOTS}`; q('khok').querySelector('.kn').textContent = `${S.shots.length}/${MAX_SHOTS}`; q('del').disabled = !sel; drawBoard(); };
   // nút Xuất mờ tới khi đủ ảnh, bấm vào thì nói còn thiếu mấy ô. Đang mở kho hoặc chọn khung thì mờ và khoá hẳn (POD, 26/12/2026)
   const drawExport = () => { const b = q('export'), lock = inKho() || picking(), n = lock || emptyCount() > 0; b.classList.toggle('mo', n); b.setAttribute('aria-disabled', n); b.disabled = lock; };
   const drawFull = () => { drawExport(); shutter.classList.toggle('full', shotsFull()); shutter.setAttribute('aria-label', shotsFull() ? 'Kho đã đủ ảnh, mở kho để xoá bớt' : 'Chụp'); };
@@ -174,6 +174,7 @@ function render() {
     camx.classList.add('khom');
     whole = true; undo = null; sel = shotAt(idx);
     drawKho();
+    if (shotsFull()) { const row = app.querySelector('.cx-kho'); row.scrollLeft = row.scrollWidth; } // kho đầy: cho thấy ngay ảnh mới nhất và ô Xoá hết (Figma 901:2317)
     lineIn(app.querySelectorAll('.cx-kho button'), 'x', 0);
   }
   // at: về chụp ô đó; không có thì về ô còn trống, đủ ảnh thì xem cả khung
@@ -182,6 +183,7 @@ function render() {
     if (at >= 0) aim(at); else { whole = true; camTarget(-1); }
     drawBoard();
   }
+  let fullLater = 0; // chờ mở kho khi vừa chụp đầy
   let later = 0; // vừa chụp xong: để yên một nhịp cho khách thấy, rồi mới trượt sang ô kế tiếp
   const drawBoard = () => {
     clearTimeout(later);
@@ -253,12 +255,13 @@ function render() {
   q('kho').onclick = openKho;
   q('khok').onclick = () => closeKho();
   // xoá cả kho rồi chụp lại từ ô 1 (Figma 901:2189, 901:2771)
-  q('delall').onclick = async () => {
+  const clearAll = async () => {
     if (await sheet(`<div class="fr-ask xl"><b>Xoá hết ${S.shots.length} ảnh?</b><p>Ảnh và clip sẽ mất hẳn, không lấy lại được.</p><div class="fr-n"><button class="btn" data-v="">Giữ lại</button><button class="btn red" data-v="1">Xoá hết</button></div></div>`, true) !== '1' || !open()) return;
     dropSet(); dropClip(); dropDraft();
     undo = null; sel = null;
     tray.stack(); drawFull(); closeKho(0);
   };
+  q('delall').onclick = clearAll;
   q('del').onclick = async () => {
     const shot = sel;
     if (!shot || await sheet('<div class="fr-ask"><b>Xoá ảnh này?</b><p>Ảnh đã xoá không lấy lại được</p><div class="fr-n"><button class="btn" data-v="">Giữ lại</button><button class="btn red" data-v="1">Xoá</button></div></div>', true) !== '1' || !open()) return;
@@ -524,6 +527,8 @@ function render() {
     drawCurrentFrame();
     board.fill(); // vẽ sẵn ảnh vừa chụp vào ô, lúc trượt máy chỉ còn việc trượt
     later = setTimeout(drawBoard, 280);
+    // tấm vừa rồi làm kho đầy: chờ khung thu lại, ảnh bay vào kho xong thì mở kho cho khách chọn (POD, 27/12/2026)
+    if (shotsFull()) { clearTimeout(fullLater); fullLater = setTimeout(() => { if (open() && shotsFull() && !running && !shooting && !inKho() && !picking() && !app.querySelector('.scrim, .busy')) openKho(); }, 1300); }
     return next >= 0 && !shotsFull();
   }
   // Làm đẹp lỗi thì vẫn lấy ảnh gốc của camera, không để mất tấm ảnh
@@ -604,7 +609,7 @@ function render() {
   const watch = new ResizeObserver(() => { board.resize(); placeBig(); });
   cleanup = () => {
     stopRun();
-    clearTimeout(later);
+    clearTimeout(later); clearTimeout(fullLater);
     board.free();
     off.abort();
     watch.disconnect();

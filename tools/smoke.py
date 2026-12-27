@@ -120,8 +120,8 @@ async def flow_camera(b):  # chụp tự động, chụp lại, chữ, bộ lọ
     check('ảnh đã xoá trả bộ nhớ', await g.evaluate('(__old.hd.cv ? __old.hd.cv.width : 0) + __old.preview.width') == 0)
     await g.click('[data-a=khok]'); await g.wait_for_timeout(500)
     for _ in range(5): await g.click('[data-slot="3"]'); await g.wait_for_timeout(700); await g.click('[data-a=shoot]'); await g.wait_for_timeout(7200)
-    k = await g.evaluate(kho); await g.click('[data-a=shoot]'); await g.wait_for_timeout(1500)
-    check('đủ 9 ảnh: bấm chụp thì mở kho, không chụp thêm', len(k['kho']) == 9 and len((await g.evaluate(kho))['kho']) == 9 and await g.evaluate("document.querySelector('.camx').classList.contains('khom')"), k)
+    k = await g.evaluate(kho); await g.wait_for_timeout(1500); await g.click('[data-a=khok]'); await g.wait_for_timeout(600); await g.click('[data-a=shoot]'); await g.wait_for_timeout(1500)
+    check('đủ 9 ảnh: kho tự mở, đóng rồi bấm chụp thì mở lại, không chụp thêm', len(k['kho']) == 9 and len((await g.evaluate(kho))['kho']) == 9 and await g.evaluate("document.querySelector('.camx').classList.contains('khom')"), k)
     await g.click('[data-a=khok]'); await g.wait_for_timeout(600); await g.click('[data-a=export]'); await g.wait_for_timeout(1500)
     check('trang Xuất tắt hẳn camera', await g.evaluate("__tracks.every((t) => t.readyState === 'ended')"))
     check('trang Xuất chỉ còn nút lưu', await g.evaluate("[...document.querySelectorAll('.xp-act button')].filter((e) => e.offsetWidth).map((e) => e.dataset.a).join()") == 'save')
@@ -322,20 +322,28 @@ async def flow_kho(b):  # kho ảnh: tên và số ảnh, Xong, Xoá, Xoá tất
         await g.click('[data-a=kho]'); await g.wait_for_timeout(900); await g.screenshot(path=f'/tmp/k_{w}_{h}.png')
         k1 = await g.evaluate(khung); await g.click('.cx-kho button:nth-child(2)'); await g.wait_for_timeout(700); k2 = await g.evaluate(khung); check(ten + ': mở kho, bấm ảnh trong kho thì khung đứng yên', k0 == k1 == k2, (k0, k1, k2))
         khoa = "document.querySelector('[data-a=export]').disabled && document.querySelector('[data-a=export]').classList.contains('mo')"; check(ten + ': mở kho thì nút Xuất mờ và khoá', await g.evaluate(khoa))
-        if h > w: d = await g.evaluate("document.querySelector('.cx-kh').getBoundingClientRect().top - document.querySelector('.cx-board').getBoundingClientRect().bottom"); check(ten + ': khung sát tên kho', 10 <= d <= 30, d)
-        r = await g.evaluate("['.cx-kh', '.cx-kho button', '[data-a=khok]', '[data-a=del]'].map((q) => { const b = document.querySelector(q).getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom].map(Math.round); })")
-        check(ten + ': tên kho, có Xong và Xoá, không còn nút chụp', await g.inner_text('.cx-kh b') == 'Kho ảnh 4/9' and not await g.locator('.cx-shutter').is_visible() and all(x[3] <= h and x[2] <= w for x in r), r)
-        if (w, h) == (390, 844): check('kho đúng chỗ như Figma, nút cao 44', r == [[16, 659, 374, 678], [16, 694, 82, 760], [16, 776, 189, 820], [201, 776, 374, 820]], r)
+        if h > w: d = await g.evaluate("document.querySelector('.cx-kho').getBoundingClientRect().top - document.querySelector('.cx-board').getBoundingClientRect().bottom"); check(ten + ': khung không chạm hàng ảnh', 10 <= d <= 60, d)
+        r = await g.evaluate("['.cx-kho button', '[data-a=khok]', '[data-a=del]'].map((q) => { const b = document.querySelector(q).getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom].map(Math.round); })")
+        check(ten + ': số ảnh, có Xong và Xoá, không còn nút chụp', (await g.inner_text('.cx-kh b') == 'Kho ảnh 4/9' if w > 1000 else await g.inner_text('[data-a=khok]') == '4/9' and not await g.locator('.cx-kh').is_visible()) and not await g.locator('.cx-shutter').is_visible() and all(x[3] <= h and x[2] <= w for x in r), r)
+        if (w, h) == (390, 844): check('kho đúng chỗ như Figma, nút cao 44', r == [[16, 702, 82, 768], [16, 784, 189, 828], [201, 784, 374, 828]], r)
         await g.click('[data-a=khok]'); await g.wait_for_timeout(700); check(ten + ': Xong thì đóng kho, ảnh còn nguyên', await g.locator('.cx-shutter').is_visible() and (await g.evaluate(STATE))['anh'] == 4)
         check(ten + ': đóng kho thì nút Xuất sáng lại', not await g.evaluate(khoa)); await g.click('[data-a=frame]'); await g.wait_for_timeout(900); await g.screenshot(path=f'/tmp/f_{w}_{h}.png')
         r = await g.evaluate("(() => { const b = document.querySelector('[data-a=framok]').getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom].map(Math.round); })()")
         check(ten + ': chọn khung chỉ còn nút Áp dụng, Xuất khoá', await g.evaluate(khoa) and not await g.locator('.cx-shutter').is_visible() and not await g.locator('[data-a=kho]').is_visible() and r[3] <= h and r[3] - r[1] == (52 if w > 1000 else 44 if h > w else r[3] - r[1]), r)
         ma = await g.evaluate("(() => { const b = document.querySelector('.cx-pickf .xp-fr:not(.on)'); b.click(); return b.dataset.id; })()"); await g.wait_for_timeout(500); await g.click('[data-a=framok]'); await g.wait_for_timeout(700)
         check(ten + ': Áp dụng thì đổi khung và đóng bảng', (await g.evaluate(STATE))['tpl'] == ma and await g.locator('.cx-shutter').is_visible() and await g.locator('.pickf').count() == 0)
-        await g.click('[data-a=kho]'); await g.wait_for_timeout(500); await g.click('[data-a=delall]'); await g.wait_for_timeout(500); await g.screenshot(path=f'/tmp/kp_{w}_{h}.png'); await g.click('[data-v=""]'); await g.wait_for_timeout(300); con = (await g.evaluate(STATE))['anh']
-        await g.click('[data-a=delall]'); await g.click('[data-v="1"]'); await g.wait_for_timeout(900); s = await g.evaluate("import('/js/state.js').then(({ S }) => S.shots.length)")
-        check(ten + ': Xoá tất cả có hỏi, xoá xong về chụp từ ô 1', con == 4 and s == 0 and await g.locator('.cx-shutter').is_visible() and not await g.evaluate("document.querySelector('.camx').matches('.khom, .whole')") and not await g.locator('[data-a=kho]').is_visible(), (con, s))
+        het = '[data-a=delall]' if w > 1000 else '[data-a=delhet]'; await g.click('[data-a=kho]'); await g.wait_for_timeout(500); await g.click(het); await g.wait_for_timeout(500); await g.screenshot(path=f'/tmp/kp_{w}_{h}.png'); await g.click('[data-v=""]'); await g.wait_for_timeout(300); con = (await g.evaluate(STATE))['anh']
+        await g.click(het); await g.click('[data-v="1"]'); await g.wait_for_timeout(900); s = await g.evaluate("import('/js/state.js').then(({ S }) => S.shots.length)")
+        check(ten + ': Xoá hết có hỏi, xoá xong về chụp từ ô 1', con == 4 and s == 0 and await g.locator('.cx-shutter').is_visible() and not await g.evaluate("document.querySelector('.camx').matches('.khom, .whole')") and not await g.locator('[data-a=kho]').is_visible(), (con, s))
         await g.click('[data-a=shoot]'); await until(g, 1); check(ten + ': chụp tiếp được', (await g.evaluate(STATE))['anh'] == 1 and not g.errs, g.errs); await c.close()
+
+async def flow_day(b):  # chụp tới tấm thứ 9 thì kho tự mở
+    for w, h in ((390, 844), (1440, 844)):
+        c, g = await page(b, w=w, h=h); await g.click('[data-act=use]:visible'); await g.wait_for_timeout(1800); await g.click('[data-a=shoot]'); await until(g, 4); await g.wait_for_timeout(1800); mo = "document.querySelector('.camx').classList.contains('khom')"; a = await g.evaluate(mo)
+        await g.evaluate("import('/js/state.js').then(({ S }) => { const o = S.shots.slice(0, 4); while (S.shots.length < 8) S.shots.push({ ...o[S.shots.length - 4] }); })"); await g.click('[data-a=shoot]'); await g.wait_for_timeout(9000); await g.screenshot(path=f'/tmp/d9_{w}.png')
+        n = await g.evaluate("import('/js/state.js').then(({ S }) => S.shots.length)"); check(f'{w}: chụp tới tấm thứ 9 thì kho tự mở', not a and n == 9 and await g.evaluate(mo) and not g.errs, (a, n, g.errs))
+        if w < 1000: check('kho đầy: thấy ô Xoá hết, nút ghi 9/9', await g.inner_text('[data-a=khok]') == '9/9' and await g.evaluate("(() => { const b = document.querySelector('.cx-het').getBoundingClientRect(); return b.width > 60 && Math.abs(b.right - 374) < 2; })()"))
+        await c.close()
 
 async def flow_ngang(b):  # khung ảnh ngang 4:3
     for tpl, n, giay in (('basic-1n', 1, (1800, 1200)), ('basic-6n', 6, (1200, 1800))):
@@ -359,7 +367,7 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path=CHROME, args=['--enable-unsafe-swiftshader'])
         with tempfile.TemporaryDirectory() as tmp:
-            for f in (flow_camera(b), flow_files(b, tmp), flow_share(b), flow_cameras(b), flow_v(b), flow_thuoc(b), flow_mo(b), flow_kho(b), flow_ngang(b), flow_edge(b)): await f
+            for f in (flow_camera(b), flow_files(b, tmp), flow_share(b), flow_cameras(b), flow_v(b), flow_thuoc(b), flow_mo(b), flow_kho(b), flow_day(b), flow_ngang(b), flow_edge(b)): await f
         await b.close()
     print('\nTất cả đạt' if not bad else f'\nHỎNG {len(bad)}: ' + '; '.join(bad))
     sys.exit(bool(bad))

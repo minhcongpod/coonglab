@@ -1,6 +1,7 @@
 // Kho ảnh ở màn chụp (Figma 755:1062, 755:1268): mọi ảnh đã chụp, tối đa MAX_SHOTS.
 // Chồng ảnh cạnh nút chụp: chưa có ảnh thì trống, 1 ảnh là một tấm, từ 2 ảnh xoè ra kèm số đếm. Mở ra là một hàng vuốt ngang.
 import { S, nSlots } from './state.js';
+import { mico } from './ui.js';
 import { photoThumb, scaleTo } from './photo.js';
 import { freeCanvas } from './util.js';
 import { flyTo } from './fx.js';
@@ -27,8 +28,8 @@ export function shotTray(row, button, pick) {
       row.innerHTML = S.shots.map((s, k) => {
         const at = S.slots.slice(0, n).flatMap((x, i) => (x === s ? [i + 1] : [])).join('·');
         return `<button class="${s === sel ? 'on' : ''}" aria-pressed="${s === sel}" aria-label="Ảnh ${k + 1}${at ? `, đang ở ô ${at}` : ''}"><img src="${photoThumb(s.photo)}" alt="">${at ? `<em>${at}</em>` : ''}</button>`;
-      }).join('');
-      [...row.children].forEach((b, k) => { b.onclick = () => pick(S.shots[k]); });
+      }).join('') + `<button class="cx-het" data-a="delhet">${mico('xoa', 22)}Xoá hết</button>`; // chỉ có ở điện thoại, MacBook dùng nút Xoá tất cả phía trên
+      S.shots.forEach((s, k) => { row.children[k].onclick = () => pick(S.shots[k]); });
       row.scrollLeft = left;
       const on = row.querySelector('.on');
       if (!on) return;

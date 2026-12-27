@@ -211,11 +211,12 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 .btn.red{background:#ff383c;color:#fff}
 .cx-shutter.full{opacity:.3}
 .cx-fly{position:absolute;z-index:5;object-fit:cover;border:2px solid #fff;pointer-events:none;will-change:transform}
-/* kho mở: tên và Xoá tất cả ở trên, hàng ảnh vuốt ngang, hai nút Xong và Xoá đè lên chỗ nút chụp. Lúc đóng vẫn nằm sẵn nhưng ẩn, để biết khung được cao tới đâu (floor trong camera-board.js) */
-.cx-khow{display:flex;flex-direction:column;position:absolute;left:0;right:0;bottom:0;z-index:1;padding:16px 16px max(24px,var(--sab));min-width:0;visibility:hidden}
+/* kho mở: hàng ảnh vuốt ngang, cuối hàng là ô Xoá hết; hai nút ✓ số ảnh và Xoá đè lên chỗ nút chụp (Figma 901:2317). MacBook có thêm hàng tên kho và Xoá tất cả (893:5278). Lúc đóng vẫn nằm sẵn nhưng ẩn, để biết khung được cao tới đâu (floor trong camera-board.js) */
+.cx-khow{display:flex;flex-direction:column;position:absolute;left:0;right:0;bottom:0;z-index:1;padding:16px 16px max(16px,var(--sab));min-width:0;visibility:hidden}
 .khom .cx-khow{visibility:visible}
 .camx.khom .cx-row2{visibility:hidden}
-.cx-kh{display:flex;align-items:center;justify-content:space-between;height:19px;margin-bottom:16px;font:700 16px/19px var(--font)}
+.cx-kh,.cx-kn .kx{display:none}
+.cx-kh{align-items:center;justify-content:space-between;height:19px;margin-bottom:16px;font:700 16px/19px var(--font)}
 .cx-kh button{position:relative;font:700 14px/19px var(--font);color:#ff383c}
 .cx-kh button::after{content:"";position:absolute;inset:-14px -16px -8px}
 .cx-kho{display:flex;flex:none;gap:8px;min-height:66px;overflow:auto hidden;scrollbar-width:none;border-radius:12px}
@@ -227,10 +228,11 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 .cx-kho button{position:relative;flex:none;width:66px;height:66px;padding:0;border-radius:12px;overflow:hidden;background:#1c1c1c}
 .cx-kho img{display:block;width:100%;height:100%;object-fit:cover}
 .cx-kho .on::after{content:"";position:absolute;inset:0;border:2.5px solid var(--yellow);border-radius:12px}
+.cx-kho .cx-het{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:rgba(255,56,60,.18);color:#ff383c;font:700 12px/18px var(--font)}
 .cx-kho em{right:6px;top:5px;min-width:18px;height:18px;padding:0 5px;font-size:11px}
 .camx.khom .cx-ring{display:block}
 /* chọn khung: thay cả bộ lọc và hàng nút chụp, dưới cùng là nút Áp dụng (Figma 904:8515, 904:6545) */
-.cx-pickf{display:none;flex:none;flex-direction:column;padding:16px 0 max(24px,var(--sab));min-width:0}
+.cx-pickf{display:none;flex:none;flex-direction:column;padding:16px 0 max(16px,var(--sab));min-width:0}
 .camx.pickf .cx-row2{display:none}
 .cx-apply{flex:none;height:44px;margin:12px 16px 0}
 .cx-pickf .xp-fr{height:66px;min-width:52px}
@@ -397,7 +399,6 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 .short .cx-tools .cx-adj{width:47px;height:47px}
 .short .cx-ftabs{margin-bottom:0}
 .short .cx-pickf{padding-top:8px}
-.short .cx-pickf,.short .cx-khow{padding-bottom:max(16px,var(--sab))}
 .short .camx .cx-row2{padding-top:8px;padding-bottom:max(16px,var(--sab))}
 
 /* ===== Điện thoại xoay ngang: hình bên trái, điều khiển bên phải ===== */
@@ -560,7 +561,9 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 .land .khom .cx-khow{display:flex}
 .land .camx.khom .cx-row2{display:none}
 .wide .cx-khow{grid-column:1;grid-row:2/5;align-self:stretch;justify-content:flex-start;min-height:0;padding:8px 24px 38px}
-.wide .cx-kh{margin-bottom:4px;font-size:18px}
+.wide .cx-kn .kn,.wide .cx-kho .cx-het{display:none}
+.wide .cx-kn .kx{display:inline}
+.wide .cx-kh{display:flex;margin-bottom:4px;font-size:18px}
 .wide .cx-kh button{font-size:16px}
 .wide .cx-kho{display:grid;flex:1;min-height:0;align-content:start;grid-template-columns:repeat(3,1fr);gap:10px;padding:8px 0;overflow:hidden auto;border-radius:0}
 .wide .cx-kn .btn{height:52px;font-size:18px}
