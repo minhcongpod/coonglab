@@ -112,7 +112,7 @@ function render() {
     zoom.reset();
     // xoay ngang: dải chọn nằm dọc bên cạnh hình
     const side = getComputedStyle(main).flexDirection === 'row';
-    const W = main.clientWidth - 32 - (side && !isWide() ? 52 + 16 : 0), R = main.clientHeight - (side ? 32 : main.querySelector('.xp-strip').offsetHeight);
+    const W = main.clientWidth - 32, R = main.clientHeight - (side ? 32 : main.querySelector('.xp-strip').offsetHeight);
     if (!cv || W <= 0 || R <= 0) return;
     const clip = cur.kind === 'clip', H = side ? R : R - (clip ? CUT + 24 : 16), h = Math.min(H, W / ratioOf(cur)), w = h * ratioOf(cur);
     view.style.height = side ? h + 'px' : R + 'px';

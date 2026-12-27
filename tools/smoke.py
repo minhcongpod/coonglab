@@ -188,7 +188,7 @@ async def flow_edge(b):  # từ chối quyền, dừng hẹn giờ, máy không 
         if w > 1000:
             await g.wait_for_timeout(900); hien = "['.cx-export', '.cx-shutter', '.cx-tools', '.cx-big', '.cx-kho'].map((k) => document.querySelector(k).offsetWidth > 0)"; het = [True, True, True, True, False]
             so = "import('/js/state.js').then(({ S }) => S.shots.length)"
-            check('MacBook đủ ảnh: bảng trái giữ nguyên, không mở kho, không logo', await g.evaluate(hien) == het and await g.locator('.cx-top .hm-logo').count() == 0, await g.evaluate(hien))
+            check('MacBook đủ ảnh: bảng trái giữ nguyên, không mở kho, không logo', await g.evaluate(hien) == het and not await g.locator('.cx-top .hm-logo').is_visible(), await g.evaluate(hien))
             xa = "document.querySelector('.camx').classList.contains('whole')"; await g.click('[data-slot="1"]'); await g.wait_for_timeout(1200); check('MacBook tắt hẹn giờ, chạm ô: mở camera ở ô đó, chưa chụp, bảng trái giữ nguyên', await g.evaluate(hien) == het and not await g.evaluate(xa) and await g.evaluate(so) == 4)
             await g.click('[data-a=shoot]'); await g.wait_for_timeout(1700); check('MacBook tắt hẹn giờ, bấm chụp: chụp ngay rồi về cả khung', await g.evaluate(so) == 5 and await g.evaluate(xa))
             await g.click('[data-a=timer]'); await g.click('.cx-big [data-cell="1"]'); await g.wait_for_timeout(700); await g.click('[data-a=shoot]'); await g.wait_for_timeout(500); check('hẹn giờ 5 giây: bấm chụp thì đếm từ 5', await g.inner_text('.cx-count') == '5')
@@ -345,6 +345,30 @@ async def flow_day(b):  # chụp tới tấm thứ 9 thì kho tự mở
         if w < 1000: check('kho đầy: thấy ô Xoá hết, nút ghi 9/9', await g.inner_text('[data-a=khok]') == '9/9' and await g.evaluate("(() => { const b = document.querySelector('.cx-het').getBoundingClientRect(); return b.width > 60 && Math.abs(b.right - 374) < 2; })()"))
         await c.close()
 
+async def flow_gon(b):  # thu gọn bảng điều khiển ở MacBook và điện thoại xoay ngang (Figma 907:6535)
+    for w, h in ((1440, 844), (1100, 700), (844, 390), (667, 375)):
+        c, g = await page(b, w=w, h=h); mac = w > 1000; ten = f'thu gọn {w} × {h}'; await g.click('[data-act=use]:visible'); await g.wait_for_timeout(2200)
+        o = "(() => { const b = document.querySelector('.cx-vf').getBoundingClientRect(), p = document.querySelector('.cx-panel').getBoundingClientRect(); return { x: Math.round((b.left + b.right) / 2), top: Math.round(b.top), h: Math.round(b.height), pr: Math.round(p.right), pl: Math.round(p.left) }; })()"
+        co = "(() => { const c = document.querySelector('.camx').classList; return [c.contains('gon'), c.contains('peek')].map(Number).join(''); })()"
+        a = await g.evaluate(o); check(ten + ': bảng bên trái, ô chụp ở giữa phần còn lại', a['pl'] <= 0 and (abs(a['x'] - (a['pr'] + w) / 2) <= 2 if mac else a['x'] > a['pr']) and a['h'] < h, a)
+        await g.click('[data-a=gon]'); await g.mouse.move(w / 2, h / 2); await g.wait_for_timeout(900); d = await g.evaluate(o)
+        check(ten + ': thu gọn thì ô chụp cao kín màn hình, nằm giữa', await g.evaluate(co) == '10' and abs(d['h'] - h) <= 2 and abs(d['top']) <= 1 and abs(d['x'] - w / 2) <= 2, d)
+        nut = "['[data-a=switch]', '[data-a=flash]', '[data-a=v]', '[data-a=timer]', '[data-a=export]', '[data-a=shoot]', '[data-a=frame]', '[data-a=gon]'].map((q) => { const e = document.querySelector(q), b = e.getBoundingClientRect(), t = document.elementFromPoint((b.left + b.right) / 2, (b.top + b.bottom) / 2); return b.width > 0 && b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight && (e.contains(t) || t === e); })"
+        check(ten + ': mọi nút nổi đều bấm được', all(await g.evaluate(nut)), await g.evaluate(nut))
+        if mac:
+            await g.mouse.move(6, 200); await g.wait_for_timeout(700); e = await g.evaluate(o); check(ten + ': đưa chuột vào cạnh trái thì bảng hiện lại, hình đứng yên', await g.evaluate(co) == '01' and [e[k] for k in ('x', 'top', 'h')] == [d[k] for k in ('x', 'top', 'h')] and await g.locator('.cx-tools').is_visible(), (d, e))
+            await g.mouse.move(200, 300); await g.wait_for_timeout(700); check(ten + ': chuột còn trong bảng thì bảng còn', await g.evaluate(co) == '01')
+            await g.mouse.move(w * .7, 300); await g.wait_for_timeout(900); check(ten + ': rời chuột thì bảng vào lại', await g.evaluate(co) == '10')
+            await g.mouse.move(6, h / 2); await g.wait_for_timeout(600); await g.mouse.click(8, h / 2); await g.wait_for_timeout(900); check(ten + ': bấm tab vàng thì ghim bảng lại', await g.evaluate(co) == '00' and await g.evaluate(o) == a, await g.evaluate(o)); await g.click('[data-a=gon]'); await g.mouse.move(w / 2, h / 2); await g.wait_for_timeout(700)
+        await g.click('[data-a=frame]'); await g.wait_for_timeout(700); m = await g.evaluate(co); await g.click('[data-a=framok]'); await g.wait_for_timeout(700); check(ten + ': chọn khung thì bảng tự ra, Áp dụng thì tự vào', m == '00' and await g.evaluate(co) == '10')
+        await g.click('[data-a=shoot]'); await until(g, 4); await g.wait_for_timeout(1300); await g.screenshot(path=f'/tmp/gd_{w}.png')
+        lo = await g.evaluate("(() => { const f = document.querySelector('.cx-board').getBoundingClientRect(), s = document.querySelector('.cx-shutter').getBoundingClientRect(); return [f.top >= 0 && f.bottom <= innerHeight, s.left >= f.right || s.right <= f.left, getComputedStyle(document.querySelector('.cx-tools')).display]; })()")
+        check(ten + ': đủ ảnh thì thấy trọn khung, nút chụp không che', lo == [True, True, 'none'], lo)
+        await g.click('[data-a=kho]'); await g.wait_for_timeout(700); m = await g.evaluate(co); await g.click('[data-a=khok]'); await g.wait_for_timeout(700); check(ten + ': mở kho thì bảng tự ra, đóng thì vào', m == '00' and await g.evaluate(co) == '10')
+        await g.click('[data-a=export]'); await g.wait_for_timeout(1200); x = await g.evaluate("['.xp-top', '.xp-act', '.xp-view > :is(canvas, video)', '.xp-strip'].map((q) => { const b = document.querySelector(q).getBoundingClientRect(); return [b.left, b.right, b.bottom].map(Math.round); })")
+        check(ten + ': trang Xuất cũng có bảng bên trái', x[0][0] < 40 and x[1][1] <= x[2][0] and x[3][1] <= x[2][0] and x[1][2] <= h + 1, x)
+        await g.click('.xp-top [data-a=back]'); await g.wait_for_timeout(900); check(ten + ': quay lại vẫn đang thu gọn', await g.evaluate(co) == '10' and not g.errs, g.errs); await c.close()
+
 async def flow_ngang(b):  # khung ảnh ngang 4:3
     for tpl, n, giay in (('basic-1n', 1, (1800, 1200)), ('basic-6n', 6, (1200, 1800))):
         c, g = await page(b); await g.click(f'[data-cat="{n}"]'); await g.wait_for_timeout(500); await g.evaluate(f"document.querySelector('[data-tpl={tpl}]').click()")
@@ -367,7 +391,7 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path=CHROME, args=['--enable-unsafe-swiftshader'])
         with tempfile.TemporaryDirectory() as tmp:
-            for f in (flow_camera(b), flow_files(b, tmp), flow_share(b), flow_cameras(b), flow_v(b), flow_thuoc(b), flow_mo(b), flow_kho(b), flow_day(b), flow_ngang(b), flow_edge(b)): await f
+            for f in (flow_camera(b), flow_files(b, tmp), flow_share(b), flow_cameras(b), flow_v(b), flow_thuoc(b), flow_mo(b), flow_kho(b), flow_day(b), flow_gon(b), flow_ngang(b), flow_edge(b)): await f
         await b.close()
     print('\nTất cả đạt' if not bad else f'\nHỎNG {len(bad)}: ' + '; '.join(bad))
     sys.exit(bool(bad))

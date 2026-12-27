@@ -19,7 +19,8 @@ import { shotTray } from './tray.js';
 import { lineIn, popIn } from './fx.js';
 import { pinchValue } from './zoom.js';
 import { isIOS, isWide, STANDALONE } from './fit.js';
-import { BACK, app, mico, sheet, toast } from './ui.js';
+import { BACK, LOGO_BTN, app, mico, sheet, toast } from './ui.js';
+import { PANEL, TAB_BTN, dock } from './dock.js';
 import { freeCanvas, sleep } from './util.js';
 
 const ZOOM_MAX = 3; // phóng nữa thì ảnh in ra bị vỡ
@@ -55,7 +56,9 @@ function leave(next) {
 const REDO = 'Chưa ưng? Chạm từng ô để chụp lại'; // chỉ hiện khi đã đủ ảnh và khung có từ 2 ảnh (Figma 734:4070, 862:1237)
 const page = () => `
   <div class="screen camx">
+    ${PANEL}
     <div class="cx-top">
+      <div class="cx-logo">${LOGO_BTN}</div>
       <button class="cbtn clear" data-a="back" aria-label="Về trang chủ">${BACK}</button>
       <div class="cx-acts">
         <button class="cx-cb ${isWide() ? 'on' : ''}" data-a="switch" aria-label="Đổi camera trước/sau">${swapIcons(['camSwitch', 'webcam', 'camExt'], isWide() ? 1 : 0)}</button>
@@ -96,6 +99,7 @@ const page = () => `
       <button class="cx-shutter" data-a="shoot" aria-label="Chụp"><svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="38" pathLength="1"/></svg><i></i></button>
       <div class="cx-side end"><button class="cx-frm" data-a="frame" aria-label="Đổi khung"><img alt=""></button></div>
     </div>
+    ${TAB_BTN}
     <div class="flashfx"></div>
   </div>`;
 
@@ -143,9 +147,17 @@ function render() {
   const khow = app.querySelector('.cx-khow');
   const board = cameraBoard(main, {
     pick,
+    view: () => side.view(),
     floor: () => (getComputedStyle(khow).position === 'absolute' ? khow.offsetTop - main.offsetTop : Infinity), // xoay ngang, MacBook: kho nằm cột khác, không chạm khung
     // chạm vào phần khung ngoài các ô: thu ra xem cả bộ, chạm lần nữa thì quay về ô đang chụp. Đủ ảnh thì chỉ thu ra
     toggle() { if (running || shooting || inKho() || !hasPhotos()) return; if (!emptyCount()) { if (!whole) seeAll(); return; } whole = !whole; drawBoard(); },
+  });
+  // ----- bảng điều khiển thu gọn được, ở MacBook và điện thoại xoay ngang -----
+  const side = dock(camx, {
+    signal: off.signal,
+    busy: () => camx.matches('.khom, .pickf'),
+    closeBusy() { if (inKho()) closeKho(); else q('frame').onclick(); },
+    onMove() { board.refit(); drawCurrentFrame(); placeBig(); },
   });
   // ----- kho ảnh -----
   // Mở kho: khung thu nhỏ, ô đang chọn có viền vàng. Chạm ô rồi chạm ảnh để đặt ảnh vào ô.
@@ -188,6 +200,7 @@ function render() {
   const drawBoard = () => {
     clearTimeout(later);
     later = 0;
+    side.sync();
     const was = camx.classList.contains('whole');
     camx.classList.toggle('du', whole && !emptyCount()); // hiện dòng nhắc chụp lại
     camx.classList.toggle('mot', t.slots.length === 1); // khung 1 ảnh: không cần dòng nhắc
@@ -307,6 +320,7 @@ function render() {
   q('frame').onclick = () => {
     if (!picking() && (running || shooting)) return; // mở bảng là mất nút chụp, đang đếm thì không dừng được nữa
     camx.classList.toggle('pickf');
+    side.sync();
     drawExport();
     if (picking()) frames.open(); else drawAdjust();
     board.refit(); // bảng đã đủ chiều cao mới tính lại chỗ cho khung
@@ -606,7 +620,7 @@ function render() {
   };
 
   // ----- mở trang -----
-  const watch = new ResizeObserver(() => { board.resize(); placeBig(); });
+  const watch = new ResizeObserver(() => { side.sync(); board.resize(); placeBig(); });
   cleanup = () => {
     stopRun();
     clearTimeout(later); clearTimeout(fullLater);

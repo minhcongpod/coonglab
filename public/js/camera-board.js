@@ -11,15 +11,16 @@ const WIDE = 0.83;   // ô đang chụp chiếm 83% bề ngang
 const TOP = 32;      // khoảng trống phía trên ô đang chụp
 const PAD = 8;       // lề quanh khung khi thu ra xem cả khung
 const HINT = 16;     // dòng nhắc chụp lại nằm dưới khung chừng này
+const SIDE = 212, SIDE_S = 120; // đã thu gọn bảng mà xem cả khung: chừa hai bên cho các nút nổi (MacBook, điện thoại)
 const CELL = 640;    // px, cạnh dài của ảnh hiện trong ô
 const SHARP = 1600;  // khi khách phóng to xem cả khung
 const photoAt = (i) => (S.slots[i] && S.slots[i].photo) || null;
 
 /**
  * @param {HTMLElement} main vùng nhìn, giữa thanh trên và bảng dưới
- * @param {{pick: (i: number) => void, toggle: () => void, floor: () => number}} o pick: chạm vào một ô · toggle: chạm vào phần khung ngoài các ô · floor: mép trên của kho ảnh, tính từ đầu vùng nhìn
+ * @param {{pick: (i: number) => void, toggle: () => void, floor: () => number, view: () => {l: number, full: boolean}}} o pick: chạm vào một ô · toggle: chạm vào phần khung ngoài các ô · floor: mép trên của kho ảnh, tính từ đầu vùng nhìn · view: bảng điều khiển đang che bao nhiêu ở bên trái, full: đã thu gọn bảng (dock.js)
  */
-export function cameraBoard(main, { pick, toggle, floor }) {
+export function cameraBoard(main, { pick, toggle, floor, view }) {
   const board = main.querySelector('.cx-board'), vf = board.querySelector('.cx-vf'), ringEl = board.querySelector('.cx-ring');
   const shade = main.querySelector('.cx-shade'), hint = main.querySelector('.cx-again');
   const art = board.querySelector('.cx-art'), circle = main.parentNode.querySelector('.cx-shutter circle');
@@ -42,8 +43,11 @@ export function cameraBoard(main, { pick, toggle, floor }) {
     },
   });
 
-  // Mức phóng để ô r vừa vùng nhìn
-  const zoomOf = (r) => Math.min((WIDE * main.clientWidth) / r.w, (main.clientHeight - TOP - 16) / r.h);
+  // bề ngang còn lại cho hình, sau khi trừ bảng điều khiển
+  const room = () => { const v = view(); return { ...v, W: main.clientWidth - v.l, H: main.clientHeight }; };
+  const size = () => { const { W, H, full } = room(); return `${W}x${H}${full ? 'f' : ''}`; };
+  // Mức phóng để ô r vừa vùng nhìn. Đã thu gọn bảng thì ô cao kín màn hình (Figma 907:4286)
+  const zoomOf = (r) => { const { W, H, full } = room(); return full ? Math.min(W / r.w, H / r.h) : Math.min((WIDE * W) / r.w, (H - TOP - 16) / r.h); };
   const place = (el, r) => { el.style.cssText = `left:${r.x * base}px;top:${r.y * base}px;width:${r.w * base}px;height:${r.h * base}px`; };
 
   function measure() {
@@ -54,25 +58,27 @@ export function cameraBoard(main, { pick, toggle, floor }) {
   }
   // Đưa ô đang chụp (hoặc cả khung) vào giữa vùng nhìn. smooth: trượt mượt. fit: chỉ co giãn theo vùng nhìn nên nhanh hơn
   function aim(smooth, fit = false) {
-    const W = main.clientWidth, H = main.clientHeight, r = t.slots[idx];
-    seen = `${W}x${H}`;
+    const { l, full, W, H } = room(), r = t.slots[idx];
+    seen = size();
+    main.style.setProperty('--il', `${l}px`);
     if (smooth && high) slideEdge(shade, high - H); // đủ ảnh thì bảng dưới thấp xuống, mở kho hay chọn khung thì cao lại
     high = H;
     let k, x, y;
     if (all) {
-      const say = hint.offsetHeight && hint.offsetHeight + HINT; // có dòng nhắc thì chừa chỗ dưới khung
-      const room = Math.min(H - PAD * 2 - say, floor() - PAD); // kho mở ra không đè lên khung, nên mở hay đóng kho khung vẫn cùng cỡ, cùng chỗ (POD, 26/12/2026)
-      k = Math.min((W - PAD * 2 - 2) / t.w, room / t.h);
-      x = (W - t.w * k) / 2;
-      y = t.w > t.h ? PAD + (room - t.h * k) / 2 : PAD;
+      const say = !full && hint.offsetHeight && hint.offsetHeight + HINT; // có dòng nhắc thì chừa chỗ dưới khung
+      const tall = Math.min(H - PAD * 2 - say, floor() - PAD); // kho mở ra không đè lên khung, nên mở hay đóng kho khung vẫn cùng cỡ, cùng chỗ (POD, 26/12/2026)
+      k = Math.min((full ? W - (isWide() ? SIDE : SIDE_S) * 2 : W - PAD * 2 - 2) / t.w, tall / t.h);
+      x = l + (W - t.w * k) / 2;
+      y = full || t.w > t.h ? PAD + (tall - t.h * k) / 2 : PAD;
       hint.style.top = `${y + t.h * k + HINT}px`;
     } else {
       k = zoomOf(r);
       const w = t.w * k;
       x = W / 2 - (r.x + r.w / 2) * k;
-      if (!isWide()) x = w >= W ? Math.min(0, Math.max(W - w, x)) : (W - w) / 2; // điện thoại: khung luôn phủ kín bề ngang; màn lớn: ô luôn ở chính giữa
+      if (!isWide() && !full) x = w >= W ? Math.min(0, Math.max(W - w, x)) : (W - w) / 2; // điện thoại: khung luôn phủ kín bề ngang; màn lớn: ô luôn ở chính giữa
       const mid = (H - r.h * k) / 2;
-      y = (r.w > r.h ? mid : Math.min(TOP, mid)) - r.y * k; // ô ngang thấp nên nằm giữa vùng nhìn
+      x += l;
+      y = (full || r.w > r.h ? mid : Math.min(TOP, mid)) - r.y * k; // ô ngang thấp nên nằm giữa vùng nhìn
     }
     box = { x, y, w: t.w * k, h: t.h * k };
     zoom.reset();
@@ -140,7 +146,7 @@ export function cameraBoard(main, { pick, toggle, floor }) {
     // vừa mở hoặc đóng bảng chọn khung: khung thu nhỏ hoặc to ra theo chỗ còn lại, không nhảy
     refit() { if (t) aim(true, true); },
     // ẩn hiện bộ lọc cũng làm vùng nhìn đổi cỡ, nhưng lúc đó draw() đã tính rồi: bỏ qua để không cắt ngang cú trượt
-    resize() { if (t && seen !== `${main.clientWidth}x${main.clientHeight}`) { measure(); aim(false); } },
+    resize() { if (t && seen !== size()) { measure(); aim(false); } },
     free() { cells.forEach((c) => freeCanvas(c.cv)); freeCanvas(art); },
   };
 }
