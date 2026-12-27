@@ -421,6 +421,7 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 .land .cx-top{grid-column:1;grid-row:1;height:auto;padding:16px 16px 8px 8px}
 .land .camx .cx-main{grid-column:1/-1;grid-row:1/-1;overflow:hidden} /* rộng hết màn hình, bảng điều khiển đè lên một bên (dock.js) */
 .land .camx{--ph:auto}
+.land:not(.wide) .cx-top .cbtn{width:40px;height:40px} /* mọi nút trên hàng này cao 40 như nút Xuất */
 .land .cx-tools{grid-column:1;grid-row:2;align-self:center;padding:0 16px;min-width:0}
 .land .cx-pickf{grid-column:1;grid-row:2/4;align-self:end;padding:0 0 max(16px,var(--sab))}
 .land .cx-ftabs button{padding:0 10px}
@@ -476,7 +477,8 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 .wide .cx-main{background:#000}
 .wide .cx-top{height:100px;padding:32px 16px 16px;gap:0} /* Figma 780:853 */
 .wide .hm-logo{height:30px;transform:translateY(5px)} /* cao 36 trong Figma, tính cả đuôi chữ */
-.wide .hm-logo svg{width:168px;height:30px}
+.wide .hm-logo svg{width:168px;height:30px} /* cỡ và độ cao như nhau ở trang chủ, màn chụp thu gọn và trang Xuất (POD, 27/12/2026) */
+.wide .hm-side .hm-top{position:relative;top:4px}
 .wide .cx-export{height:52px;font:700 18px/24px var(--font)}
 .wide .cx-big{position:relative;z-index:1;display:flex;grid-row:2;min-height:0;padding:0 24px 24px;flex-direction:column;gap:12px;align-items:center;justify-content:center}
 .wide .cx-big img{max-width:100%;max-height:min(100% - 30px,440px)}
@@ -513,7 +515,7 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 /* xuất */
 .wide .xp{background:var(--panel)}
 .wide .xp-main{background:#000;padding:24px calc(24px + var(--sar)) 24px 24px;justify-content:center}
-.wide .xp-top{grid-template-columns:auto 1fr auto;gap:0;padding:32px 24px 16px 16px}
+.wide .xp-top{grid-template-columns:auto 1fr auto;gap:0;padding:36px 24px 12px 16px}
 .wide .xp-top .hm-logo{justify-self:start}
 /* dải chọn nằm trong bảng, dưới logo: lưới 3 cột, cuộn dọc được cả khi đang chỉnh chữ, bộ lọc. Hàng nút và bảng chỉnh nằm đè lên, mép trên mờ dần */
 .wide .xp-strip{position:absolute;left:0;top:92px;width:440px;height:calc(var(--ah) - 92px);max-height:none;display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:124px;align-content:start;gap:10px;margin:0;padding:8px 24px 132px;overflow:hidden auto;scrollbar-width:none;-webkit-mask-image:linear-gradient(transparent,#000 8px);mask-image:linear-gradient(transparent,#000 8px)}
@@ -602,7 +604,7 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 .land:not(.wide) .gon.whole .cx-v{left:16px;bottom:96px;transform:none}
 .wide .camx.gon .cx-top{height:auto;padding:32px 32px 0;gap:16px}
 .wide .gon .cx-top>.cbtn{display:none}
-.wide .gon .cx-logo{display:flex;align-items:center;height:52px;padding:0 24px;border-radius:100px;background:rgba(0,0,0,.6)}
+.wide .gon .cx-logo{display:flex;align-items:center;height:52px;padding:0 28px;border-radius:100px;background:rgba(0,0,0,.6)}
 .wide .gon .cx-acts{gap:16px}
 .wide .gon .cx-cb{width:48px;height:52px}
 .wide .camx.gon .cx-row2{align-self:end;align-items:center;padding:16px 32px}

@@ -369,6 +369,13 @@ async def flow_gon(b):  # thu gọn bảng điều khiển ở MacBook và đi�
         check(ten + ': trang Xuất cũng có bảng bên trái', x[0][0] < 40 and x[1][1] <= x[2][0] and x[3][1] <= x[2][0] and x[1][2] <= h + 1, x)
         await g.click('.xp-top [data-a=back]'); await g.wait_for_timeout(900); check(ten + ': quay lại vẫn đang thu gọn', await g.evaluate(co) == '10' and not g.errs, g.errs); await c.close()
 
+async def flow_logo(b):  # MacBook: logo cùng cỡ, cùng độ cao ở mọi trang; điện thoại xoay ngang: hàng nút trên cùng cao bằng nhau
+    c, g = await page(b, w=1440, h=844); L = "[...document.querySelectorAll('.hm-logo svg')].map((e) => e.getBoundingClientRect()).filter((b) => b.width).map((b) => [b.left, b.top, b.width, b.height].map(Math.round))[0]"
+    a = await g.evaluate(L); await g.click('[data-act=use]:visible'); await g.wait_for_timeout(1800); await g.click('[data-a=gon]'); await g.mouse.move(700, 300); await g.wait_for_timeout(800); d = await g.evaluate(L); await g.click('[data-a=shoot]'); await until(g, 4); await g.click('[data-a=export]'); await g.wait_for_timeout(1000); e = await g.evaluate(L)
+    check('MacBook: logo mọi trang cùng cỡ, cùng độ cao', a[1:] == d[1:] == e[1:] and d == e, (a, d, e)); await c.close()
+    c, g = await page(b, w=844, h=390); await g.click('[data-act=use]:visible'); await g.wait_for_timeout(1800); N = "['back', 'switch', 'flash', 'v', 'timer', 'export'].map((k) => { const b = document.querySelector(`.cx-top [data-a=${k}]`).getBoundingClientRect(); return [b.top, b.height].map(Math.round).join(); })"
+    a = await g.evaluate(N); await g.screenshot(path='/tmp/l1_844.png'); await g.click('[data-a=gon]'); await g.wait_for_timeout(700); d = await g.evaluate(N); await g.screenshot(path='/tmp/l2_844.png'); check('điện thoại xoay ngang: các nút trên cao bằng nút Xuất', len(set(a)) == 1 and len(set(d)) == 1 and a[0].endswith(',40'), (a, d)); await c.close()
+
 async def flow_ngang(b):  # khung ảnh ngang 4:3
     for tpl, n, giay in (('basic-1n', 1, (1800, 1200)), ('basic-6n', 6, (1200, 1800))):
         c, g = await page(b); await g.click(f'[data-cat="{n}"]'); await g.wait_for_timeout(500); await g.evaluate(f"document.querySelector('[data-tpl={tpl}]').click()")
@@ -391,7 +398,7 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path=CHROME, args=['--enable-unsafe-swiftshader'])
         with tempfile.TemporaryDirectory() as tmp:
-            for f in (flow_camera(b), flow_files(b, tmp), flow_share(b), flow_cameras(b), flow_v(b), flow_thuoc(b), flow_mo(b), flow_kho(b), flow_day(b), flow_gon(b), flow_ngang(b), flow_edge(b)): await f
+            for f in (flow_camera(b), flow_files(b, tmp), flow_share(b), flow_cameras(b), flow_v(b), flow_thuoc(b), flow_mo(b), flow_kho(b), flow_day(b), flow_gon(b), flow_logo(b), flow_ngang(b), flow_edge(b)): await f
         await b.close()
     print('\nTất cả đạt' if not bad else f'\nHỎNG {len(bad)}: ' + '; '.join(bad))
     sys.exit(bool(bad))
