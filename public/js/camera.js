@@ -156,6 +156,7 @@ function render() {
   const side = dock(camx, {
     signal: off.signal,
     busy: () => camx.matches('.khom, .pickf'),
+    picking: () => camx.classList.contains('pickf'),
     closeBusy() { if (inKho()) closeKho(); else q('frame').onclick(); },
     onMove() { board.refit(); drawCurrentFrame(); placeBig(); },
   });

@@ -18,7 +18,7 @@ const photoAt = (i) => (S.slots[i] && S.slots[i].photo) || null;
 
 /**
  * @param {HTMLElement} main vùng nhìn, giữa thanh trên và bảng dưới
- * @param {{pick: (i: number) => void, toggle: () => void, floor: () => number, view: () => {l: number, full: boolean}}} o pick: chạm vào một ô · toggle: chạm vào phần khung ngoài các ô · floor: mép trên của kho ảnh, tính từ đầu vùng nhìn · view: bảng điều khiển đang che bao nhiêu ở bên trái, full: đã thu gọn bảng (dock.js)
+ * @param {{pick: (i: number) => void, toggle: () => void, floor: () => number, view: () => {l: number, r: number, full: boolean}}} o pick: chạm vào một ô · toggle: chạm vào phần khung ngoài các ô · floor: mép trên của kho ảnh, tính từ đầu vùng nhìn · view: bảng điều khiển đang che bao nhiêu ở bên trái (l), bên phải (r), full: đã thu gọn bảng (dock.js)
  */
 export function cameraBoard(main, { pick, toggle, floor, view }) {
   const board = main.querySelector('.cx-board'), vf = board.querySelector('.cx-vf'), ringEl = board.querySelector('.cx-ring');
@@ -44,8 +44,8 @@ export function cameraBoard(main, { pick, toggle, floor, view }) {
   });
 
   // bề ngang còn lại cho hình, sau khi trừ bảng điều khiển
-  const room = () => { const v = view(); return { ...v, W: main.clientWidth - v.l, H: main.clientHeight }; };
-  const size = () => { const { W, H, full } = room(); return `${W}x${H}${full ? 'f' : ''}`; };
+  const room = () => { const v = view(); return { ...v, W: main.clientWidth - v.l - v.r, H: main.clientHeight }; };
+  const size = () => { const { l, W, H, full } = room(); return `${l}+${W}x${H}${full ? 'f' : ''}`; };
   // Mức phóng để ô r vừa vùng nhìn. Đã thu gọn bảng thì ô cao kín màn hình (Figma 907:4286)
   const zoomOf = (r) => { const { W, H, full } = room(); return full ? Math.min(W / r.w, H / r.h) : Math.min((WIDE * W) / r.w, (H - TOP - 16) / r.h); };
   const place = (el, r) => { el.style.cssText = `left:${r.x * base}px;top:${r.y * base}px;width:${r.w * base}px;height:${r.h * base}px`; };
