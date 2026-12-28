@@ -161,10 +161,13 @@ function render() {
   }
 
   // ----- link xem ảnh 24 giờ: bấm nút QR mới tải lên -----
-  const shareKey = () => JSON.stringify([S.tpl, S.slots.map((s) => shots.indexOf(s)), shots.map((s) => s.photo.id), hasClip && clipNow().range]);
+  // Chỉ đưa lên ảnh ghép, clip và ảnh lẻ đang nằm trong khung, không đưa cả kho (POD, 28/12/2026)
+  const inFrame = () => S.slots.slice(0, t.slots.length);
+  const shareItems = () => items.filter((it) => it.kind !== 'one' || inFrame().includes(shots[it.i]));
+  const shareKey = () => JSON.stringify([S.tpl, inFrame().map((s) => s && s.photo && s.photo.id), hasClip && [shots.map((s) => s.photo.id), clipNow().range]]); // clip lấy từ cả kho
   const qrOf = (id) => ({ id, m: qrMatrix(qrText(id)) });
   function upload(key, qr) {
-    return publish(key, (id) => items.map((it) => ({
+    return publish(key, (id) => shareItems().map((it) => ({
       k: it.kind,
       key: it.kind === 'one' ? `${shots[it.i].photo.id}` : '',
       blob: async () => (it.kind === 'sheet' ? exportBlob({ ...S, qr: qr ? qrOf(id) : null }) : it.kind === 'one' ? packed(shots[it.i].photo) : (await clipOut(clipNow())).blob),

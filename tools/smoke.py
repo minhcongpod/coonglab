@@ -233,6 +233,23 @@ async def flow_share(b):  # nút chia sẻ trên điện thoại, trang người
     await h.reload(); await h.wait_for_selector('.sh-msg'); check('sau 24 giờ: link hết hạn', 'hết hạn' in await h.inner_text('.sh-msg') and '24 giờ' in await h.inner_text('.sh-msg'))
     check('không có lỗi', not g.errs, g.errs); await c.close()
 
+async def flow_share_kho(b):  # kho có 6 ảnh, khung 4 ô: chỉ 4 ảnh trong khung được tải lên
+    kho = {}; cors = {'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*'}
+    async def store(r):
+        q = r.request
+        if q.method == 'PUT': kho[q.url.split('/')[-1]] = q.post_data_buffer
+        await r.fulfill(status=201, headers=cors)
+    c, g = await page(b); await c.route(re.compile(r'https://coonglab-anh\.[\w.-]*workers\.dev/'), store)
+    await g.evaluate("""async () => {
+      const [{ S }, { makePhoto, openRaw }, { newSlot }, { go }] = await Promise.all(['state', 'photo', 'render', 'nav'].map((f) => import(`/js/${f}.js`)));
+      S.tpl = 'ny-1-4'; S.shots = [];
+      for (let i = 0; i < 6; i++) { const v = document.createElement('canvas'); v.width = 300 + i * 40; v.height = 400; v.getContext('2d').fillRect(0, 0, 99, 99); const b = await new Promise((ok) => v.toBlob(ok, 'image/jpeg')); S.shots.push(newSlot(makePhoto(await openRaw(b), b))); }
+      S.slots = [5, 1, 2, 4].map((i) => S.shots[i]); go('export'); }""")
+    await g.wait_for_timeout(1200); await g.click('[data-a=qr]'); await g.wait_for_selector('.qrp.ok', timeout=60000)
+    rong = sorted(Image.open(io.BytesIO(v)).width for k, v in kho.items() if k.isdigit()); ds = [x['k'] for x in json.loads(kho['m'])['list']]
+    check('QR: chỉ tải ảnh trong khung, không tải cả kho', rong == [340, 380, 460, 500] and ds == ['sheet'] + ['one'] * 4 and await g.locator('.xp-it').count() == 7, (rong, ds))
+    check('không có lỗi', not g.errs, g.errs); await c.close()
+
 async def flow_cameras(b):  # MacBook có webcam và máy ảnh cắm ngoài: icon của nút theo camera đang chọn
     two = """;(() => { const md = navigator.mediaDevices, L = { ft: 'FaceTime HD Camera', usb: 'Logitech BRIO' }, g = md.getUserMedia; let id = 'ft';
       md.getUserMedia = async (c) => { id = (c.video.deviceId && c.video.deviceId.exact) || 'ft'; const me = id, s = await g(c), t = s.getVideoTracks()[0]; Object.defineProperty(t, 'label', { get: () => L[me] }); t.getSettings = () => ({ deviceId: me }); t.getCapabilities = () => ({}); return s; };
@@ -420,7 +437,7 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path=CHROME, args=['--enable-unsafe-swiftshader'])
         with tempfile.TemporaryDirectory() as tmp:
-            for f in (flow_camera(b), flow_files(b, tmp), flow_share(b), flow_cameras(b), flow_v(b), flow_thuoc(b), flow_mo(b), flow_kho(b), flow_day(b), flow_gon(b), flow_logo(b), flow_mep(b), flow_ngang(b), flow_edge(b)): await f
+            for f in (flow_camera(b), flow_files(b, tmp), flow_share(b), flow_share_kho(b), flow_cameras(b), flow_v(b), flow_thuoc(b), flow_mo(b), flow_kho(b), flow_day(b), flow_gon(b), flow_logo(b), flow_mep(b), flow_ngang(b), flow_edge(b)): await f
         await b.close()
     print('\nTất cả đạt' if not bad else f'\nHỎNG {len(bad)}: ' + '; '.join(bad))
     sys.exit(bool(bad))
