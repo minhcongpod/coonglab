@@ -9,7 +9,7 @@ Cập nhật: 24/12/2026.
 ## 2. Hạ tầng
 
 - **Firebase project:** `coonglab` (gói Spark miễn phí). **Hosting site:** `coonglab` → coonglab.web.app.
-- **Ảnh cho link 24 giờ:** Cloudflare Worker + KV gói Free, code và cách bật ở `cloudflare/` (28/12/2026, thay Firebase Storage). Chưa bật thì link và mã QR không hiện.
+- **Ảnh cho link 24 giờ:** Cloudflare Worker + KV gói Free, code và cách bật ở `cloudflare/` (28/12/2026, thay Firebase Storage).
 - Ngoài ra chỉ dùng Hosting + Analytics (`public/js/firebase.js`, tải sau 1,5 giây, lỗi thì bỏ qua). Không có Firestore, ngoài link 24 giờ thì không lưu ảnh lên máy chủ: mọi xử lý ảnh chạy trên máy người dùng.
 - Không build. Thư viện ngoài: Google Fonts (Space Grotesk), Firebase JS SDK 10.12.2 từ gstatic.
 
@@ -161,7 +161,7 @@ Quy ước:
 
 ## 4d. Mã QR và link xem ảnh 24 giờ (24/12/2026, sửa 25/12/2026)
 
-**ĐANG TẮT, chờ địa chỉ Worker** (`SHARE = false` trong `share.js`; 28/12/2026 đổi từ Firebase Storage sang Cloudflare, bật theo `cloudflare/README.md`). Nút chia sẻ, nút chép link và mã QR không hiện, app không gọi tới Cloudflare.
+**ĐANG BẬT từ 28/12/2026**, ảnh giữ ở `https://coonglab-anh.coonglab.workers.dev` (Cloudflare gói Free, không dùng Firebase Blaze). Tắt: `SHARE = false` trong `share.js`.
 
 - **Nút QR** ở góc phải thanh trên trang Xuất (`[data-a=qr]`, thay nút chia sẻ và nút chép link, POD 28/12/2026) mở màn mã QR (`qr-pop.js`, Figma `943:3028` điện thoại, `943:3214` MacBook). Bấm mới tải lên, cả hai thiết bị. Mã hiện ngay khi file `m` lên xong; nút Chép link và Mở link chỉ bật khi mọi file đã lên. MacBook chỉ che phần hình lớn; chọn tấm khác hoặc bấm lại nút QR thì đóng.
 - **Mã QR in trên ảnh ghép: tắt** (`PRINT_QR` trong `share.js`). Muốn bật thì đo lại `SPOT` trong `qr.js` vì khung đã lùi vào vùng an toàn 0,5 cm.

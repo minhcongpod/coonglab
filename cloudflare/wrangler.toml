@@ -6,4 +6,4 @@ workers_dev = true
 
 [[kv_namespaces]]
 binding = "ANH"
-id = "DAN_MA_ID_VAO_DAY"
+id = "be988d32385b47dbb52638ba742eb524"

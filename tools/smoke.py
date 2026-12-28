@@ -136,7 +136,7 @@ async def flow_camera(b):  # chụp tự động, chụp lại, chữ, bộ lọ
         await g.click('.xp-it.k-clip'); name, data = await save(g); check('lưu clip', name.endswith('.mp4') and len(data) > 100000, (name, len(data)))
         dai = dai_mp4(data); so = await g.evaluate("import('/js/state.js').then(({ S }) => S.shots.length)"); check('clip có hậu trường của mọi ảnh trong kho', so == 9 and 17.8 < dai < 18.8, (so, dai))
         await cat_clip(g, 'điện thoại')
-    check('trang Xuất không còn nút Mới, nút QR đang cất, điện thoại không có nút In', await g.locator('.xp-top [data-a=new], [data-a=qr]').count() == 0 and not await g.locator('[data-a=print]').is_visible())
+    check('trang Xuất không còn nút Mới, có nút QR, điện thoại không có nút In', await g.locator('[data-a=qr]').count() == 1 and await g.locator('.xp-top [data-a=new]').count() == 0 and not await g.locator('[data-a=print]').is_visible())
     await g.click('.xp-top [data-home]'); await g.click('[data-v=""]'); check('bấm logo ở trang Xuất: có hỏi, Ở lại thì ảnh còn nguyên', (await g.evaluate(STATE))['view'] == 'export' and (await g.evaluate(STATE))['anh'] == 4)
     await g.click('.xp-top [data-a=back]'); await g.wait_for_timeout(1200); await g.click('.camx [data-a=back]'); await g.click('[data-v=leave]'); await g.wait_for_timeout(900); await g.click('.hm-top [data-home]:visible'); s = await g.evaluate(STATE)
     check('bỏ bộ ảnh: về trang chủ, hết ảnh', s['view'] == 'home' and s['anh'] == 0, s)

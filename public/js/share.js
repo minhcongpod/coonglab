@@ -5,11 +5,11 @@
 // Cloudflare chưa bật, hết mức miễn phí hoặc mất mạng: file m không lên được, khi đó ảnh không có mã QR và mọi thứ chạy như cũ.
 import { sleep } from './util.js';
 
-// Đang tắt cả link và mã QR. Bật: làm theo cloudflare/README.md, dán địa chỉ Worker vào API rồi đổi SHARE thành true.
-export const SHARE = false;
+// false: tắt nút QR và mọi việc tải lên. Cloudflare bật từ 28/12/2026, xem cloudflare/README.md.
+export const SHARE = true;
 // In thêm mã QR lên ảnh ghép (MacBook tải lên ngay khi mở trang Xuất). Đang tắt: chỗ đặt mã (SPOT trong qr.js) đo theo khung cũ, và tốn lượt miễn phí cho cả khách không cần.
 export const PRINT_QR = false;
-const API = 'https://coonglab-anh.workers.dev'; // địa chỉ tạm, thay bằng địa chỉ `npx wrangler deploy` in ra
+const API = 'https://coonglab-anh.coonglab.workers.dev';
 const HOST = 'https://coonglab.web.app/export/';
 export const HOURS = 24;
 const FRESH = 36e5; // link và file tải lên trong vòng 1 giờ thì dùng lại, cũ hơn thì tải bản mới để đủ hạn
