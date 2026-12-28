@@ -104,3 +104,6 @@ Gói này không kèm ảnh chụp màn hình vì môi trường đóng gói kh�
 2. Chọn section **CoongLab · Screens** (hoặc từng frame 01–12).
 3. Ở panel bên phải, mục **Export**, bấm `+`, chọn **PNG 2x**, rồi **Export**.
 4. Bỏ file PNG vào thư mục `design/screens/` của repo này nếu muốn lưu kèm.
+
+**Mã QR ở trang Xuất, POD CHỐT PHƯƠNG ÁN C ngày 28/12/2026 (đã viết vào app, chờ bật Cloudflare):** section `943:2157`: điện thoại `943:3028`, MacBook `943:3214`. Nút QR thay nút chia sẻ ở góc phải thanh trên. Bấm vào thì mở màn vàng `#ffcc00`: mã to, link `coonglab.web.app/export/{12 số}`, nút Mở link và Chép link (điện thoại: Chép link là nút đen; MacBook: Mở link là nút đen). MacBook chỉ che phần hình lớn. Link và file sống 24 giờ, giữ ở Cloudflare.
+

@@ -2,7 +2,6 @@
 #   node tools/serve.js &  rồi  python3 tools/smoke.py [url]
 # Cần: pip install playwright pillow. Đoạn clip cần Google Chrome thật (CHROME=/đường/dẫn/chrome).
 import asyncio, glob, io, json, os, re, sys, tempfile
-from urllib.parse import unquote
 from PIL import Image, ImageDraw
 from playwright.async_api import async_playwright
 
@@ -137,7 +136,7 @@ async def flow_camera(b):  # chụp tự động, chụp lại, chữ, bộ lọ
         await g.click('.xp-it.k-clip'); name, data = await save(g); check('lưu clip', name.endswith('.mp4') and len(data) > 100000, (name, len(data)))
         dai = dai_mp4(data); so = await g.evaluate("import('/js/state.js').then(({ S }) => S.shots.length)"); check('clip có hậu trường của mọi ảnh trong kho', so == 9 and 17.8 < dai < 18.8, (so, dai))
         await cat_clip(g, 'điện thoại')
-    check('trang Xuất không còn nút Mới, nút chia sẻ đang cất, điện thoại không có nút In', await g.locator('.xp-top [data-a=new], [data-a=share]').count() == 0 and not await g.locator('[data-a=print]').is_visible())
+    check('trang Xuất không còn nút Mới, nút QR đang cất, điện thoại không có nút In', await g.locator('.xp-top [data-a=new], [data-a=qr]').count() == 0 and not await g.locator('[data-a=print]').is_visible())
     await g.click('.xp-top [data-home]'); await g.click('[data-v=""]'); check('bấm logo ở trang Xuất: có hỏi, Ở lại thì ảnh còn nguyên', (await g.evaluate(STATE))['view'] == 'export' and (await g.evaluate(STATE))['anh'] == 4)
     await g.click('.xp-top [data-a=back]'); await g.wait_for_timeout(1200); await g.click('.camx [data-a=back]'); await g.click('[data-v=leave]'); await g.wait_for_timeout(900); await g.click('.hm-top [data-home]:visible'); s = await g.evaluate(STATE)
     check('bỏ bộ ảnh: về trang chủ, hết ảnh', s['view'] == 'home' and s['anh'] == 0, s)
@@ -204,26 +203,28 @@ async def flow_edge(b):  # từ chối quyền, dừng hẹn giờ, máy không 
             await g.click('[data-act=use]:visible'); await g.wait_for_timeout(1500); await g.click('.cx-top [data-a=back]'); await g.wait_for_timeout(700); check('màn chụp chưa có ảnh: bấm quay lại về thẳng trang chủ', (await g.evaluate(STATE))['view'] == 'home')
         await c.close()
 
-async def flow_share(b):  # nút chia sẻ trên điện thoại, trang người nhận, hết hạn; Storage giả nằm trong bộ nhớ
+async def flow_share(b):  # nút chia sẻ trên điện thoại, trang người nhận, hết hạn; Cloudflare giả nằm trong bộ nhớ
     kho, hong = {}, [False]
     async def store(r):
-        q = r.request; ten = re.search(r'name=([^&]+)', q.url) if q.method == 'POST' else re.search(r'/o/([^?]+)', q.url)
-        ten = unquote(ten[1]); cors = {'access-control-allow-origin': '*'}
-        if q.method == 'POST' and not hong[0]: kho[ten] = (q.headers.get('content-type'), q.post_data_buffer)
+        q = r.request; ten = q.url.split('.dev/')[1]; cors = {'access-control-allow-origin': '*'}
+        if q.method == 'PUT' and not hong[0]: kho[ten] = (q.headers.get('content-type'), q.post_data_buffer)
         co = kho.get(ten)
-        if q.method == 'OPTIONS': await r.fulfill(status=200, headers={**cors, 'access-control-allow-headers': '*'})
-        elif hong[0] or not co: await r.fulfill(status=403, body='{}', headers=cors)
+        if q.method == 'OPTIONS': await r.fulfill(status=200, headers={**cors, 'access-control-allow-headers': '*', 'access-control-allow-methods': '*'})
+        elif hong[0] or not co: await r.fulfill(status=507 if hong[0] else 404, body='{}', headers=cors)
         else: await r.fulfill(status=200, body=co[1] if q.method == 'GET' else '{}', content_type=co[0], headers=cors)
     c, g = await page(b, share=True, js="window.__gui = []; navigator.share = async (d) => { window.__gui.push(d.url); };")
-    await c.route('**/firebasestorage.googleapis.com/**', store)
+    await c.route(re.compile(r'https://coonglab-anh\.[\w.-]*workers\.dev/'), store)
     await g.click('[data-tpl=ny-1-4]'); await g.click('[data-act=use]:visible'); await g.wait_for_timeout(1800); await g.click('[data-a=shoot]'); await until(g, 4)
     await g.click('[data-a=export]'); await g.wait_for_timeout(2500)
     check('điện thoại: mở trang Xuất chưa tải gì lên', not kho, list(kho))
-    hong[0] = True; await g.click('[data-a=share]'); await g.wait_for_timeout(1200)
-    check('Storage chưa bật: báo lỗi, không kẹt', 'Chưa tạo được link' in await g.inner_text('#toast') and await g.locator('#busy').count() == 0); hong[0] = False
-    await g.click('[data-a=share]'); await g.wait_for_function('__gui.length === 1', timeout=90000); link = await g.evaluate('__gui[0]')
-    check('bấm chia sẻ: đủ file rồi mới đưa link', re.fullmatch(r'https://coonglab\.web\.app/x/[a-z2-7]{16}', link) and len(kho) == (7 if CHROME else 6), (link, list(kho)))
-    n = len(kho); await g.click('[data-a=share]'); await g.wait_for_function('__gui.length === 2'); check('bấm lần nữa: dùng lại link cũ', await g.evaluate('__gui[1]') == link and len(kho) == n)
+    hong[0] = True; await g.click('[data-a=qr]'); await g.wait_for_selector('.qrp.loi')
+    check('Cloudflare hết mức: báo lỗi, có nút thử lại', 'Chưa tạo được mã' in await g.inner_text('.qrp')); hong[0] = False
+    await g.click('.qrp-m .btn'); await g.wait_for_selector('.qrp-m svg'); link = 'https://' + await g.inner_text('.qrp-l>a')
+    await g.wait_for_selector('.qrp.ok', timeout=90000)
+    check('mã QR: đủ file rồi mới bật nút chép và mở', re.fullmatch(r'https://coonglab\.web\.app/export/\d{12}', link) and len(kho) == (7 if CHROME else 6) and await g.get_attribute('[data-a=qr-open]', 'href') == link, (link, list(kho)))
+    await c.grant_permissions(['clipboard-read', 'clipboard-write']); await g.click('[data-a=qr-copy]'); await g.wait_for_timeout(300); check('chép link', await g.evaluate('navigator.clipboard.readText()') == link)
+    n = len(kho); await g.click('[data-a=qr-close]'); check('đóng màn QR', await g.locator('.qrp').count() == 0)
+    await g.click('[data-a=qr]'); await g.wait_for_selector('.qrp.ok'); check('mở lại: dùng lại link cũ', 'https://' + await g.inner_text('.qrp-l>a') == link and len(kho) == n)
     h = await c.new_page(); await h.add_init_script("window.__gui = []; navigator.share = async (d) => { window.__gui.push(d.url); };"); duong = link.split('.app')[1]
     await h.goto(URL.rstrip('/') + duong); await h.wait_for_selector('.sh .xp-view img', timeout=20000)
     check('trang người nhận: đủ ảnh, có nút chia sẻ, không còn nút Mới', await h.locator('.xp-it').count() == n - 1 and await h.locator('[data-a=new]').count() == 0)

@@ -1,4 +1,4 @@
-// Trang người quét mã QR mở ra (/x/{ID}): xem và lưu ảnh ghép, clip, ảnh lẻ. Không sửa, không quay lại; hết 24 giờ thì link đóng.
+// Trang người quét mã QR mở ra (/export/{12 số}): xem và lưu ảnh ghép, clip, ảnh lẻ. Không sửa, không quay lại; hết 24 giờ thì link đóng.
 import { definePage, go } from './nav.js';
 import { SHARE, idFromPath, linkOf, openShare, shareFile } from './share.js';
 import { saveFile } from './save.js';
@@ -85,7 +85,7 @@ async function render() {
       const blob = await shareFile(it.p, alive);
       if (!alive()) return;
       const ext = it.k !== 'clip' ? 'jpg' : /webm/.test(blob.type) ? 'webm' : 'mp4';
-      it.file = new File([blob], `CoongLab-${it.k === 'one' ? `anh${i}` : it.k === 'clip' ? 'hautruong' : 'anhghep'}-${id.slice(0, 5).toLowerCase()}.${ext}`, { type: blob.type });
+      it.file = new File([blob], `CoongLab-${it.k === 'one' ? `anh${i}` : it.k === 'clip' ? 'hautruong' : 'anhghep'}-${id.slice(0, 5)}.${ext}`, { type: blob.type });
       it.url = URL.createObjectURL(blob);
       me.urls.push(it.url);
       if (it.k !== 'clip') thumbs[i].insertAdjacentHTML('afterbegin', `<img src="${it.url}" alt="">`);

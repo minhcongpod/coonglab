@@ -1,0 +1,9 @@
+# Tủ giữ ảnh 24 giờ của Coong Lab. Cách bật: README.md cùng thư mục.
+name = "coonglab-anh"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[[kv_namespaces]]
+binding = "ANH"
+id = "DAN_MA_ID_VAO_DAY"

@@ -9,7 +9,7 @@ Cập nhật: 24/12/2026.
 ## 2. Hạ tầng
 
 - **Firebase project:** `coonglab` (gói Spark miễn phí). **Hosting site:** `coonglab` → coonglab.web.app.
-- **Storage** (cần gói Blaze, xem mục 4d): chỉ cho link xem ảnh 24 giờ. Chưa bật thì MacBook tự ẩn mã QR, nút chia sẻ báo chưa tạo được link.
+- **Ảnh cho link 24 giờ:** Cloudflare Worker + KV gói Free, code và cách bật ở `cloudflare/` (28/12/2026, thay Firebase Storage). Chưa bật thì link và mã QR không hiện.
 - Ngoài ra chỉ dùng Hosting + Analytics (`public/js/firebase.js`, tải sau 1,5 giây, lỗi thì bỏ qua). Không có Firestore, ngoài link 24 giờ thì không lưu ảnh lên máy chủ: mọi xử lý ảnh chạy trên máy người dùng.
 - Không build. Thư viện ngoài: Google Fonts (Space Grotesk), Firebase JS SDK 10.12.2 từ gstatic.
 
@@ -161,22 +161,14 @@ Quy ước:
 
 ## 4d. Mã QR và link xem ảnh 24 giờ (24/12/2026, sửa 25/12/2026)
 
-**ĐANG TẮT** (POD chưa muốn bật gói Blaze, 25/12/2026): `SHARE = false` trong `share.js`. Nút chia sẻ, nút chép link và mã QR không hiện, app không gọi tới Storage. Muốn dùng lại: làm các bước "Bật lần đầu" bên dưới rồi đổi thành `true`.
+**ĐANG TẮT, chờ địa chỉ Worker** (`SHARE = false` trong `share.js`; 28/12/2026 đổi từ Firebase Storage sang Cloudflare, bật theo `cloudflare/README.md`). Nút chia sẻ, nút chép link và mã QR không hiện, app không gọi tới Cloudflare.
 
-- MacBook (`isWide()`): mở trang Xuất là bộ ảnh được tải lên ngay, vì mã QR hiện trên ảnh ghép và khách có thể quét từ màn hình. 
-- Nút chia sẻ trên đầu trang Xuất (`.xp-share`, POD 25/12/2026, Figma `758:828`): điện thoại chỉ tải lên khi khách bấm nút này, chờ mọi file lên hết (`all` trong `publish`) rồi mới mở bảng chia sẻ của máy, vì khách chuyển sang app khác là iPhone ngừng tải. Trình duyệt đòi chạm lại hoặc không có bảng chia sẻ thì hiện popup Chép link, Gửi link (`sendLink`).
-- `share.js`: tạo ID ngẫu nhiên, tải file `m` trước (lên được thì mới hiện mã), rồi ảnh ghép, clip, ảnh lẻ. Sửa khung, chữ, bộ lọc rồi bấm ✓ thì thành link mới; ảnh lẻ không đổi và mới tải trong 1 giờ thì dùng lại file cũ, hạn của link tính theo file cũ nhất. Không lưu lịch sử link.
+- **Nút QR** ở góc phải thanh trên trang Xuất (`[data-a=qr]`, thay nút chia sẻ và nút chép link, POD 28/12/2026) mở màn mã QR (`qr-pop.js`, Figma `943:3028` điện thoại, `943:3214` MacBook). Bấm mới tải lên, cả hai thiết bị. Mã hiện ngay khi file `m` lên xong; nút Chép link và Mở link chỉ bật khi mọi file đã lên. MacBook chỉ che phần hình lớn; chọn tấm khác hoặc bấm lại nút QR thì đóng.
+- **Mã QR in trên ảnh ghép: tắt** (`PRINT_QR` trong `share.js`). Muốn bật thì đo lại `SPOT` trong `qr.js` vì khung đã lùi vào vùng an toàn 0,5 cm.
+- `share.js`: tạo ID ngẫu nhiên 12 số (`/export/{12 số}`; ngắn hơn thì dễ bị dò ra ảnh khách, dài hơn thì không vừa mã QR cỡ 2), tải file `m` trước (lên được thì mới hiện mã), rồi ảnh ghép, clip, ảnh lẻ. Sửa khung, chữ, bộ lọc rồi bấm ✓ thì thành link mới; ảnh lẻ không đổi và mới tải trong 1 giờ thì dùng lại file cũ, hạn của link tính theo file cũ nhất. Không lưu lịch sử link.
 - `qr.js`: tạo mã và bảng `SPOT` ghi chỗ đặt mã trên từng khung, 124 đến 155 px (1 đến 1,3 cm khi in). Thêm khung mới thì thêm một dòng vào `SPOT`; thiếu thì app tự tìm chỗ không chạm ô ảnh. Khung 2, 4, 6 ảnh in xong cắt đôi nên mã luôn nằm trọn ở nửa bên phải; khung `basic-6` không còn chỗ trống nên mã chạm nhẹ góc dưới của ảnh cuối.
-- `shared.js`: trang `/x/{ID}`, chỉ xem, lưu, chia sẻ tiếp (Figma `758:1213`); hết hạn thì mời tạo bộ mới. Nút chép link nằm ở trang Xuất trên MacBook.
-- `storage.rules`: không liệt kê, không sửa, không xoá; quá 24 giờ thì không đọc được. File thật do quy tắc vòng đời của bucket xoá (`age: 1`; Google quét không theo giờ cố định, có thể trễ thêm tới khoảng một ngày). Phải tắt soft delete, nếu không Google giữ bản đã xoá thêm 7 ngày. Không dùng Firestore.
-- Bật lần đầu: nâng gói Blaze → Console → Storage → Get started → `npx firebase-tools deploy --only storage --config firebase.storage.json --project coonglab` → đặt CORS, vòng đời và tắt soft delete cho bucket (Cloud Shell, lệnh dưới). `storage.rules` để ở file cấu hình riêng để lệnh deploy Hosting không bị lỗi khi Storage chưa bật.
-
-```
-B=gs://coonglab.firebasestorage.app
-echo '[{"origin":["*"],"method":["GET"],"responseHeader":["Content-Type"],"maxAgeSeconds":3600}]' > cors.json
-echo '{"rule":[{"action":{"type":"Delete"},"condition":{"age":1}}]}' > life.json
-gcloud storage buckets update $B --cors-file=cors.json --lifecycle-file=life.json --clear-soft-delete
-```
+- `shared.js`: trang `/export/{ID}`, chỉ xem, lưu, chia sẻ tiếp (Figma `758:1213`); hết hạn thì mời tạo bộ mới.
+- `cloudflare/src/index.js`: chỉ nhận file từ coonglab.web.app và localhost, đúng loại, đúng cỡ; không liệt kê, không xoá được; KV tự xoá sau 24 giờ.
 
 ## 4e. Kho ảnh (24/12/2026, Figma `755:1062`, `755:1268`)
 

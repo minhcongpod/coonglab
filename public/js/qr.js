@@ -61,6 +61,8 @@ export function qrMatrix(text) {
   return m;
 }
 
+// Mã để hiện trên màn hình, không có viền trắng
+export const qrSvg = (m) => `<svg viewBox="0 0 ${N} ${N}" shape-rendering="crispEdges" role="img" aria-label="Mã QR"><path d="${m.map((row, r) => row.map((v, c) => (v ? `M${c} ${r}h1v1h-1z` : '')).join('')).join('')}"/></svg>`;
 export const qrSide = (cell) => (N + QUIET * 2) * cell;
 // at: { x, y, cell, w?, color? }. w: bề rộng nền nếu cần rộng hơn mã (che gọn chữ bên dưới); color: màu phần nền rộng thêm
 export function drawQr(ctx, matrix, { x, y, cell, w, color }) {

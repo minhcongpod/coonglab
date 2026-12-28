@@ -12,9 +12,9 @@ import { saveDraft } from './draft.js';
 import { saveFile } from './save.js';
 import { clearPrint, printFile } from './print.js';
 import { askLeave, leaveSet } from './leave.js';
-import { SHARE, publish, qrText } from './share.js';
+import { PRINT_QR, SHARE, publish, qrText } from './share.js';
 import { qrMatrix } from './qr.js';
-import { SHARE_BTN, copyLink, sendLink } from './shared.js';
+import { closeQr, openQr } from './qr-pop.js';
 import { canvasDpr, isWide } from './fit.js';
 import { track } from './firebase.js';
 import { BACK, LOGO_BTN, app, donePop, hideBusy, mico, sayBusy, sheet, showBusy, stripFade, stripHtml, toast } from './ui.js';
@@ -59,12 +59,12 @@ function render() {
   const thumbOf = (it) => (it.kind === 'sheet' ? sheetMini() : photoThumb(shots[it.kind === 'clip' ? clipSlot : it.i].photo));
   app.innerHTML = `
   <div class="screen xp">
-    <div class="xp-top"><button class="cbtn clear" data-a="back" aria-label="Quay lại">${BACK}</button>${LOGO_BTN}${SHARE_BTN}</div>
+    <div class="xp-top"><button class="cbtn clear" data-a="back" aria-label="Quay lại">${BACK}</button>${LOGO_BTN}${SHARE ? `<button class="cbtn clear xp-share" data-a="qr" aria-label="Mã QR lấy ảnh">${mico('qr')}</button>` : ''}</div>
     <div class="xp-main">
       <div class="xp-view"><canvas></canvas></div>
       ${stripHtml(items, (it) => it.kind === 'one', (it, k) => `<button class="xp-it k-${it.kind}" data-k="${k}" aria-label="${it.label}"><img src="${thumbOf(it)}" alt="">${it.kind === 'clip' ? `<i>${mico('play', 12)}</i>` : ''}</button>`)}
     </div>
-    <div class="xp-act">${hasClip ? TRIM : ''}<button class="rbtn" data-a="link" aria-label="Chép link" hidden>${mico('link')}</button><div class="xp-go"><button class="btn lg xp-print" data-a="print">${mico('print')}In</button><button class="btn lg y" data-a="save">${mico('inboxDown')}<span></span></button></div></div>
+    <div class="xp-act">${hasClip ? TRIM : ''}<div class="xp-go"><button class="btn lg xp-print" data-a="print">${mico('print')}In</button><button class="btn lg y" data-a="save">${mico('inboxDown')}<span></span></button></div></div>
   </div>`;
   const q = (s) => app.querySelector(`[data-a=${s}]`);
   const scr = app.querySelector('.xp'), view = app.querySelector('.xp-view'), main = app.querySelector('.xp-main');
@@ -132,6 +132,7 @@ function render() {
     view.querySelectorAll('canvas').forEach(freeCanvas);
   };
   const select = (it) => {
+    closeQr(); // MacBook: chọn tấm khác trong lúc mã đang che hình lớn
     cur = it;
     zoom.reset();
     clearView();
@@ -159,7 +160,7 @@ function render() {
     if (one) select(one); else if (i >= 0) { camTarget(i); go('camera'); } // ô còn trống: đi chụp thêm
   }
 
-  // ----- link xem ảnh 24 giờ: MacBook tạo ngay kèm mã QR trên ảnh ghép, điện thoại chờ khách bấm nút chia sẻ -----
+  // ----- link xem ảnh 24 giờ: bấm nút QR mới tải lên -----
   const shareKey = () => JSON.stringify([S.tpl, S.slots.map((s) => shots.indexOf(s)), shots.map((s) => s.photo.id), hasClip && clipNow().range]);
   const qrOf = (id) => ({ id, m: qrMatrix(qrText(id)) });
   function upload(key, qr) {
@@ -171,37 +172,20 @@ function render() {
   }
   let sharing = Promise.resolve();
   function share() {
-    if (!SHARE || !isWide() || emptyCount()) { S.qr = null; q('link').hidden = true; return; } // khung còn ô trống thì chưa có gì để chia sẻ
+    if (!SHARE || !PRINT_QR || !isWide() || emptyCount()) { S.qr = null; return; } // khung còn ô trống thì chưa có gì để chia sẻ
     const key = shareKey();
     S.qr = null;
     sharing = upload(key, true).ready.then((id) => {
       if (!view.isConnected || key !== shareKey()) return;
       S.qr = qrOf(id);
-      q('link').hidden = false;
       if (cur.kind === 'sheet') paint();
-    }).catch(() => { if (view.isConnected) q('link').hidden = true; });
+    }).catch(() => {});
   }
-  q('link').onclick = () => { if (S.qr) copyLink(S.qr.id); };
-  // Chờ mọi file lên hết rồi mới đưa link: khách chuyển sang Zalo là iPhone ngừng tải
-  if (SHARE) q('share').onclick = async () => {
-    if (await askEmpty('chia sẻ')) return;
-    let timer = 0;
-    try {
-      const up = upload(shareKey(), isWide());
-      if (up.done < up.total) {
-        showBusy('Đang tạo link…');
-        timer = setInterval(() => sayBusy(`Đang tạo link… ${up.done}/${up.total}`), 200);
-      }
-      await up.all;
-      clearInterval(timer); hideBusy();
-      if (!view.isConnected) return;
-      track('export_share');
-      await sendLink(up.id);
-    } catch (e) {
-      clearInterval(timer); hideBusy();
-      console.warn('[chia sẻ]', e);
-      toast('Chưa tạo được link, thử lại nhé');
-    }
+  if (SHARE) q('qr').onclick = async () => {
+    if (app.querySelector('.qrp')) { closeQr(); return; } // MacBook: bấm lần nữa thì đóng
+    if (await askEmpty('lấy mã QR')) return;
+    track('export_qr');
+    openQr(() => upload(shareKey(), PRINT_QR && isWide()));
   };
 
   // khung có hình: tải bản đủ cỡ rồi vẽ lại cho nét
@@ -272,6 +256,7 @@ function render() {
   watch.observe(main);
   cleanup = () => {
     watch.disconnect();
+    closeQr();
     clearView();
     clearPrint();
   };
