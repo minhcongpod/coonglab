@@ -1,10 +1,6 @@
-// Khung người dùng tự tải lên. Chỉ nằm trong máy họ (IndexedDB), không gửi lên máy chủ.
+// Khung khách tự tải lên (Figma 958:2191). Chỉ nằm trong máy họ (IndexedDB), không gửi lên máy chủ.
 import { TEMPLATES, COUNTS, layoutSlots } from './templates.js';
 import { freeCanvas, loadImage, newCanvas, toBlob } from './util.js';
-
-// Đang cất đi (POD, 25/12/2026): khách không thấy chỗ nào để tải khung, trang /khung mở ra trang chủ, khung đã lưu trong máy khách vẫn còn nguyên.
-// Muốn dùng lại: đổi UPLOAD thành true và lấy lại file khung mẫu (đã xoá cho nhẹ web): git checkout a093fa0 -- public/khung-mau
-export const UPLOAD = false;
 
 const DB = 'coonglab';
 const STORE = 'frames';
@@ -43,11 +39,11 @@ function byColumn(slots) {
   return cols.flatMap((c) => c.sort((a, b) => a.y - b.y));
 }
 
-// rec → phần tử TEMPLATES. over = khung có ô trong suốt, vẽ đè lên ảnh; ngược lại khung nằm dưới, ảnh đặt lên trên.
+// rec → phần tử TEMPLATES. over = khung có ô trong suốt, vẽ đè lên ảnh; false: khung kiểu cũ (trước 28/12/2026) không có ô trong suốt, nằm dưới ảnh.
 function toTemplate(rec, img) {
   const draw = (ctx, W, H) => ctx.drawImage(img, 0, 0, W, H);
   return {
-    id: rec.id, name: rec.name, cat: 'mine', mine: true, solid: !rec.over, // solid: không có ô trong suốt, vị trí ảnh theo khung mẫu
+    id: rec.id, name: rec.name, cat: 'mine', mine: true,
     w: rec.w, h: rec.h, slots: byColumn(rec.slots), // khung lưu từ trước còn xếp theo hàng ngang
     bg(ctx, W, H) { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); if (!rec.over) draw(ctx, W, H); },
     fg(ctx, W, H) { if (rec.over) draw(ctx, W, H); },
@@ -57,7 +53,6 @@ function toTemplate(rec, img) {
 export const myFrames = () => TEMPLATES.filter((t) => t.mine);
 
 export async function loadMyFrames() {
-  if (!UPLOAD) return;
   let list = [];
   try { list = await run('readonly', (s) => s.getAll()); } catch (e) { return; } // chế độ ẩn danh có thể chặn
   list.sort((a, b) => a.ts - b.ts);
@@ -70,9 +65,9 @@ export async function loadMyFrames() {
 }
 
 export async function removeFrame(id) {
-  await run('readwrite', (s) => s.delete(id));
   const i = TEMPLATES.findIndex((t) => t.id === id);
   if (i >= 0) TEMPLATES.splice(i, 1);
+  await run('readwrite', (s) => s.delete(id)).catch(() => {}); // chế độ ẩn danh: khung vốn không lưu được
 }
 
 // ----- tìm ô ảnh từ vùng trong suốt -----
@@ -90,11 +85,9 @@ function findSlots(cv) {
   if (total < w * h * 0.02) return null; // không có ô trong suốt
   if (total > w * h * 0.985) throw new Error('empty');
 
-  // 1. Khớp một trong 4 bố cục mẫu thì dùng đúng toạ độ mẫu (kể cả khi có hình trang trí lấn vào ô)
-  let best = null;
-  for (const n of COUNTS) {
-    const L = layoutSlots(n);
-    if (L.w !== cv.width || L.h !== cv.height) continue;
+  // 1. Bố cục mẫu nào trùng phần lớn với vùng trong suốt (so trước, vì bước 2 đánh dấu lên m)
+  const like = COUNTS.map(layoutSlots).filter((L) => {
+    if (L.w !== cv.width || L.h !== cv.height) return false;
     let inter = 0, area = 0, ok = true;
     for (const s of L.slots) {
       const x0 = Math.round(s.x / k), y0 = Math.round(s.y / k), x1 = Math.round((s.x + s.w) / k), y1 = Math.round((s.y + s.h) / k);
@@ -104,13 +97,11 @@ function findSlots(cv) {
       if (hit < a * 0.5) ok = false;
       inter += hit; area += a;
     }
-    const iou = inter / (area + total - inter);
-    if (ok && iou > 0.85 && (!best || iou > best.iou)) best = { iou, slots: L.slots };
-  }
-  if (best) return best.slots;
+    return ok && inter / (area + total - inter) > 0.7; // lọc thô, bước 3 mới xét kỹ
+  });
 
-  // 2. Bố cục riêng: mỗi mảng trong suốt đủ lớn là một ô
-  const out = [];
+  // 2. Mỗi mảng trong suốt đủ lớn là một ô
+  const out = [], bits = []; // bits: cả những mẩu nhỏ
   const st = new Int32Array(w * h);
   for (let i = 0; i < m.length; i++) {
     if (m[i] !== 1) continue;
@@ -126,52 +117,47 @@ function findSlots(cv) {
       if (py > 0 && m[p - w] === 1) { m[p - w] = 2; st[sp++] = p - w; }
       if (py < h - 1 && m[p + w] === 1) { m[p + w] = 2; st[sp++] = p + w; }
     }
-    if (cnt < w * h * 0.015) continue;
     // nới 1 điểm mỗi bên để không hở viền
     const ax = Math.max(0, (x0 - 1) * k), ay = Math.max(0, (y0 - 1) * k);
-    out.push({ x: ax, y: ay, w: Math.min(cv.width, (x1 + 2) * k) - ax, h: Math.min(cv.height, (y1 + 2) * k) - ay });
+    const box = { x: ax, y: ay, w: Math.min(cv.width, (x1 + 2) * k) - ax, h: Math.min(cv.height, (y1 + 2) * k) - ay };
+    bits.push(box);
+    if (cnt >= w * h * 0.015) out.push(box);
+  }
+  // 3. Hình trang trí cắt ngang ô: các mảnh nằm gọn trong từng ô của một bố cục mẫu, gộp lại vừa bằng ô đó thì là một ô
+  const PAD = 40, mid = (b, s, x, w) => b[x] + b[w] / 2 > s[x] - PAD && b[x] + b[w] / 2 < s[x] + s[w] + PAD && b[w] < s[w] * 1.25;
+  const inside = (b, s) => mid(b, s, 'x', 'w') && mid(b, s, 'y', 'h');
+  const join = (s) => {
+    const l = bits.filter((b) => inside(b, s)), x0 = Math.min(...l.map((b) => b.x)), y0 = Math.min(...l.map((b) => b.y));
+    return { x: x0, y: y0, w: Math.max(...l.map((b) => b.x + b.w)) - x0, h: Math.max(...l.map((b) => b.y + b.h)) - y0 };
+  };
+  for (const { slots } of like) {
+    if (slots.length === 1 && out.length > 1) continue; // nhiều ô xếp sát nhau cũng giống một ô to
+    if (!out.every((b) => slots.filter((s) => inside(b, s)).length === 1)) continue; // mảnh nằm giữa hai ô mẫu: bố cục riêng của khách
+    const whole = slots.map(join);
+    if (whole.every((b, i) => b.w > slots[i].w * 0.85 && b.h > slots[i].h * 0.85)) return whole;
   }
   if (!out.length) return null;
   return byColumn(out).slice(0, 8);
 }
 
-// Mã lỗi: decode (không mở được), ratio (sai tỉ lệ 10×15), empty (ảnh trong suốt hoàn toàn), store (máy không cho lưu)
-// n: số ảnh dùng khi khung không có ô trong suốt (theo tab đang chọn)
-export async function addFrame(file, n) {
+/** Thêm một khung, trả về id. Báo lỗi khi không mở được, sai tỉ lệ 10 × 15 hoặc không có ô trong suốt. */
+let made = 0;
+export async function addFrame(file) {
   const img = await openFrame(file);
-  const iw = img.naturalWidth, ih = img.naturalHeight;
-  const land = iw > ih;
+  const iw = img.naturalWidth, ih = img.naturalHeight, land = iw > ih;
   const W = land ? 1800 : 1200, H = land ? 1200 : 1800;
   if (Math.abs((iw / ih) / (W / H) - 1) > 0.03) throw new Error('ratio');
   const cv = newCanvas(W, H);
   cv.getContext('2d').drawImage(img, 0, 0, W, H);
-  let slots = findSlots(cv);
-  const over = !!slots;
-  if (!slots) {
-    slots = layoutSlots(land ? 2 : n === 2 ? 4 : n).slots;
-  }
-  const type = over ? 'image/png' : 'image/jpeg';
-  const blob = await toBlob(cv, type, 0.93);
+  const slots = findSlots(cv);
+  if (!slots) throw new Error('no-slot');
   const rec = {
-    id: `mine-${Date.now().toString(36)}`,
-    name: (file.name || '').replace(/\.[^.]+$/, '').slice(0, 40) || 'Khung của tôi',
-    w: W, h: H, slots, over, type, data: await blob.arrayBuffer(), ts: Date.now(),
+    id: `mine-${Date.now().toString(36)}${made++}`,
+    name: (file.name || '').replace(/\.[^.]+$/, '').slice(0, 40) || 'Khung của bạn',
+    w: W, h: H, slots, over: true, type: 'image/png', data: await (await toBlob(cv, 'image/png')).arrayBuffer(), ts: Date.now(),
   };
-  try { await run('readwrite', (s) => s.put(rec)); } catch (e) { throw new Error('store'); }
-  try { navigator.storage?.persist?.(); } catch (e) { /* không bắt buộc */ }
+  // máy không cho lưu (ẩn danh, hết chỗ) thì vẫn dùng được tới khi đóng app
+  await run('readwrite', (s) => s.put(rec)).then(() => navigator.storage?.persist?.()).catch((e) => console.warn('[khung] không lưu được', e));
   TEMPLATES.unshift(toTemplate(rec, cv));
   return rec.id;
-}
-
-// Đổi số ảnh của khung không có ô trong suốt (chỉ giữa các bố cục cùng chiều giấy)
-export async function setFrameCount(id, n) {
-  const i = TEMPLATES.findIndex((t) => t.id === id);
-  const t = TEMPLATES[i];
-  const L = layoutSlots(n);
-  if (!t || !t.solid || L.w !== t.w || L.h !== t.h) return false;
-  const rec = await run('readonly', (st) => st.get(id));
-  rec.slots = L.slots;
-  await run('readwrite', (st) => st.put(rec));
-  t.slots = L.slots;
-  return true;
 }

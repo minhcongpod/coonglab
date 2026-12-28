@@ -4,11 +4,11 @@
 import { loadImage } from './util.js';
 
 export const CATEGORIES = [
+  { id: 'mine', label: 'Của bạn' }, // khung tự tải lên (custom.js), chỉ hiện khi có
   { id: 'newyear', label: 'New Year' }, // theo mùa: hết mùa thì xoá ở đây, trong THEMES và ART
   { id: 'retro', label: 'Retro' },
   { id: 'postcard', label: 'Bưu thiếp' },
   { id: 'dog', label: 'Yêu chó' },
-  { id: 'mine', label: 'Của tôi' }, // khung tự tải lên (custom.js), chỉ hiện khi có
   { id: '1', label: '1 ảnh' }, // lọc theo số ảnh trong khung
   { id: '2', label: '2 ảnh' },
   { id: '4', label: '4 ảnh' },

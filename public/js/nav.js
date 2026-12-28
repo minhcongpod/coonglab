@@ -17,7 +17,7 @@ export function go(view) {
   const home = HOME.includes(view);
   if (!home) guard(); // đặt mốc trước khi đổi địa chỉ, để mốc trang chủ giữ địa chỉ cũ
   // app ghim ra màn hình chính: không đổi địa chỉ, vì iPhone thu lại quyền camera mỗi khi địa chỉ đổi (WebKit 215884)
-  if (!STANDALONE) try { history.replaceState(history.state, '', view === 'frames' ? '/khung' : '/'); } catch (e) { /* bỏ qua */ }
+  if (!STANDALONE) try { history.replaceState(history.state, '', '/'); } catch (e) { /* bỏ qua */ }
   if (home) guard();
   pages[view].render();
   if (S.view === view) enterPage(view, app); // render có thể đã chuyển sang trang khác

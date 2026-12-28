@@ -1,14 +1,13 @@
-// Coong Lab · Trang chủ (chọn khung) → Chụp ảnh → Xuất (ảnh + clip hậu trường). Trang phụ /khung (đang cất, xem UPLOAD trong custom.js): tải khung lên, lấy khung mẫu.
+// Coong Lab · Trang chủ (chọn khung) → Chụp ảnh → Xuất (ảnh + clip hậu trường).
 // File này chỉ khởi động app; mỗi trang nằm ở một file riêng và tự khai báo với nav.js.
 import './home.js';
-import './frames.js';
 import './camera.js';
 import './export.js';
 import './shared.js';
 import { S, ensureSlots, firstEmpty } from './state.js';
 import { go, refresh, start, toHome } from './nav.js';
 import { loadArt } from './templates.js';
-import { UPLOAD, loadMyFrames, myFrames } from './custom.js';
+import { loadMyFrames, myFrames } from './custom.js';
 import { idFromPath } from './share.js';
 import { draftSize, dropDraft, loadDraft } from './draft.js';
 import { bouncy } from './fx.js';
@@ -18,12 +17,12 @@ import { app, sheet, toast, warmIcons } from './ui.js';
 document.addEventListener('touchstart', () => {}, { passive: true }); // iPhone cần dòng này mới hiện trạng thái đang bấm (:active)
 warmIcons();
 ensureSlots();
-start(idFromPath(location.pathname) !== null ? 'shared' : UPLOAD && location.pathname.replace(/\/$/, '') === '/khung' ? 'frames' : 'home');
+start(idFromPath(location.pathname) !== null ? 'shared' : 'home');
 app.addEventListener('click', (e) => { if (e.target.closest('[data-home]')) toHome(); });
 bouncy(app);
 swipeBack(app);
 loadArt();
-loadMyFrames().then(() => { if (myFrames().length && (S.view === 'home' || S.view === 'frames')) refresh(); });
+loadMyFrames().then(() => { if (myFrames().length && S.view === 'home') refresh(); });
 
 // lần trước đang dở mà trang bị đóng hoặc tải lại: hỏi làm tiếp
 draftSize().then(async (n) => {

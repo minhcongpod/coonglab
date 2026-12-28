@@ -107,6 +107,15 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 .hm-it img{display:block;width:100%;height:100%;border-radius:12px;opacity:0;transition:opacity .2s}
 .hm-it img.ok{opacity:1}
 .hm-it.on{box-shadow:0 0 0 3px var(--yellow)}
+.hm-my{padding:3px 3px 0;border-radius:14px;background:#1c1c1c;color:#fff} /* khung của khách: Figma 965:2378 */
+.hm-my.on{background:var(--yellow);color:#000}
+.hm-my .hm-it,.hm-my .hm-it img{border-radius:11px}
+.hm-my .hm-it.on{box-shadow:none}
+.hm-my>div{display:flex;align-items:center;gap:4px;height:44px;padding:0 2px 0 9px}
+.hm-my b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 14px/18px var(--font);cursor:pointer}
+.hm-my>div button{position:relative;width:36px;height:36px;padding:0;flex:none;background:none;color:rgba(255,255,255,.55);display:flex;align-items:center;justify-content:center}
+.hm-my.on>div button{color:#000}
+.hm-my>div button::after{content:"";position:absolute;inset:-4px -5px} /* vùng bấm cao 44 */
 .hm-ck{position:absolute;top:8px;right:8px;width:28px;height:28px;border-radius:50%;background:var(--yellow);color:#000;display:flex;align-items:center;justify-content:center}
 .hm::after{content:"";position:absolute;left:0;right:0;bottom:0;height:160px;background:linear-gradient(transparent,#000 65%);pointer-events:none}
 .hm-bar{position:absolute;z-index:1;left:24px;right:24px;bottom:var(--pb);height:76px;padding:10px;border-radius:24px;background:#1c1c1c;display:flex;align-items:center;gap:12px}
@@ -319,16 +328,6 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 .hm-top{display:flex;align-items:center;justify-content:space-between;height:44px;flex:none}
 .hm-tabs{display:flex;gap:4px;flex:none;overflow-x:auto;scrollbar-width:none;margin:8px -24px 8px;padding:8px 24px;position:sticky;top:var(--tb);z-index:2;background:#000} /* cuộn tới đâu tab cũng dính trên đầu */
 .hm-tab{height:40px;padding:0 16px;border-radius:100px;font:700 16px/20px var(--font);color:rgba(255,255,255,.3);background:transparent;flex:none;white-space:nowrap}
-.hm-tabs.tight .hm-tab,.fr-tabs .hm-tab{padding:0 12px}
-.fr-top{display:flex;align-items:center;gap:4px;padding:32px 16px 8px;flex:none}
-.fr-top b{flex:1;text-align:center;font:700 20px/26px var(--font)}
-.fr-tabs{display:flex;justify-content:center;gap:4px;flex:none}
-.fr-main{flex:1;min-height:0;padding:16px 24px;display:flex;flex-direction:column;justify-content:center}
-.fr-box{height:484px;flex:0 1 484px;min-height:0;border-radius:20px;background:#141414;display:flex;align-items:center;justify-content:center;overflow:hidden}
-.fr-box canvas{display:block;flex:none;border-radius:5.8px}
-.fr-act{flex:none;display:flex;flex-direction:column;gap:16px;padding:16px 24px var(--pb)}
-.fr-two{display:flex;gap:8px}
-.fr-two .btn{flex:1;font-size:16px}
 .cx-acts{display:flex;align-items:center;gap:8px;margin-left:auto;margin-right:8px} /* Figma 652:834 */
 .wide .cx-acts{gap:12px;margin-right:16px}
 .cx-top{height:92px;padding:32px 16px 16px}
@@ -386,8 +385,7 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 /* ===== Màn hình lùn (iPhone SE, trình duyệt có thanh công cụ): bớt khoảng trống để ảnh to hơn ===== */
 .short .hm-sc .hm-top{margin-top:16px}
 .short .hm-321 i,.short .hm-321 button{aspect-ratio:80/72}
-.short .fr-top,.short .xp-top{padding-top:12px}
-.short .fr-act{gap:8px;padding-top:0}
+.short .xp-top{padding-top:12px}
 .short .xp{--bar:calc(124px + var(--pb))}
 .short .xp-strip{padding-top:4px}
 .short .cx-top{height:64px;padding:12px 16px 8px}
@@ -408,14 +406,6 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 .land .hm-321{display:none}
 .land .hm-tabs{margin-top:8px}
 .land .hm-bar{left:auto;right:calc(24px + var(--sar));width:342px;bottom:max(16px,var(--sab))}
-.land .fr{grid-template-rows:auto auto minmax(0,1fr)}
-.land .fr-top{grid-column:1;grid-row:1;padding:16px 16px 8px}
-.land .fr-tabs{grid-column:1;grid-row:2}
-.land .fr-main{grid-column:2;grid-row:1/4;padding:16px 0 16px 24px}
-.land .fr-box{flex:1;height:auto}
-.land .fr-tabs .hm-tab{padding:0 10px}
-.land .fr-two .btn{padding:0 8px;min-width:0;gap:8px}
-.land .fr-act{grid-column:1;grid-row:3;justify-content:flex-end;padding:16px 16px max(16px,var(--sab))}
 .land .camx{grid-template-rows:auto minmax(0,1fr) auto}
 .land .camx{--panel:#141414;--tile:#272727;--tool:#272727}
 .land .cx-top{grid-column:1;grid-row:1;height:auto;padding:16px 16px 8px 8px}
@@ -457,7 +447,7 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 /* ===== MacBook, máy tính (html.wide, luôn kèm .land). Bảng điều khiển 440 bên trái, hình lớn bên phải (Figma 780:774, section 779:767) ===== */
 .wide .screen{grid-template-columns:440px minmax(0,1fr)}
 .wide .screen>*{grid-column:1}
-.wide .hm-sc,.wide .cx-main,.wide .xp-main,.wide .fr-main{grid-column:2}
+.wide .hm-sc,.wide .cx-main,.wide .xp-main{grid-column:2}
 .wide .hm-side{grid-row:1}
 .wide .hm-sc{grid-row:1}
 .wide .sheet .btn,.wide .btn.lg{height:52px}
@@ -542,11 +532,6 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 .wide .xp-act .xp-print{display:flex}
 /* nút Áp dụng ở đáy bảng thay nút ✓ (Figma 781:1222, 781:3170, 781:3293) */
 /* khung của bạn */
-.wide .fr{background:var(--panel)}
-.wide .fr-main{background:#000;padding:24px;grid-row:1/4}
-.wide .fr-box{background:none}
-.wide .fr-top{padding:24px 24px 16px 16px}
-.wide .fr-act{padding:16px 24px var(--pb)}
 
 /* ===== Trang người quét mã QR mở ra (/x/...) ===== */
 .xp-act [hidden]{display:none}

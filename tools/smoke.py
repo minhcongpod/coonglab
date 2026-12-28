@@ -2,6 +2,7 @@
 #   node tools/serve.js &  rồi  python3 tools/smoke.py [url]
 # Cần: pip install playwright pillow. Đoạn clip cần Google Chrome thật (CHROME=/đường/dẫn/chrome).
 import asyncio, glob, io, json, os, re, sys, tempfile
+import base64
 from PIL import Image, ImageDraw
 from playwright.async_api import async_playwright
 
@@ -33,11 +34,8 @@ def frame(path):  # khung 2 ô trong suốt, bố cục riêng
     for y in (100, 950): d.rectangle((150, y, 1050, y + 700), fill=(0, 0, 0, 0))
     im.save(path)
 
-async def page(b, js='', denied='false', w=390, h=844, upload=False, share=False):
+async def page(b, js='', denied='false', w=390, h=844, share=False):
     c = await b.new_context(viewport={'width': w, 'height': h}, device_scale_factor=2, permissions=['camera'], accept_downloads=True)
-    if upload:  # phần tải khung lên đang cất (UPLOAD trong custom.js): bật lại riêng cho bài thử, để lúc cần là dùng được ngay
-        async def on(r): f = await r.fetch(); await r.fulfill(response=f, body=(await f.text()).replace('UPLOAD = false', 'UPLOAD = true'))
-        await c.route('**/js/custom.js', on)
     if share:  # link và mã QR cũng đang cất (SHARE trong share.js)
         async def on2(r): f = await r.fetch(); await r.fulfill(response=f, body=(await f.text()).replace('SHARE = false', 'SHARE = true'))
         await c.route('**/js/share.js', on2)
@@ -85,7 +83,7 @@ async def cat_clip(g, ten, luu=True):  # đang xem clip: kéo hai tay nắm, lư
 
 async def flow_camera(b):  # chụp tự động, chụp lại, chữ, bộ lọc, lưu, bộ mới
     c, g = await page(b)
-    check('tải khung lên đang cất đi', await g.locator('[data-act=frames], [data-up], [data-cat=mine]').count() == 0)
+    check('có nút tải khung, chưa có khung nào thì không có tab Của bạn', await g.locator('[data-act=up]:visible').count() == 1 and await g.locator('[data-cat=mine]').count() == 0)
     for tab, n in (('newyear', 13), ('retro', 5), ('postcard', 4), ('dog', 3), ('1', 15), ('2', 11), ('4', 12), ('6', 7)):
         await g.click(f'[data-cat="{tab}"]'); await g.wait_for_timeout(300); check(f'tab {tab}: {n} khung', await g.locator('.hm-it').count() == n)
     await c.close(); c, g = await page(b) # mở lại từ đầu: đã xem tab 6 ảnh thì danh sách ô còn dài 6
@@ -142,21 +140,41 @@ async def flow_camera(b):  # chụp tự động, chụp lại, chữ, bộ lọ
     check('bỏ bộ ảnh: về trang chủ, hết ảnh', s['view'] == 'home' and s['anh'] == 0, s)
     check('không có lỗi', not g.errs, g.errs); await c.close()
 
-async def flow_files(b, tmp):  # khung tự tải lên, ảnh màu trơn để soát vị trí
-    c, g = await page(b, upload=True)
-    frame(f'{tmp}/khung.png')
-    await g.click('[data-act=frames]'); await pick(g, g.click('[data-a=up]'), f'{tmp}/khung.png'); await g.wait_for_selector('.fr [data-a=use]'); s = await g.evaluate(STATE)
-    check('tải khung lên, dò ra 2 ô', s['tpl'].startswith('mine-') and await g.locator('.fr-tabs .on').inner_text() == '2 ảnh', s)
+async def flow_files(b, tmp):  # khung khách tải lên: nhiều file, file hỏng, ảnh nằm đúng ô, xoá
+    c, g = await page(b)
+    frame(f'{tmp}/khung.png'); Image.open(f'{tmp}/khung.png').resize((800, 1200)).save(f'{tmp}/khung hai.png')
+    Image.new('RGBA', (1080, 1080), (0, 0, 0, 0)).save(f'{tmp}/vuong.png'); Image.new('RGB', (1200, 1800), (9, 90, 200)).save(f'{tmp}/kin.png'); open(f'{tmp}/hong.png', 'w').write('x')
+    for ten in ('vuong', 'kin', 'hong'):
+        await pick(g, g.click('[data-act=up]:visible'), f'{tmp}/{ten}.png'); await g.wait_for_selector('.scrim')
+        check(f'file {ten}: báo chưa dùng được, không thêm khung', 'Chưa dùng được khung này' in await g.inner_text('.scrim') and await g.locator('[data-cat=mine]').count() == 0); await g.click('.scrim [data-v=""]')
+    # ô rộng hơn bố cục mẫu một chút: phải lấy đúng ô thật, không hở viền; hình trang trí cắt ngang ô: vẫn tính là 4 ô
+    im = Image.new('RGBA', (1200, 1800), (9, 9, 9, 255)); d = ImageDraw.Draw(im)
+    for x, y in ((60, 60), (60, 720), (624, 60), (624, 720)): d.rectangle((x, y, x + 515, y + 640), fill=(0, 0, 0, 0))
+    im.save(f'{tmp}/rong.png'); d.rectangle((60, 380, 575, 400), fill=(255, 0, 0, 255)); im.save(f'{tmp}/cat.png')
+    im = Image.new('RGBA', (1200, 1800), (9, 9, 9, 255)); d = ImageDraw.Draw(im); [d.rectangle((60, y, 1140, y + 420), fill=(0, 0, 0, 0)) for y in (60, 500, 940)]; im.save(f'{tmp}/ba.png')
+    im = Image.new('RGBA', (1200, 1800), (9, 9, 9, 255)); d = ImageDraw.Draw(im); [d.rectangle(o, fill=(0, 0, 0, 0)) for o in ((60, 60, 575, 700), (60, 720, 575, 1360), (624, 60, 1140, 480), (624, 500, 1140, 920), (624, 940, 1140, 1360))]; im.save(f'{tmp}/nam.png')
+    o = await g.evaluate("""async (l) => { const { addFrame, removeFrame } = await import('/js/custom.js'), { resolveTemplate } = await import('/js/templates.js'); const ra = [];
+      for (const b of l) { const id = await addFrame(new File([Uint8Array.from(atob(b), (c) => c.charCodeAt(0))], 'a.png', { type: 'image/png' })); ra.push(resolveTemplate(id).slots.map((s) => [s.x, s.y, s.x + s.w, s.y + s.h])); await removeFrame(id); } return ra; }""", [base64.b64encode(open(f'{tmp}/{n}.png', 'rb').read()).decode() for n in ('rong', 'cat', 'ba', 'nam')])
+    check('ô ảnh phủ kín ô thật, không hở viền', len(o[0]) == 4 and all(a[0] <= x and a[1] <= y and a[2] >= x + 515 and a[3] >= y + 640 for a, (x, y) in zip(o[0], ((60, 60), (60, 720), (624, 60), (624, 720)))), o[0])
+    check('hình trang trí cắt ngang ô: vẫn ra 4 ô như cũ', o[1] == o[0], o[1]); check('khung 3 ô xếp sát nhau: ra đúng 3 ô', len(o[2]) == 3, o[2]); check('khung 2 ô trái 3 ô phải: ra đúng 5 ô', len(o[3]) == 5, o[3])
+    await pick(g, g.click('[data-act=up]:visible'), [f'{tmp}/khung hai.png', f'{tmp}/kin.png', f'{tmp}/khung.png']); await g.wait_for_selector('.scrim'); s = await g.evaluate(STATE)
+    check('tải 3 file, 1 file hỏng: thêm 2 khung, báo 1 khung', '1 khung chưa dùng được' in await g.inner_text('.scrim') and await g.locator('.hm-my').count() == 2, await g.inner_text('.scrim'))
+    await g.click('.scrim [data-v=""]')
+    check('mở tab Của bạn, chọn khung mới nhất, dò ra 2 ô', s['tpl'].startswith('mine-') and await g.inner_text('.hm-tab.on') == 'Của bạn' and await g.inner_text('.hm-my.on b') == 'khung' and await g.inner_text('.hm-bar small') == 'Của bạn · 2 ảnh', (s, await g.inner_text('.hm-bar small')))
     await g.evaluate("(async () => { const { putPhoto } = await import('/js/state.js'), { makePhoto } = await import('/js/photo.js'); ['rgb(220,60,60)', 'rgb(60,120,220)'].forEach((m, i) => { const c = document.createElement('canvas'); c.width = 1600; c.height = 1200; const x = c.getContext('2d'); x.fillStyle = m; x.fillRect(0, 0, 1600, 1200); putPhoto(i, makePhoto(c)); }); })()")
-    await g.click('[data-a=use]'); await g.wait_for_timeout(1500)
+    await g.click('[data-act=use]:visible'); await g.wait_for_timeout(1500)
     await g.click('[data-a=export]'); await g.wait_for_timeout(700); _, data = await save(g); im = Image.open(io.BytesIO(data)).convert('RGB')
     near = lambda p, q: all(abs(x - y) < 14 for x, y in zip(im.getpixel(p), q))
     check('ảnh nằm đúng ô của khung tự tải', near((600, 400), (220, 60, 60)) and near((600, 1300), (60, 120, 220)) and near((50, 50), (200, 30, 60)), [im.getpixel(p) for p in ((600, 400), (600, 1300), (50, 50))])
     await g.click('.xp-top [data-a=back]'); await g.wait_for_timeout(800); await g.click('.camx [data-a=back]'); await g.click('[data-v=leave]'); await g.wait_for_timeout(600)
     await g.reload(); await g.wait_for_timeout(1800); await g.click('[data-cat=mine]'); await g.wait_for_timeout(400)
-    check('mở lại app vẫn còn khung', await g.locator('.hm-it').count() == 1)
-    await g.click('.hm-it'); await g.wait_for_timeout(300); await g.click('[data-a=del]'); await g.click('[data-v="1"]'); await g.wait_for_timeout(500); await g.click('[data-a=back]'); await g.wait_for_timeout(500)
-    check('xoá khung', await g.locator('[data-cat=mine]').count() == 0)
+    check('mở lại app vẫn còn 2 khung', await g.locator('.hm-my').count() == 2)
+    await g.locator('.hm-my b', has_text='khung hai').click(); check('bấm vào tên cũng chọn khung', await g.inner_text('.hm-my.on b') == 'khung hai')
+    await g.click('.hm-my.on [data-del]'); await g.click('.scrim [data-v=""]'); check('Giữ lại thì khung còn nguyên', await g.locator('.hm-my').count() == 2)
+    await g.click('.hm-my.on [data-del]'); await g.click('.scrim [data-v="1"]'); await g.wait_for_timeout(400); check('xoá một khung, khung còn lại được chọn', await g.locator('.hm-my').count() == 1 and await g.inner_text('.hm-my.on b') == 'khung')
+    await g.click('.hm-my [data-del]'); await g.click('.scrim [data-v="1"]'); await g.wait_for_timeout(400); s = await g.evaluate(STATE)
+    check('xoá hết: mất tab Của bạn, về khung có sẵn', await g.locator('[data-cat=mine]').count() == 0 and not s['tpl'].startswith('mine-'), s)
+    await g.reload(); await g.wait_for_timeout(1500); check('mở lại: khung đã xoá không quay lại', await g.locator('[data-cat=mine]').count() == 0)
     check('không có lỗi', not g.errs, g.errs); await c.close()
 
 async def flow_edge(b):  # từ chối quyền, dừng hẹn giờ, máy không có WebCodecs, màn hình nhỏ và xoay ngang

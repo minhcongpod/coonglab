@@ -1,28 +1,8 @@
-// Bảng chọn khung: tab theo số ảnh, hàng khung, nút tải khung lên, dùng ở màn chụp.
-import { S, nSlots, tplNow } from './state.js';
+// Bảng chọn khung: tab theo số ảnh, hàng khung, dùng ở màn chụp.
+import { S, tplNow } from './state.js';
 import { CATEGORIES, TEMPLATES, THEMES } from './templates.js';
-import { UPLOAD, addFrame } from './custom.js';
 import { mini } from './previews.js';
-import { hideBusy, mico, showBusy, toast } from './ui.js';
 import { esc } from './util.js';
-
-export const FRAME_FILE = '<input type="file" accept="image/png,image/jpeg,image/webp" hidden>';
-const FRAME_ERR = {
-  decode: 'Không mở được ảnh này. Hãy dùng file PNG.',
-  ratio: 'Khung phải đúng tỉ lệ 10 × 15 cm',
-  empty: 'File này trong suốt hoàn toàn, chưa có khung',
-  store: 'Máy không cho lưu khung. Thử tắt chế độ ẩn danh.',
-};
-// Nối nút với ô chọn file; đọc xong khung thì gọi done(id)
-export function frameUpload(button, input, count, done) {
-  button.onclick = () => { input.value = ''; input.click(); };
-  input.onchange = async () => {
-    const f = input.files[0];
-    if (!f) return;
-    showBusy('Đang đọc khung…');
-    try { await done(await addFrame(f, count())); } catch (e) { toast(FRAME_ERR[e.message] || 'Không thêm được khung này'); } finally { hideBusy(); }
-  };
-}
 
 const PX = 160, SIDE = 49; // cạnh dài: ảnh vẽ ra (px) và chỗ hiện trên màn hình
 const FIRST = 9, STEP = 3; // số khung vẽ ngay (kín bề ngang màn hình) và mỗi nhịp sau đó
@@ -38,16 +18,14 @@ const labelOf = (t) => (t.cat === 'basic' ? `${t.name} ${t.slots.length} ảnh` 
  * @returns {(filter: {n?: number, cat?: string}) => void} vẽ hàng khung. n: số ảnh (0 = mọi khung), cat: nhóm khung
  */
 function frameRow(root, pick) {
-  root.insertAdjacentHTML('beforeend', `<div class="xp-frames"></div>${UPLOAD ? FRAME_FILE : ''}`);
+  root.insertAdjacentHTML('beforeend', '<div class="xp-frames"></div>');
   const row = root.querySelector('.xp-frames');
-  let shown = '', items = [], count = 0, run = 0;
+  let shown = '', items = [], run = 0;
 
   function build(list) {
-    row.innerHTML = list.map((t) => `<button class="xp-fr" data-id="${t.id}" aria-label="${labelOf(t)}"><img alt="" style="${sizeOf(t)}"></button>`).join('')
-      + (UPLOAD ? `<button class="xp-fr up" data-up aria-label="Tải khung lên">${mico('inbox')}</button>` : '');
+    row.innerHTML = list.map((t) => `<button class="xp-fr" data-id="${t.id}" aria-label="${labelOf(t)}"><img alt="" style="${sizeOf(t)}"></button>`).join('');
     items = list.map((t, i) => ({ id: t.id, el: row.children[i], img: row.children[i].firstElementChild }));
     items.forEach(({ id, el }) => { el.onclick = () => { if (id !== S.tpl) pick(id); }; });
-    if (UPLOAD) frameUpload(row.lastElementChild, root.querySelector('input'), () => count || nSlots(), pick);
   }
   function mark() {
     items.forEach(({ id, el }) => { el.classList.toggle('on', id === S.tpl); el.setAttribute('aria-pressed', id === S.tpl); });
@@ -67,7 +45,6 @@ function frameRow(root, pick) {
     if (wait) setTimeout(next, 700); else requestAnimationFrame(next); // vừa mở bảng: đợi thẻ hiện xong mới vẽ phần khuất
   }
   return ({ n = 0, cat = '', wait = false }) => {
-    count = n;
     const list = TEMPLATES.filter((t) => (!n || t.slots.length === n) && (!cat || t.cat === cat)).sort((a, b) => !!a.mine - !!b.mine);
     const ids = list.map((t) => `${t.id}/${t.slots.length}`).join();
     if (ids !== shown) { shown = ids; build(list); }

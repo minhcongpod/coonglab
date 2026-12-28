@@ -57,11 +57,10 @@ export function slideEdge(el, dy) {
 // ----- vào trang -----
 const byTop = (a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top;
 const BLOCKS = {
-  home: (q) => [...q('.hm-321 > *'), ...q('.hm-tabs'), ...q('.hm-it').sort(byTop), ...q('.hm-bar')],
+  home: (q) => [...q('.hm-321 > *'), ...q('.hm-tabs'), ...q('.hm-my, .hm-wall > div > .hm-it').sort(byTop), ...q('.hm-bar')],
   camera: (q) => q('.cx-main, .cx-left, .cx-shutter, .cx-frm'),
   export: (q) => q('.xp-view, .xp-it, .xp-act button'),
   shared: (q) => q('.busy, .sh-msg > *'),
-  frames: (q) => q('.fr-tabs, .fr-box, .fr-act .btn'),
 };
 // các hàng hiện lần lượt, chạy song song với các khối ở trên
 const LINES = { camera: [['.cx-adj', 'x']] };
