@@ -391,6 +391,10 @@ async def flow_logo(b):  # MacBook: logo cùng cỡ, cùng độ cao ở mọi t
     c, g = await page(b, w=844, h=390); await g.click('[data-act=use]:visible'); await g.wait_for_timeout(1800); N = "['back', 'switch', 'flash', 'v', 'timer', 'export'].map((k) => { const b = document.querySelector(`.cx-top [data-a=${k}]`).getBoundingClientRect(); return [b.top, b.height].map(Math.round).join(); })"
     a = d = await g.evaluate(N); check('điện thoại xoay ngang: các nút trên cao bằng nút Xuất', len(set(a)) == 1 and len(set(d)) == 1 and a[0].endswith(',40'), (a, d)); await c.close()
 
+async def flow_mep(b):  # vùng an toàn khi in: ô ảnh của mọi khung cách mép giấy ít nhất 60 px (0,5 cm)
+    c, g = await page(b); r = await g.evaluate("import('/js/templates.js').then(({ TEMPLATES }) => TEMPLATES.map((t) => [t.id, Math.min(...t.slots.flatMap((s) => [s.x, s.y, t.w - s.x - s.w, t.h - s.y - s.h]))]))")
+    check('mọi khung: ô ảnh cách mép giấy ít nhất 0,5 cm', len(r) > 40 and all(m >= 60 for _, m in r), [x for x in r if x[1] < 60]); await c.close()
+
 async def flow_ngang(b):  # khung ảnh ngang 4:3
     for tpl, n, giay in (('basic-1n', 1, (1800, 1200)), ('basic-6n', 6, (1200, 1800))):
         c, g = await page(b); await g.click(f'[data-cat="{n}"]'); await g.wait_for_timeout(500); await g.evaluate(f"document.querySelector('[data-tpl={tpl}]').click()")
@@ -413,7 +417,7 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path=CHROME, args=['--enable-unsafe-swiftshader'])
         with tempfile.TemporaryDirectory() as tmp:
-            for f in (flow_camera(b), flow_files(b, tmp), flow_share(b), flow_cameras(b), flow_v(b), flow_thuoc(b), flow_mo(b), flow_kho(b), flow_day(b), flow_gon(b), flow_logo(b), flow_ngang(b), flow_edge(b)): await f
+            for f in (flow_camera(b), flow_files(b, tmp), flow_share(b), flow_cameras(b), flow_v(b), flow_thuoc(b), flow_mo(b), flow_kho(b), flow_day(b), flow_gon(b), flow_logo(b), flow_mep(b), flow_ngang(b), flow_edge(b)): await f
         await b.close()
     print('\nTất cả đạt' if not bad else f'\nHỎNG {len(bad)}: ' + '; '.join(bad))
     sys.exit(bool(bad))

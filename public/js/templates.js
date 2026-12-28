@@ -18,19 +18,21 @@ export const THEMES = ['newyear', 'retro', 'postcard', 'dog']; // tab theo chủ
 export const inCategory = (t, cat) => (cat === 'mine' ? !!t.mine : THEMES.includes(cat) ? t.cat === cat : t.slots.length === +cat);
 
 // ===== Các bố cục dùng chung, giấy 10 × 15 cm (1200 × 1800 px, 12 px = 1 mm) =====
-// Ô ảnh dọc tỉ lệ 4:5, ô ngang ('1n', '6n') tỉ lệ 4:3 (POD, 25/12/2026, Figma 829:1173). Khung 2, 4, 6 ảnh có khe trục giữa = 2 × lề bên: cắt đôi ở giữa thì mỗi nửa có 2 lề bên bằng nhau.
+// Ô ảnh dọc tỉ lệ 4:5, ô ngang ('1n', '6n') tỉ lệ 4:3 (POD, 25/12/2026, Figma 829:1173).
+// Vùng an toàn khi in: máy in 4 × 6 inch xén quanh mép, nên ảnh và chữ cách mép giấy ít nhất 60 px (0,5 cm); chỉ nền được tràn ra mép (POD, 28/12/2026).
+// side: lề ngoài, mid: lề phía đường cắt đôi ở giữa tờ
 function layout(n) {
   const L = {
-    1: { W: 1200, H: 1800, side: 48, w: 1104, h: 1380, cols: 1, rows: 1 },
-    2: { W: 1800, H: 1200, side: 48, w: 804, h: 1005, cols: 2, rows: 1 }, // giấy ngang, cắt ra 2 tấm 7,5 × 10
-    4: { W: 1200, H: 1800, side: 48, w: 504, h: 630, cols: 2, rows: 2 }, // cắt ra 2 dải 5 × 15
-    6: { W: 1200, H: 1800, side: 79, w: 442, h: 552, cols: 2, rows: 3 }, // lề trên = dưới = 4 mm
+    1: { W: 1200, H: 1800, side: 72, w: 1056, h: 1320, cols: 1, rows: 1 },
+    2: { W: 1800, H: 1200, side: 72, mid: 48, w: 780, h: 975, cols: 2, rows: 1 }, // giấy ngang, cắt ra 2 tấm 7,5 × 10
+    4: { W: 1200, H: 1800, side: 72, mid: 48, w: 480, h: 600, cols: 2, rows: 2 }, // cắt ra 2 dải 5 × 15
+    6: { W: 1200, H: 1800, side: 85, mid: 86, w: 429, h: 536, cols: 2, rows: 3 }, // lề trên = dưới = 6 mm
     '1n': { W: 1800, H: 1200, side: 188, w: 1424, h: 1068, cols: 1, rows: 1, top: 66 }, // giấy ngang, ảnh ngang ở giữa
-    '6n': { W: 1200, H: 1800, side: 48, w: 504, h: 378, cols: 2, rows: 3, top: 144 }, // cắt ra 2 dải 5 × 15; trên để tên, ngày, dưới còn 3,4 cm cho hình vẽ
+    '6n': { W: 1200, H: 1800, side: 72, mid: 48, w: 480, h: 360, cols: 2, rows: 3, top: 144 }, // cắt ra 2 dải 5 × 15; trên để tên, ngày, dưới còn 3,8 cm cho hình vẽ
   }[n];
-  const TOP = L.top || 48;
+  const TOP = L.top || 72;
   const GAP = 24;
-  const colX = (c) => L.side + c * (L.w + 2 * L.side);
+  const colX = (c) => (c ? L.W / 2 + L.mid : L.side);
   const slots = []; // thứ tự chụp: hết một cột từ trên xuống rồi mới sang cột bên phải
   for (let c = 0; c < L.cols; c++) {
     for (let r = 0; r < L.rows; r++) slots.push({ x: colX(c), y: TOP + r * (L.h + GAP), w: L.w, h: L.h });
@@ -63,36 +65,52 @@ const ART = {
   // New Year 2027, Figma section 747:632 (số thiếu là kiểu đã bỏ). Hết mùa thì xoá.
   newyear: { pre: 'ny', kinds: [[1, 'Pháo hoa nửa đêm', '#0d1238'], [8, 'Bill cuối năm', '#ff5630'], [2, 'Vang và champagne', '#f8efdf'], [11, 'Tranh cắt giấy', '#fff3de']], off: ['1-6', '2-1', '8-1'] }, // off: bản đã bỏ (kiểu-số ảnh)
 };
+// Ô ảnh của từng khung theo bộ, đã lùi vào vùng an toàn khi in: chữ và ảnh cách mép giấy ít nhất 0,5 cm (POD, 28/12/2026)
+const ART_SLOTS = {
+  'ny-1-4': [[65, 78, 487, 608], [65, 709, 487, 608], [648, 78, 486, 608], [648, 709, 486, 608]],
+  'ny-1-1': [[66, 75, 1068, 1336]],
+  'ny-1-2': [[77, 66, 764, 953], [959, 66, 764, 953]],
+  'ny-11-1': [[66, 75, 1068, 1336]],
+  'ny-11-2': [[80, 65, 758, 948], [962, 65, 758, 948]],
+  'ny-11-4': [[66, 101, 473, 591], [66, 714, 473, 591], [648, 101, 473, 591], [648, 714, 473, 591]],
+  'ny-2-2': [[77, 77, 764, 955], [959, 77, 764, 955]],
+  'ny-11-6': [[95, 66, 428, 534], [95, 622, 428, 534], [95, 1178, 428, 535], [677, 66, 428, 534], [677, 622, 428, 534], [677, 1178, 428, 535]],
+  'ny-2-4': [[77, 115, 464, 581], [77, 717, 464, 581], [659, 115, 464, 581], [659, 717, 464, 581]],
+  'ny-2-6': [[78, 77, 428, 534], [78, 633, 428, 534], [78, 1189, 428, 534], [694, 77, 428, 534], [694, 633, 428, 534], [694, 1189, 428, 534]],
+  'ny-8-2': [[85, 66, 748, 935], [967, 66, 748, 935]],
+  'ny-8-4': [[68, 65, 482, 603], [68, 690, 482, 603], [650, 65, 482, 603], [650, 690, 482, 603]],
+  'ny-8-6': [[69, 65, 421, 526], [69, 613, 421, 525], [69, 1160, 421, 525], [709, 65, 420, 526], [709, 613, 420, 525], [709, 1160, 420, 525]],
+};
 // ===== Khung một kiểu: mỗi ý tưởng chỉ có một bố cục riêng (POD chọn, 25/12/2026) =====
 // [mã, tab, tên, màu nền, ô ảnh [x, y, rộng, cao], giấy ngang]. Ô có thể tròn, vòm, nghiêng: hình khung che phần thừa quanh ô.
 const ONES = [
-  ['fr-01', 'retro', 'Hôm đó vui ghê', '#f2eee4', [[84, 84, 1032, 1270]]],
-  ['fr-02', 'retro', 'Dây phơi ảnh', '#e6c6a3', [[100, 251, 444, 462], [658, 283, 440, 458], [102, 1053, 440, 458], [658, 1037, 440, 458]]],
-  ['fr-06', 'retro', 'Tờ in thử', '#1b1917', [[66, 130, 536, 348], [632, 130, 536, 348], [1198, 130, 536, 348], [66, 610, 536, 348], [632, 610, 536, 348], [1198, 610, 536, 348]], 1],
-  ['fr-21', 'retro', 'Cháy sáng', '#f8f6f0', [[66, 66, 768, 930], [966, 66, 768, 930]], 1],
-  ['pc-15', 'retro', 'Tấm sticker bóc dán', '#f3f6ff', [[80, 90, 500, 500], [640, 100, 480, 500], [80, 720, 480, 600], [640, 730, 480, 580]]],
-  ['bt-11', 'postcard', 'Hộ chiếu dấu vui', '#e2dfd3', [[110, 1010, 470, 600]]],
+  ['fr-01', 'retro', 'Hôm đó vui ghê', '#f2eee4', [[84, 82, 1032, 1270]]],
+  ['fr-02', 'retro', 'Dây phơi ảnh', '#e6c6a3', [[115, 249, 431, 450], [656, 280, 428, 446], [116, 1027, 428, 446], [656, 1012, 428, 445]]],
+  ['fr-06', 'retro', 'Tờ in thử', '#1b1917', [[66, 133, 533, 346], [628, 133, 533, 346], [1190, 133, 534, 346], [66, 609, 533, 347], [628, 609, 533, 347], [1190, 609, 534, 347]], 1],
+  ['fr-21', 'retro', 'Cháy sáng', '#f8f6f0', [[69, 66, 766, 926], [965, 66, 766, 926]], 1],
+  ['pc-15', 'retro', 'Tấm sticker bóc dán', '#f3f6ff', [[106, 130, 475, 476], [638, 140, 456, 475], [106, 729, 456, 570], [638, 738, 456, 552]]],
+  ['bt-11', 'postcard', 'Hộ chiếu dấu vui', '#e2dfd3', [[119, 1010, 462, 590]]],
   ['bt-13', 'postcard', 'Cảm ơn bạn', '#f6f2e9', [[250, 200, 700, 960]]],
-  ['bt-20', 'postcard', 'Giấy tập dán băng keo', '#dae7f2', [[113, 188, 674, 544], [417, 843, 666, 534]]],
-  ['bt-22', 'postcard', 'Mẫu vật ép khô', '#e8e0ce', [[120, 130, 560, 700], [1120, 130, 560, 700]], 1],
-  ['yc-01', 'dog', 'Cún ló đầu', '#ffcf4d', [[60, 60, 1680, 830]], 1],
-  ['tc-02', 'dog', 'Mâm lá chuối', '#8cbf5a', [[190, 120, 1420, 800]], 1],
-  ['tc-03', 'dog', 'Bia hơi vỉa hè', '#dcae35', [[70, 170, 1660, 760]], 1],
+  ['bt-20', 'postcard', 'Giấy tập dán băng keo', '#dae7f2', [[127, 209, 655, 529], [422, 844, 647, 519]]],
+  ['bt-22', 'postcard', 'Mẫu vật ép khô', '#e8e0ce', [[143, 127, 544, 680], [1113, 127, 544, 680]], 1],
+  ['yc-01', 'dog', 'Cún ló đầu', '#ffcf4d', [[91, 66, 1618, 800]], 1],
+  ['tc-02', 'dog', 'Mâm lá chuối', '#8cbf5a', [[232, 148, 1336, 753]], 1],
+  ['tc-03', 'dog', 'Bia hơi vỉa hè', '#dcae35', [[94, 179, 1612, 738]], 1],
   // 14 khung POD chọn trong bộ 1000 khung (26/12/2026). 'pick': không có tab chủ đề, nằm ở tab theo số ảnh
-  ['hd-1a', 'pick', 'Hoá đơn niềm vui', '#fdfcf7', [[110, 370, 980, 1130]]],
-  ['hd-2e', 'pick', 'Hoá đơn niềm vui', '#fbfbff', [[80, 90, 640, 780], [480, 930, 640, 780]]],
-  ['id-4c', 'pick', 'Ban tổ chức cuộc vui', '#ff7a45', [[60, 70, 480, 590], [60, 704, 480, 590], [660, 70, 480, 590], [660, 704, 480, 590]]],
+  ['hd-1a', 'pick', 'Hoá đơn niềm vui', '#fdfcf7', [[134, 396, 932, 1074]]],
+  ['hd-2e', 'pick', 'Hoá đơn niềm vui', '#fbfbff', [[106, 130, 608, 742], [486, 928, 608, 742]]],
+  ['id-4c', 'pick', 'Ban tổ chức cuộc vui', '#ff7a45', [[81, 111, 456, 561], [81, 713, 456, 562], [663, 111, 456, 561], [663, 713, 456, 562]]],
   ['wt-4b', 'pick', 'Hôm nay trời đẹp ghê', '#c99a63', [[105, 103, 455, 586], [107, 1104, 451, 584], [639, 102, 457, 588], [640, 1103, 455, 586]]],
   ['wt-4e', 'pick', 'Nhật ký đi lung tung', '#f9c9cf', [[103, 94, 994, 724], [110, 897, 270, 358], [462, 895, 276, 362], [818, 895, 274, 362]]],
   ['wt-6b', 'pick', 'Góc nhỏ của tụi mình', '#25313e', [[557, 105, 331, 447], [558, 641, 329, 445], [958, 104, 334, 449], [959, 640, 332, 447], [1364, 106, 327, 445], [1360, 639, 335, 449]], 1],
   ['zn-1a', 'pick', 'Ồn ào có chủ đích', '#ffffff', [[112, 375, 976, 1120]]],
   ['zn-4a', 'pick', 'Tự làm, tự chịu', '#d9d6cd', [[100, 341, 465, 548], [99, 961, 467, 548], [637, 343, 461, 544], [637, 963, 461, 544]]],
   ['ct-1b', 'pick', 'Duyệt in', '#f3f1ea', [[90, 114, 1020, 1122]]],
-  ['ct-4c', 'pick', 'Tấm nào cũng thương', '#1c0f0b', [[60, 94, 480, 542], [60, 728, 480, 542], [660, 94, 480, 542], [660, 728, 480, 542]]],
-  ['mb-1a', 'pick', 'Bay là phải đông đủ', '#ffffff', [[110, 370, 980, 1130]]],
-  ['mb-2e', 'pick', 'Bay là phải đông đủ', '#fffafa', [[80, 90, 640, 780], [480, 930, 640, 780]]],
+  ['ct-4c', 'pick', 'Tấm nào cũng thương', '#1c0f0b', [[69, 103, 476, 537], [69, 730, 476, 536], [653, 103, 476, 537], [653, 730, 476, 536]]],
+  ['mb-1a', 'pick', 'Bay là phải đông đủ', '#ffffff', [[134, 396, 932, 1074]]],
+  ['mb-2e', 'pick', 'Bay là phải đông đủ', '#fffafa', [[106, 130, 608, 742], [486, 928, 608, 742]]],
   ['vu-1c', 'pick', 'Bay khỏi deadline', '#f4f1ea', [[90, 580, 1020, 930]]],
-  ['vu-2a', 'pick', 'Phi hành đoàn tụi mình', '#f4f1ea', [[110, 310, 765, 690], [925, 310, 765, 690]], 1],
+  ['vu-2a', 'pick', 'Phi hành đoàn tụi mình', '#f4f1ea', [[133, 318, 743, 670], [924, 318, 743, 670]], 1],
 ];
 // Khung có hình: file nhỏ cho danh sách, file đủ cỡ in tải khi khung được dùng
 function artFrame({ id, name, cat, color, w, h, slots }) {
@@ -100,19 +118,20 @@ function artFrame({ id, name, cat, color, w, h, slots }) {
   let small = null, full = null, job = null, jobS = null;
   return {
     id, name, cat, w, h, slots,
-    loadSmall: () => jobS || (jobS = loadImage(`${base}-nho.webp?v=2`).then((im) => { small = im; }).catch((e) => { jobS = null; throw e; })),
+    loadSmall: () => jobS || (jobS = loadImage(`${base}-nho.webp?v=3`).then((im) => { small = im; }).catch((e) => { jobS = null; throw e; })),
     // tải bản đủ cỡ in; lỗi mạng thì lần gọi sau tải lại
-    load: () => job || (job = loadImage(`${base}.webp`).then((im) => { full = im; }).catch((e) => { job = null; throw e; })),
+    load: () => job || (job = loadImage(`${base}.webp?v=3`).then((im) => { full = im; }).catch((e) => { job = null; throw e; })),
     art: () => (full ? 2 : small ? 1 : 0),
     bg(ctx, W, H) { ctx.fillStyle = color; ctx.fillRect(0, 0, W, H); },
     fg(ctx, W, H) { const im = full || small; if (im) ctx.drawImage(im, 0, 0, W, H); },
   };
 }
+const toSlots = (list) => list.map(([x, y, w, h]) => ({ x, y, w, h }));
 const artTemplate = (cat, [no, name, color], n) => {
   const L = layout(n);
-  return artFrame({ id: `${ART[cat].pre}-${no}-${n}`, name: `${name}, ${n} ảnh`, cat, color, w: L.W, h: L.H, slots: L.slots });
+  return artFrame({ id: `${ART[cat].pre}-${no}-${n}`, name: `${name}, ${n} ảnh`, cat, color, w: L.W, h: L.H, slots: toSlots(ART_SLOTS[`${ART[cat].pre}-${no}-${n}`]) });
 };
-const oneTemplate = ([id, cat, name, color, slots, side]) => artFrame({ id, name, cat, color, w: side ? 1800 : 1200, h: side ? 1200 : 1800, slots: slots.map(([x, y, w, h]) => ({ x, y, w, h })) });
+const oneTemplate = ([id, cat, name, color, slots, side]) => artFrame({ id, name, cat, color, w: side ? 1800 : 1200, h: side ? 1200 : 1800, slots: toSlots(slots) });
 // khung 4 ảnh đứng đầu vì là khung chọn sẵn khi mở app (DEFAULT_TPL)
 TEMPLATES.unshift(...Object.keys(ART).flatMap((cat) => [4, 1, 2, 6].flatMap((n) => ART[cat].kinds.filter(([no]) => !(ART[cat].off || []).includes(`${no}-${n}`)).map((k) => artTemplate(cat, k, n)))), ...ONES.map(oneTemplate)); // khung mới lên trước, khung cơ bản xuống cuối
 export const DEFAULT_TPL = TEMPLATES[0].id;
