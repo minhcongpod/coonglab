@@ -84,7 +84,7 @@ async def cat_clip(g, ten, luu=True):  # đang xem clip: kéo hai tay nắm, lư
 async def flow_camera(b):  # chụp tự động, chụp lại, chữ, bộ lọc, lưu, bộ mới
     c, g = await page(b)
     check('có nút tải khung, chưa có khung nào thì không có tab Của bạn', await g.locator('[data-act=up]:visible').count() == 1 and await g.locator('[data-cat=mine]').count() == 0)
-    for tab, n in (('newyear', 13), ('retro', 5), ('postcard', 4), ('dog', 3), ('1', 15), ('2', 11), ('4', 12), ('6', 7)):
+    for tab, n in (('new', 10), ('newyear', 13), ('retro', 5), ('postcard', 4), ('dog', 3), ('1', 15), ('2', 11), ('4', 12), ('6', 17)):
         await g.click(f'[data-cat="{tab}"]'); await g.wait_for_timeout(300); check(f'tab {tab}: {n} khung', await g.locator('.hm-it').count() == n)
     await c.close(); c, g = await page(b) # mở lại từ đầu: đã xem tab 6 ảnh thì danh sách ô còn dài 6
     await g.click('[data-cat=newyear]')
@@ -187,7 +187,7 @@ async def flow_edge(b):  # từ chối quyền, dừng hẹn giờ, máy không 
     check('bấm lần nữa thì dừng hẹn giờ', (await g.evaluate(STATE))['anh'] == 0 and await g.evaluate("document.querySelector('.cx-count').hidden"))
     await c.close()
     c, g = await page(b, js='delete window.VideoEncoder;')
-    await g.click('[data-tpl=ny-1-2]'); await g.click('[data-act=use]:visible'); await g.wait_for_timeout(2500); await g.click('[data-a=shoot]'); await until(g, 2)
+    await g.click('[data-cat=newyear]'); await g.click('[data-tpl=ny-1-2]'); await g.click('[data-act=use]:visible'); await g.wait_for_timeout(2500); await g.click('[data-a=shoot]'); await until(g, 2)
     r = await g.evaluate("import('/js/clip-plan.js').then(({ clipPlan }) => Array.from({ length: 9 }, (_, i) => [clipPlan(Array(i + 1).fill(5.2), i + 1).shots[0], clipPlan([0.8, 5], i + 1)]))")
     check('mỗi cảnh 5, 3, 2 giây theo số ảnh trong kho, thiếu hình thì lấy phần có', [round(x[0]) for x in r] == [5, 5, 3, 3, 2, 2, 2, 2, 2] and all(abs(x[1]['shots'][0] - .8) < .001 and x[1]['stack'] == .5 for x in r), r)
     s = await g.evaluate(STATE); check('không có WebCodecs: vẫn chụp và có clip', s['anh'] == 2 and s['clip'] == 2, s)
@@ -232,7 +232,7 @@ async def flow_share(b):  # nút chia sẻ trên điện thoại, trang người
         else: await r.fulfill(status=200, body=co[1] if q.method == 'GET' else '{}', content_type=co[0], headers=cors)
     c, g = await page(b, share=True, js="window.__gui = []; navigator.share = async (d) => { window.__gui.push(d.url); };")
     await c.route(re.compile(r'https://coonglab-anh\.[\w.-]*workers\.dev/'), store)
-    await g.click('[data-tpl=ny-1-4]'); await g.click('[data-act=use]:visible'); await g.wait_for_timeout(1800); await g.click('[data-a=shoot]'); await until(g, 4)
+    await g.click('[data-cat=newyear]'); await g.click('[data-tpl=ny-1-4]'); await g.click('[data-act=use]:visible'); await g.wait_for_timeout(1800); await g.click('[data-a=shoot]'); await until(g, 4)
     await g.click('[data-a=export]'); await g.wait_for_timeout(2500)
     check('điện thoại: mở trang Xuất chưa tải gì lên', not kho, list(kho))
     hong[0] = True; await g.click('[data-a=qr]'); await g.wait_for_selector('.qrp.loi')
